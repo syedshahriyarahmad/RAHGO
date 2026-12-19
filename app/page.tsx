@@ -127,7 +127,7 @@ export default function HomePage() {
                     type: "search",
                     placeholder: "Try scholarships, design, research...",
                     value: query,
-                    onChange: (event: React.ChangeEvent&lt;HTMLInputElement&gt;) =&gt; setQuery(event.target.value)
+                    onChange: (event: any) =&gt; setQuery(event.target.value)
                   })
                 ),
                 h("div", { className: "search-field" },
@@ -135,7 +135,7 @@ export default function HomePage() {
                   h("select", {
                     id: "rahgo-category",
                     value: category,
-                    onChange: (event: React.ChangeEvent&lt;HTMLSelectElement&gt;) =&gt; setCategory(event.target.value)
+                    onChange: (event: any) =&gt; setCategory(event.target.value)
                   },
                     h("option", { value: "All categories" }, "All categories"),
                     ...categories.map((item) =&gt; h("option", { key: item.slug, value: item.title }, item.title))
