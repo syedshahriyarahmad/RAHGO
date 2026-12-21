@@ -1,264 +1,351 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import Link from "next/link";
+import { useMemo, useState } from "react";
 import {
   ArrowRight, ArrowUpRight, Search, GraduationCap, BriefcaseBusiness,
   Lightbulb, HandCoins, FlaskConical, Trophy, HeartHandshake, Globe2,
-  CalendarDays, BookOpen, Users, ShieldCheck, Sparkles, MapPin, Compass,
-  Clock3, ExternalLink, Rocket
+  CalendarDays, BookOpen, Users, ShieldCheck, MapPin, Rocket, Building2,
+  CheckCircle2, FileSearch, Clock3, ClipboardCheck
 } from "lucide-react";
+import type { ElementType } from "react";
+import { SiteFooter, SiteHeader } from "@/components/site-shell";
 
 type Category = {
   name: string;
   description: string;
-  icon: React.ElementType;
-  color: string;
+  icon: ElementType;
   slug: string;
 };
 
 const categories: Category[] = [
-  { name: "Scholarships", description: "Study funding, tuition support and academic awards.", icon: GraduationCap, color: "violet", slug: "scholarships" },
-  { name: "Jobs", description: "Local, international, remote and freelance careers.", icon: BriefcaseBusiness, color: "blue", slug: "jobs" },
-  { name: "Internships", description: "Practical experience and early-career pathways.", icon: Lightbulb, color: "amber", slug: "internships" },
-  { name: "Fellowships", description: "Leadership, academic and professional programmes.", icon: Globe2, color: "teal", slug: "fellowships" },
-  { name: "Research", description: "Research positions, calls and academic projects.", icon: FlaskConical, color: "cyan", slug: "research" },
-  { name: "Grants", description: "Funding for ideas, projects and organizations.", icon: HandCoins, color: "rose", slug: "grants" },
-  { name: "Competitions", description: "Challenges, awards, prizes and startup contests.", icon: Trophy, color: "orange", slug: "competitions" },
-  { name: "Events", description: "Conferences, workshops and exchange programmes.", icon: CalendarDays, color: "indigo", slug: "events" },
-  { name: "Volunteering", description: "Community projects and ways to contribute.", icon: HeartHandshake, color: "green", slug: "volunteering" },
-  { name: "Courses", description: "Online learning and professional certifications.", icon: BookOpen, color: "purple", slug: "courses" },
-  { name: "Apprenticeships", description: "Learn while gaining hands-on work experience.", icon: Users, color: "pink", slug: "apprenticeships" },
-  { name: "Startup & Innovation", description: "Incubators, accelerators and innovation programmes.", icon: Rocket, color: "gold", slug: "startup-innovation" }
+  { name: "Jobs", description: "Local, international and remote career opportunities.", icon: BriefcaseBusiness, slug: "jobs" },
+  { name: "Remote jobs", description: "Work-from-anywhere roles and distributed teams.", icon: Globe2, slug: "remote-jobs" },
+  { name: "Scholarships", description: "Study funding, tuition support and academic awards.", icon: GraduationCap, slug: "scholarships" },
+  { name: "Internships", description: "Practical experience and early-career pathways.", icon: Lightbulb, slug: "internships" },
+  { name: "Fellowships", description: "Leadership, academic and professional programmes.", icon: Users, slug: "fellowships" },
+  { name: "Research", description: "Research positions, calls and academic projects.", icon: FlaskConical, slug: "research" },
+  { name: "Grants", description: "Funding for research, projects and organizations.", icon: HandCoins, slug: "grants" },
+  { name: "Competitions", description: "Challenges, awards, prizes and contests.", icon: Trophy, slug: "competitions" },
+  { name: "Conferences", description: "Conferences, workshops and professional events.", icon: CalendarDays, slug: "conferences" },
+  { name: "Volunteering", description: "Community projects and ways to contribute.", icon: HeartHandshake, slug: "volunteering" },
+  { name: "Courses", description: "Online learning and professional certifications.", icon: BookOpen, slug: "courses" },
+  { name: "Apprenticeships", description: "Learn while gaining hands-on work experience.", icon: Users, slug: "apprenticeships" },
+  { name: "Startup funding", description: "Incubators, accelerators and startup support.", icon: Rocket, slug: "startup-funding" },
+  { name: "Awards", description: "Recognition programmes, prizes and distinctions.", icon: Trophy, slug: "awards" },
+  { name: "Youth exchange", description: "International exchange and youth programmes.", icon: Globe2, slug: "youth-exchange" },
+  { name: "Teaching", description: "Teaching, academic and education roles.", icon: BookOpen, slug: "teaching" },
+  { name: "Creative", description: "Creative, cultural and design opportunities.", icon: Lightbulb, slug: "creative" },
+  { name: "Sports", description: "Sports programmes, grants and development routes.", icon: CheckCircle2, slug: "sports" }
 ];
 
-const h = React.createElement;
+const quickSearches = ["Scholarships", "Jobs", "Internships", "Remote jobs", "Grants"];
+const countries = [
+  { name: "Pakistan", slug: "pakistan" },
+  { name: "Germany", slug: "germany" },
+  { name: "Canada", slug: "canada" },
+  { name: "United Kingdom", slug: "united-kingdom" },
+  { name: "United States", slug: "united-states" },
+  { name: "Australia", slug: "australia" }
+];
+const fields = [
+  { name: "Computer science", slug: "computer-science" },
+  { name: "Cybersecurity", slug: "cybersecurity" },
+  { name: "Engineering", slug: "engineering" },
+  { name: "Medicine", slug: "medicine" },
+  { name: "Business", slug: "business" },
+  { name: "Social sciences", slug: "social-sciences" }
+];
 
-function Brand() {
-  return h("a", { className: "brand", href: "#top", "aria-label": "RAHGO home" },
-    h("span", { className: "brand-symbol" }, "R"),
-    h("span", { className: "brand-word" }, "RAHGO", h("small", null, "OPPORTUNITY DISCOVERY"))
+function CategoryCard({ item }: { item: Category }) {
+  const Icon = item.icon;
+  return (
+    <Link className="category-card" href={"/" + item.slug}>
+      <span className="category-icon"><Icon size={22} strokeWidth={1.8} /></span>
+      <span className="category-card-copy">
+        <strong>{item.name}</strong>
+        <span>{item.description}</span>
+      </span>
+      <ArrowUpRight className="card-arrow" size={17} aria-hidden="true" />
+    </Link>
   );
 }
 
-function Header() {
-  return h("header", { className: "site-header" },
-    h("div", { className: "container nav-inner" },
-      h(Brand),
-      h("nav", { className: "nav-links", "aria-label": "Main navigation" },
-        h("a", { href: "#categories" }, "Explore"),
-        h("a", { href: "#opportunities" }, "Opportunities"),
-        h("a", { href: "#how" }, "How it works"),
-        h("a", { href: "#guides" }, "Guides"),
-        h("a", { href: "/platform-architecture" }, "Platform")
-      ),
-      h("a", { className: "nav-button", href: "#categories" }, "Start exploring", h(ArrowUpRight, { size: 16 }))
-    )
-  );
-}
-
-function CategoryCard({ item, index }: { item: Category; index: number }) {
-  return h("a", { className: "category-card card-" + item.color, href: "#opportunities", style: { animationDelay: (index * 45) + "ms" } },
-    h("div", { className: "category-card-top" },
-      h("span", { className: "category-icon" }, h(item.icon, { size: 24, strokeWidth: 1.8 })),
-      h("span", { className: "card-arrow" }, h(ArrowUpRight, { size: 17 }))
-    ),
-    h("h3", null, item.name),
-    h("p", null, item.description),
-    h("span", { className: "category-link" }, "Explore category", h(ArrowRight, { size: 14 }))
-  );
-}
-
-function Footer() {
-  return h("footer", { className: "site-footer" },
-    h("div", { className: "container footer-main" },
-      h("div", { className: "footer-brand" },
-        h(Brand),
-        h("p", null, "One Search. A World of Opportunities."),
-        h("p", { className: "footer-disclaimer" }, "An independent discovery platform. Always review the original provider's information.")
-      ),
-      h("div", { className: "footer-column" }, h("h4", null, "Discover"), h("a", { href: "#categories" }, "Opportunity categories"), h("a", { href: "#opportunities" }, "Latest opportunities"), h("a", { href: "#regions" }, "Explore by region")),
-      h("div", { className: "footer-column" }, h("h4", null, "Learn"), h("a", { href: "#how" }, "How RAHGO works"), h("a", { href: "#guides" }, "Career guides"), h("a", { href: "#trust" }, "Trust principles")),
-      h("div", { className: "footer-column" }, h("h4", null, "Platform"), h("a", { href: "/about" }, "About RAHGO"), h("a", { href: "/contact" }, "Contact"), h("a", { href: "/privacy" }, "Privacy"), h("a", { href: "/platform-architecture" }, "Platform architecture"), h("a", { href: "/mobile-app" }, "Mobile application"), h("a", { href: "/api-reference" }, "API reference"))
-    ),
-    h("div", { className: "container footer-bottom" }, h("span", null, "© 2026 RAHGO. Built for opportunity seekers everywhere."), h("span", null, "Early development preview · Live listings are not connected."))
+function EmptyOpportunityPanel({ title, description }: { title: string; description: string }) {
+  return (
+    <div className="empty-opportunity">
+      <span className="empty-icon"><FileSearch size={23} /></span>
+      <div>
+        <h3>{title}</h3>
+        <p>{description}</p>
+        <span className="status-note">Opportunity database not connected</span>
+      </div>
+    </div>
   );
 }
 
 export default function HomePage() {
   const [query, setQuery] = useState("");
-  const [activeCategory, setActiveCategory] = useState("All");
-  const filteredCategories = useMemo(() => categories.filter((item) => {
-    const matchesQuery = (item.name + " " + item.description).toLowerCase().includes(query.toLowerCase());
-    return matchesQuery && (activeCategory === "All" || item.name === activeCategory);
-  }), [query, activeCategory]);
+  const filteredCategories = useMemo(() => {
+    const normalized = query.trim().toLowerCase();
+    if (!normalized) return categories;
+    return categories.filter((item) =>
+      (item.name + " " + item.description).toLowerCase().includes(normalized)
+    );
+  }, [query]);
 
-  return h(React.Fragment, null,
-    h("a", { className: "skip-link", href: "#main-content" }, "Skip to content"),
-    h("div", { id: "top" }),
-    h(Header),
-    h("main", { id: "main-content" },
-      h("section", { className: "hero-section" },
-        h("div", { className: "hero-mesh" }),
-        h("div", { className: "hero-grid-lines" }),
-        h("div", { className: "container hero-layout" },
-          h("div", { className: "hero-copy reveal" },
-            h("div", { className: "hero-pill" }, h("span", { className: "pulse-dot" }), "THE WORLD IS FULL OF POSSIBILITIES"),
-            h("h1", null, "One Search.", h("br"), h("span", null, "A World of"), h("br"), h("em", null, "Opportunities.")),
-            h("p", { className: "hero-description" }, "Scholarships, careers, research, funding and more. Find your next move with a clearer path from discovery to the original source."),
-            h("div", { className: "hero-search" },
-              h("div", { className: "hero-search-input" },
-                h(Search, { size: 19 }),
-                h("input", { type: "search", value: query, placeholder: "Search opportunity categories...", "aria-label": "Search opportunity categories", onChange: (event: any) => { setQuery(event.target.value); setActiveCategory("All"); } })
-              ),
-              h("a", { className: "hero-search-button", href: "#categories" }, "Explore", h(ArrowRight, { size: 17 }))
-            ),
-            h("div", { className: "quick-searches" },
-              h("span", null, "QUICK EXPLORE"),
-              ...["Scholarships", "Jobs", "Internships", "Grants"].map((name) => h("button", { key: name, type: "button", onClick: () => { setActiveCategory(name); setQuery(""); } }, name))
-            ),
-            h("div", { className: "hero-trust-note" }, h(ShieldCheck, { size: 15 }), "Built around original sources and transparent checks.")
-          ),
-          h("div", { className: "hero-art", "aria-hidden": "true" },
-            h("div", { className: "art-orbit orbit-one" }),
-            h("div", { className: "art-orbit orbit-two" }),
-            h("div", { className: "art-orbit orbit-three" }),
-            h("div", { className: "art-orb orb-purple" }),
-            h("div", { className: "art-orb orb-cyan" }),
-            h("div", { className: "art-orb orb-gold" }),
-            h("div", { className: "art-glass-card glass-main" },
-              h("div", { className: "glass-topline" }, h("span", null, "YOUR NEXT CHAPTER"), h(Sparkles, { size: 16 })),
-              h("div", { className: "glass-heading" }, "Discover", h("br"), h("span", null, "what's possible.")),
-              h("div", { className: "glass-pills" }, h("span", null, "LEARN"), h("span", null, "GROW"), h("span", null, "BUILD")),
-              h("div", { className: "glass-footer" }, h("span", null, "RAHGO DISCOVERY"), h(ArrowUpRight, { size: 15 }))
-            ),
-            h("div", { className: "art-float-card float-top" }, h("span", { className: "float-icon float-violet" }, h(GraduationCap, { size: 19 })), h("span", null, h("b", null, "Scholarships"), h("small", null, "A path to learn"))),
-            h("div", { className: "art-float-card float-bottom" }, h("span", { className: "float-icon float-teal" }, h(BriefcaseBusiness, { size: 19 })), h("span", null, h("b", null, "Career paths"), h("small", null, "A space to grow"))),
-            h("div", { className: "art-spark spark-one" }, "✦"),
-            h("div", { className: "art-spark spark-two" }, "✧")
-          )
-        ),
-        h("div", { className: "hero-bottom-line" },
-          h("div", { className: "container hero-bottom-inner" },
-            h("span", null, "LEARNING"), h("i"), h("span", null, "CAREER"), h("i"), h("span", null, "FUNDING"), h("i"), h("span", null, "RESEARCH"), h("i"), h("span", null, "GLOBAL GROWTH")
-          )
-        )
-      ),
+  return (
+    <>
+      <a className="skip-link" href="#main-content">Skip to content</a>
+      <SiteHeader />
 
-      h("section", { className: "section categories-section", id: "categories" },
-        h("div", { className: "container" },
-          h("div", { className: "section-heading reveal" },
-            h("div", null, h("div", { className: "section-kicker" }, "EXPLORE YOUR POSSIBILITIES"), h("h2", null, "One platform.", h("br"), h("span", null, "Many directions.")), h("p", null, "Choose a path that matches where you want to go next.")),
-            h("div", { className: "heading-side-note" }, h(Compass, { size: 20 }), h("span", null, "12 opportunity types", h("small", null, "A shared discovery experience")))
-          ),
-          h("div", { className: "category-filter reveal" },
-            h("div", { className: "filter-label" }, "BROWSE CATEGORIES"),
-            h("div", { className: "filter-pills" },
-              ...["All", "Scholarships", "Jobs", "Internships", "Fellowships"].map((name) => h("button", { key: name, className: activeCategory === name ? "filter-pill active" : "filter-pill", type: "button", onClick: () => setActiveCategory(name) }, name))
-            )
-          ),
-          h("div", { className: "category-grid" }, ...filteredCategories.map((item, index) => h(CategoryCard, { key: item.slug, item, index }))),
-          filteredCategories.length === 0 ? h("p", { className: "filter-empty" }, "No category matched. Try a different search.") : null,
-          h("div", { className: "categories-footnote" }, "Search currently filters these category guides only. Live opportunity records will be connected in a later development phase.")
-        )
-      ),
+      <main id="main-content">
+        <section className="hero-section">
+          <div className="container hero-layout">
+            <div className="hero-copy">
+              <span className="eyebrow"><span className="eyebrow-dot" /> GLOBAL OPPORTUNITY DISCOVERY</span>
+              <h1>Find opportunities<br /><span>that move you forward.</span></h1>
+              <p className="hero-description">
+                Search scholarships, jobs, internships, research, funding and more. Understand the requirements, then continue to the original provider.
+              </p>
 
-      h("section", { className: "opportunity-section", id: "opportunities" },
-        h("div", { className: "container opportunity-layout" },
-          h("div", { className: "opportunity-copy reveal" },
-            h("div", { className: "section-kicker light-kicker" }, "DISCOVERY WITH CLARITY"),
-            h("h2", null, "Find the right door.", h("br"), h("span", null, "Know where it leads.")),
-            h("p", null, "RAHGO is being built to bring opportunity information together while keeping the original provider at the centre."),
-            h("div", { className: "opportunity-points" }, h("div", null, h(Globe2, { size: 18 }), "Original provider links"), h("div", null, h(ShieldCheck, { size: 18 }), "Visible verification history"), h("div", null, h(Clock3, { size: 18 }), "Deadline and update checks"))
-          ),
-          h("div", { className: "opportunity-preview reveal" },
-            h("div", { className: "preview-top" }, h("span", { className: "preview-spark" }, h(Sparkles, { size: 17 })), h("span", null, "OPPORTUNITY FEED"), h("b", null, "IN DEVELOPMENT")),
-            h("div", { className: "preview-empty-orb" }, h(Search, { size: 28 })),
-            h("h3", null, "Your next opportunity will appear here."),
-            h("p", null, "Live listings are not connected yet. We will add real opportunities only after their source information is collected and reviewed."),
-            h("div", { className: "preview-status-row" }, h("span", null, "Source ingestion"), h("b", null, "Planned")),
-            h("div", { className: "preview-status-row" }, h("span", null, "Editorial verification"), h("b", null, "Planned")),
-            h("div", { className: "preview-status-row" }, h("span", null, "Personal recommendations"), h("b", null, "Planned"))
-          )
-        )
-      ),
+              <form className="hero-search" action="/search" method="get">
+                <Search size={20} aria-hidden="true" />
+                <label className="visually-hidden" htmlFor="opportunity-search">Search opportunities</label>
+                <input
+                  id="opportunity-search"
+                  name="q"
+                  type="search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Scholarships, jobs, country, subject..."
+                  autoComplete="off"
+                />
+                <button type="submit">Search <ArrowRight size={17} /></button>
+              </form>
 
-      h("section", { className: "section region-section", id: "regions" },
-        h("div", { className: "container region-layout" },
-          h("div", { className: "region-copy reveal" },
-            h("div", { className: "section-kicker" }, "OPPORTUNITIES HAVE NO BORDERS"),
-            h("h2", null, "Think global.", h("br"), h("span", null, "Explore anywhere.")),
-            h("p", null, "The platform is designed for country-based discovery, eligibility by nationality and time-zone-aware deadlines.")
-          ),
-          h("div", { className: "region-globe reveal" },
-            h("div", { className: "globe-ring ring-a" }),
-            h("div", { className: "globe-ring ring-b" }),
-            h("div", { className: "globe-sphere" }, h(Globe2, { size: 88, strokeWidth: 1 })),
-            h("span", { className: "region-tag region-europe" }, "EUROPE"),
-            h("span", { className: "region-tag region-asia" }, "ASIA PACIFIC"),
-            h("span", { className: "region-tag region-americas" }, "AMERICAS"),
-            h("span", { className: "region-tag region-africa" }, "AFRICA"),
-            h("span", { className: "region-tag region-mena" }, "MIDDLE EAST")
-          )
-        ),
-        h("div", { className: "container region-note" }, h(MapPin, { size: 15 }), "Regional search filters are part of the roadmap; no regional listings are currently connected.")
-      ),
+              <div className="quick-searches" aria-label="Popular searches">
+                <span>Popular:</span>
+                {quickSearches.map((item) => (
+                  <Link key={item} href={"/" + item.toLowerCase().replaceAll(" ", "-")}>{item}</Link>
+                ))}
+              </div>
+              <div className="hero-reassurance">
+                <ShieldCheck size={16} /> Public opportunity discovery stays free. Applications continue through official providers.
+              </div>
+            </div>
 
-      h("section", { className: "section how-section", id: "how" },
-        h("div", { className: "container" },
-          h("div", { className: "section-heading centered reveal" },
-            h("div", null, h("div", { className: "section-kicker" }, "A CLEARER JOURNEY"), h("h2", null, "From searching to ", h("span", null, "moving forward.")), h("p", null, "A simple process that puts useful information and original sources first."))
-          ),
-          h("div", { className: "steps-grid" },
-            h("article", { className: "step-card step-one" }, h("span", { className: "step-number" }, "01"), h("div", { className: "step-icon" }, h(Search, { size: 22 })), h("h3", null, "Discover"), h("p", null, "Explore opportunities by type, country, education, field and career interests.")),
-            h("article", { className: "step-card step-two" }, h("span", { className: "step-number" }, "02"), h("div", { className: "step-icon" }, h(ShieldCheck, { size: 22 })), h("h3", null, "Check the source"), h("p", null, "Review eligibility, deadlines and exactly which details have been checked.")),
-            h("article", { className: "step-card step-three" }, h("span", { className: "step-number" }, "03"), h("div", { className: "step-icon" }, h(ExternalLink, { size: 22 })), h("h3", null, "Apply with the provider"), h("p", null, "Continue to the original organization or application portal. You stay in control."))
-          )
-        )
-      ),
+            <div className="hero-visual" aria-label="RAHGO discovery process">
+              <div className="visual-heading"><span>YOUR OPPORTUNITY JOURNEY</span><span className="visual-live-dot">●</span></div>
+              <div className="visual-step">
+                <span className="visual-step-icon"><Search size={18} /></span>
+                <span><strong>Discover</strong><small>Search across opportunity categories</small></span>
+                <span className="visual-step-number">01</span>
+              </div>
+              <div className="visual-connector" />
+              <div className="visual-step">
+                <span className="visual-step-icon teal"><ClipboardCheck size={18} /></span>
+                <span><strong>Understand</strong><small>Review eligibility and original sources</small></span>
+                <span className="visual-step-number">02</span>
+              </div>
+              <div className="visual-connector" />
+              <div className="visual-step">
+                <span className="visual-step-icon navy"><ArrowUpRight size={18} /></span>
+                <span><strong>Apply officially</strong><small>Continue on the provider website</small></span>
+                <span className="visual-step-number">03</span>
+              </div>
+              <div className="visual-footnote"><CheckCircle2 size={15} /> Transparent source-first discovery</div>
+            </div>
+          </div>
+          <div className="hero-bottom">
+            <div className="container hero-bottom-inner">
+              <span>Scholarships</span><span>Careers</span><span>Research</span><span>Funding</span><span>Global programmes</span>
+            </div>
+          </div>
+        </section>
 
-      h("section", { className: "trust-section", id: "trust" },
-        h("div", { className: "trust-decoration" }),
-        h("div", { className: "container trust-layout" },
-          h("div", { className: "trust-copy reveal" },
-            h("div", { className: "section-kicker light-kicker" }, "TRANSPARENCY BY DESIGN"),
-            h("h2", null, "Trust is not a badge.", h("br"), h("span", null, "It is what you can verify.")),
-            h("p", null, "A single green tick cannot guarantee everything. RAHGO is designed to explain the source and evidence behind each individual check.")
-          ),
-          h("div", { className: "trust-list reveal" },
-            h("div", { className: "trust-item" }, h("span", null, h(Globe2, { size: 19 })), h("div", null, h("b", null, "Official source identified"), h("small", null, "Know which provider page the information came from."))),
-            h("div", { className: "trust-item" }, h("span", null, h(Search, { size: 19 })), h("div", null, h("b", null, "Details reviewed"), h("small", null, "See which eligibility and application details were checked."))),
-            h("div", { className: "trust-item" }, h("span", null, h(CalendarDays, { size: 19 })), h("div", null, h("b", null, "Deadline checked"), h("small", null, "See when an important date was last checked."))),
-            h("div", { className: "trust-item" }, h("span", null, h(ExternalLink, { size: 19 })), h("div", null, h("b", null, "Application link checked"), h("small", null, "Continue to the provider's actual application page.")))
-          )
-        )
-      ),
+        <section className="section categories-section" id="categories">
+          <div className="container">
+            <div className="section-heading">
+              <div>
+                <span className="section-kicker">EXPLORE POSSIBILITIES</span>
+                <h2>One search. <span>Many directions.</span></h2>
+                <p>Choose a category to see its dedicated discovery page.</p>
+              </div>
+              <Link className="text-link" href="/explore">Explore all categories <ArrowRight size={16} /></Link>
+            </div>
 
-      h("section", { className: "section guides-section", id: "guides" },
-        h("div", { className: "container" },
-          h("div", { className: "section-heading reveal" },
-            h("div", null, h("div", { className: "section-kicker" }, "TOOLS FOR YOUR NEXT STEP"), h("h2", null, "More than a search.", h("br"), h("span", null, "A little direction, too.")), h("p", null, "Career and application guidance is planned alongside opportunity discovery."))
-          ),
-          h("div", { className: "guide-grid" },
-            h("article", { className: "guide-card guide-lilac" }, h("span", null, h(BookOpen, { size: 23 })), h("small", null, "APPLICATION GUIDE"), h("h3", null, "Make your application clearer."), h("p", null, "Practical guidance for CVs, personal statements and application preparation."), h("b", null, "Planned content")),
-            h("article", { className: "guide-card guide-peach" }, h("span", null, h(ShieldCheck, { size: 23 })), h("small", null, "SAFETY GUIDE"), h("h3", null, "Spot misleading opportunities."), h("p", null, "Learn how to check provider websites, suspicious fees and application links."), h("b", null, "Planned content")),
-            h("article", { className: "guide-card guide-mint" }, h("span", null, h(Rocket, { size: 23 })), h("small", null, "CAREER GUIDE"), h("h3", null, "Plan your next move."), h("p", null, "Explore skills, early-career pathways and professional development."), h("b", null, "Planned content"))
-          )
-        )
-      ),
+            <div className="category-search">
+              <Search size={17} />
+              <label className="visually-hidden" htmlFor="category-filter">Filter categories</label>
+              <input id="category-filter" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Filter categories on this page..." />
+              {query && <button type="button" onClick={() => setQuery("")}>Clear</button>}
+            </div>
 
-      h("section", { className: "closing-section" },
-        h("div", { className: "container closing-panel" },
-          h("div", { className: "closing-glow" }),
-          h("div", { className: "closing-content" },
-            h("div", { className: "closing-kicker" }, h(Sparkles, { size: 16 }), "YOUR NEXT CHAPTER STARTS HERE"),
-            h("h2", null, "Big possibilities.", h("br"), h("span", null, "One place to begin.")),
-            h("p", null, "RAHGO — One Search. A World of Opportunities."),
-            h("a", { href: "#categories", className: "closing-button" }, "Explore the categories", h(ArrowRight, { size: 17 }))
-          ),
-          h("div", { className: "closing-art", "aria-hidden": "true" }, h("div", { className: "closing-cube cube-one" }), h("div", { className: "closing-cube cube-two" }), h("div", { className: "closing-cube cube-three" }))
-        )
-      )
-    ),
-    h(Footer)
+            <div className="category-grid">
+              {filteredCategories.map((item) => <CategoryCard key={item.slug} item={item} />)}
+            </div>
+            {filteredCategories.length === 0 && <p className="inline-empty">No category matched. Try another word.</p>}
+          </div>
+        </section>
+
+        <section className="section opportunity-section" id="opportunities">
+          <div className="container">
+            <div className="section-heading">
+              <div>
+                <span className="section-kicker">PUBLIC OPPORTUNITY FEED</span>
+                <h2>Latest opportunities <span>and deadlines.</span></h2>
+                <p>Only approved listings with original sources should appear in this feed.</p>
+              </div>
+              <Link className="text-link" href="/explore">Browse discovery pages <ArrowRight size={16} /></Link>
+            </div>
+            <div className="empty-feed-grid">
+              <EmptyOpportunityPanel
+                title="Latest opportunities"
+                description="There are no connected public opportunity records yet. This section will display real listings after the database and approval workflow are implemented."
+              />
+              <EmptyOpportunityPanel
+                title="Closing soon"
+                description="Deadline-based listings will appear here after date, timezone and source checks are connected. No deadlines are being invented for this preview."
+              />
+            </div>
+          </div>
+        </section>
+
+        <section className="section browse-section" id="browse">
+          <div className="container browse-grid">
+            <div>
+              <span className="section-kicker">DISCOVER BY PLACE</span>
+              <h2>Explore by <span>country.</span></h2>
+              <p>Country pages are prepared for location and nationality-based discovery. Live country records are not connected yet.</p>
+              <div className="browse-links">
+                {countries.map((item) => <Link key={item.slug} href={"/countries/" + item.slug}>{item.name}<ArrowUpRight size={14} /></Link>)}
+              </div>
+            </div>
+            <div>
+              <span className="section-kicker">DISCOVER BY SUBJECT</span>
+              <h2>Explore by <span>field.</span></h2>
+              <p>Explore planned subject pages, including academic disciplines and professional fields.</p>
+              <div className="browse-links">
+                {fields.map((item) => <Link key={item.slug} href={"/fields/" + item.slug}>{item.name}<ArrowUpRight size={14} /></Link>)}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="section how-section" id="how">
+          <div className="container">
+            <div className="section-heading centered">
+              <div>
+                <span className="section-kicker">A CLEAR JOURNEY</span>
+                <h2>From search to <span>your next step.</span></h2>
+                <p>Visitors can explore without an account. Sign in only when you need personal workspace features.</p>
+              </div>
+            </div>
+            <div className="steps-grid">
+              <article className="step-card">
+                <span className="step-number">01</span><span className="step-icon"><Search size={21} /></span>
+                <h3>Search and browse</h3><p>Find category, country and subject pages without registering.</p>
+              </article>
+              <article className="step-card">
+                <span className="step-number">02</span><span className="step-icon teal"><FileSearch size={21} /></span>
+                <h3>Review the details</h3><p>Check eligibility, funding, dates, documents and original-source evidence when available.</p>
+              </article>
+              <article className="step-card">
+                <span className="step-number">03</span><span className="step-icon navy"><ArrowUpRight size={21} /></span>
+                <h3>Apply with the provider</h3><p>Continue to the official organization or application portal. RAHGO does not submit applications for you.</p>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section className="section trust-section" id="trust">
+          <div className="container trust-grid">
+            <div>
+              <span className="section-kicker">WHY RAHGO</span>
+              <h2>Clarity before <span>you apply.</span></h2>
+              <p>RAHGO is designed to organize opportunity information while keeping original providers and evidence visible.</p>
+            </div>
+            <div className="trust-list">
+              <div><Globe2 size={19} /><span><strong>Original source first</strong><small>Keep the provider announcement and official application route visible.</small></span></div>
+              <div><ClipboardCheck size={19} /><span><strong>Understand what was checked</strong><small>Verification should show individual checks, evidence and review dates.</small></span></div>
+              <div><Clock3 size={19} /><span><strong>Clear deadlines</strong><small>Dates should include a timezone and a last-checked record.</small></span></div>
+              <div><ShieldCheck size={19} /><span><strong>No false guarantees</strong><small>RAHGO cannot guarantee admission, employment, funding or selection.</small></span></div>
+            </div>
+          </div>
+        </section>
+
+        <section className="section ai-section">
+          <div className="container ai-grid">
+            <div>
+              <span className="section-kicker">AI WITH HUMAN REVIEW</span>
+              <h2>Automation supports quality. <span>People approve publication.</span></h2>
+              <p>AI may discover, extract and check candidate information. Every new listing remains private until an authorized administrator reviews and approves it.</p>
+            </div>
+            <ol className="approval-flow">
+              <li><span>01</span><div><strong>Discover and extract</strong><small>Use approved sources and retain evidence links.</small></div></li>
+              <li><span>02</span><div><strong>Check and prepare</strong><small>Review eligibility, duplicates, source freshness and missing facts.</small></div></li>
+              <li><span>03</span><div><strong>Administrator decision</strong><small>Approve, reject or request corrections. AI cannot bypass this gate.</small></div></li>
+              <li><span>04</span><div><strong>Publish approved records</strong><small>Only approved public fields can appear in search and on the website.</small></div></li>
+            </ol>
+          </div>
+        </section>
+
+        <section className="section organization-section">
+          <div className="container organization-panel">
+            <div className="organization-icon"><Building2 size={27} /></div>
+            <div>
+              <span className="section-kicker">FOR UNIVERSITIES, EMPLOYERS AND PROVIDERS</span>
+              <h2>Bring your opportunity to <span>the right audience.</span></h2>
+              <p>Organization submissions will be reviewed before any listing is published. Verification is not available through payment or promotion.</p>
+            </div>
+            <Link className="primary-button" href="/organizations">For organizations <ArrowRight size={17} /></Link>
+          </div>
+        </section>
+
+        <section className="section guides-section" id="guides">
+          <div className="container">
+            <div className="section-heading">
+              <div>
+                <span className="section-kicker">GUIDANCE FOR YOUR NEXT STEP</span>
+                <h2>Prepare with <span>confidence.</span></h2>
+                <p>Career and application guidance will sit alongside opportunity discovery.</p>
+              </div>
+              <Link className="text-link" href="/guides">View guides <ArrowRight size={16} /></Link>
+            </div>
+            <div className="guide-grid">
+              <Link className="guide-card" href="/guides/application-preparation">
+                <BookOpen size={22} /><small>APPLICATION GUIDE</small>
+                <strong>Prepare a clear application</strong>
+                <span>CVs, personal statements and application planning.</span>
+              </Link>
+              <Link className="guide-card" href="/guides/source-safety">
+                <ShieldCheck size={22} /><small>SAFETY GUIDE</small>
+                <strong>Check an opportunity source</strong>
+                <span>Review official providers, suspicious fees and application links.</span>
+              </Link>
+              <Link className="guide-card" href="/guides/career-planning">
+                <Rocket size={22} /><small>CAREER GUIDE</small>
+                <strong>Plan your next move</strong>
+                <span>Skills, early-career pathways and professional development.</span>
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        <section className="section closing-section">
+          <div className="container closing-panel">
+            <div>
+              <span className="section-kicker">RAHGO · ONE SEARCH</span>
+              <h2>A clearer way to <span>discover what is next.</span></h2>
+              <p>Start with public discovery. Save and track applications after account services are enabled.</p>
+            </div>
+            <Link className="primary-button" href="/explore">Start exploring <ArrowRight size={17} /></Link>
+          </div>
+        </section>
+      </main>
+
+      <SiteFooter />
+    </>
   );
 }
