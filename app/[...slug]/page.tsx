@@ -220,7 +220,7 @@ export default async function RoutedPage({
     sort: readParam(queryValues.sort) || "relevance"
   };
   const hasActiveFilters = Boolean(filters.country || filters.level || filters.funding || filters.deadline || query);
-  const categoryCards: Card[] = Object.entries(categoryNames).map(([key, name]) => ({
+  const categoryCards: Card[] = Object.entries(categoryNames).filter(([key]) => key !== "events").map(([key, name]) => ({
     title: name, description: "Browse the " + name.toLowerCase() + " category.", href: "/" + key
   }));
   const accountCards: Card[] = [
