@@ -43,7 +43,7 @@ This file prevents duplicate work. Existing implementation is retained and reuse
 - Expanded the homepage category links to the 18 category types in the roadmap.
 - Changed each category card to open its own category route.
 - Added responsive category-page filter controls for keywords, country, education level, funding, deadline and sort order. Selections persist in query parameters; filtering is not executed until a real search backend is connected.
-- Deployed a preview build and smoke-tested homepage, category/search pages, account/admin/organization route previews, opportunity detail preview and the expected 404 route. Preview build compiled, passed TypeScript checks and generated static pages; no production promotion has been performed for this filter revision yet.
+- Deployed a preview build and smoke-tested homepage, category/search pages, account/admin/organization route previews, opportunity detail preview and the expected 404 route. Preview build compiled, passed TypeScript checks and generated static pages. The final category-filter revision was deployed to production.
 - Added a universal-search form route with an honest empty state because search data is not connected.
 - Added a consistent shared site header and footer with navigation, English-first language selector, account entry points and legal/help links.
 - Reworked the global CSS around the PDF's navy/blue/teal palette, 12-column layout, modest cards and transitions, mobile layouts and reduced-motion preference.
@@ -58,9 +58,10 @@ Do not describe any of these as live: user registration/login, email verificatio
 
 ## Current verification and deployment notes
 
-- Preview deployment for the category-filter revision: `https://rahgo-l47usihpv-syedshahriyarahmad.vercel.app`.
-- Preview smoke tests returned HTTP 200 for `/`, `/jobs`, `/scholarships`, `/internships`, `/login`, `/admin`, `/organization/register` and `/opportunity/example-opportunity`; an unknown route returned HTTP 404.
-- Vercel install reported 3 dependency vulnerabilities (1 moderate, 2 high). Do not use `npm audit fix --force` without reviewing the dependency changes.
+- Production deployment for the category-filter revision: `dpl_3vJNFxBG8Ca32v1XRdMkBCXjXU81` (READY), serving `https://rahgo.vercel.app`.
+- A duplicate alias card for the conferences/events route was removed; `/events` remains a valid route, but the category list displays the conferences category once.
+- Production smoke tests returned HTTP 200 for `/`, `/jobs`, `/scholarships`, `/internships`, `/login`, `/admin`, `/organization/register` and `/opportunity/example-opportunity`; an unknown route returned HTTP 404. Category filter forms were present on jobs, scholarships and internships.
+- Latest Vercel install reported 2 dependency vulnerabilities (1 moderate, 1 high). Do not use `npm audit fix --force` without reviewing the dependency changes.
 - The GitHub/Vercel automatic repository connection remains incomplete; this preview was deployed from explicitly supplied source files.
 
 ## Next correct development phase
