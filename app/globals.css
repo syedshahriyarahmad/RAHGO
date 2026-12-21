@@ -253,6 +253,31 @@ img, svg { max-width: 100%; }
 .footer-bottom { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-block: 17px; border-top: 1px solid rgba(255,255,255,.17); color: #aebbd0; font-size: 11px; }
 
 
+
+/* Accessible account form preview */
+.auth-layout { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(260px,.8fr); gap:22px; align-items:start; }
+.auth-form-card,.auth-info-card { min-width:0; padding:clamp(18px,3vw,28px); border:1px solid var(--rahgo-border); border-radius:14px; background:#fff; box-shadow:0 10px 30px rgba(20,33,61,.045); }
+.auth-form-card .route-section-head { margin-bottom:18px; }
+.auth-preview-warning { display:grid; gap:5px; margin:0 0 18px; padding:13px 15px; border:1px solid #e9d6a8; border-radius:9px; background:#fff9e9; color:#624b16; font-size:13px; line-height:1.55; }
+.auth-preview-warning strong { color:#49370d; }
+.auth-form { display:grid; gap:14px; }
+.auth-field { display:grid; gap:7px; min-width:0; }
+.auth-field > span { color:var(--rahgo-navy); font-size:13px; font-weight:750; }
+.auth-field input,.auth-field select { width:100%; min-height:44px; padding:10px 12px; border:1px solid var(--rahgo-border); border-radius:8px; background:#f7f8fa; color:#677184; font:inherit; font-size:14px; }
+.auth-field input:disabled,.auth-field select:disabled { opacity:1; cursor:not-allowed; }
+.auth-two-column { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.auth-consent { display:flex; gap:9px; align-items:flex-start; color:var(--rahgo-text); font-size:13px; line-height:1.5; }
+.auth-consent input { margin-top:3px; }
+.auth-consent a,.auth-form-meta a,.auth-switch a { color:var(--rahgo-primary); font-weight:750; text-decoration:underline; text-underline-offset:3px; }
+.auth-form-meta { display:flex; justify-content:flex-end; font-size:13px; }
+.auth-submit { width:100%; justify-content:center; opacity:.55; cursor:not-allowed; }
+.auth-switch { margin:16px 0 0; color:var(--rahgo-muted); font-size:13px; text-align:center; }
+.auth-info-card h3 { margin:0 0 14px; color:var(--rahgo-navy); font-size:18px; }
+.auth-info-card .route-list { padding-left:19px; }
+.auth-privacy-note { margin:18px 0 0; padding-top:14px; border-top:1px solid var(--rahgo-border); color:var(--rahgo-muted); font-size:12px; line-height:1.6; }
+@media(max-width:760px) { .auth-layout { grid-template-columns:1fr; } }
+@media(max-width:480px) { .auth-two-column { grid-template-columns:1fr; } }
+
 /* Opportunity discovery filters */
 .filter-panel {
   margin: 0 0 20px;
