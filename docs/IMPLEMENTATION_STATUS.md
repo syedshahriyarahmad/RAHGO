@@ -6,7 +6,7 @@ This file prevents duplicate work. Existing implementation is retained and reuse
 
 ## Current repository
 
-- Next.js 15.5.31, React 19.1.0, TypeScript 5.9.2.
+- Next.js 15.5.31, React 19.1.10, React DOM 19.1.10, TypeScript 5.9.2.
 - Public homepage, route shell, global CSS, app metadata and Next.js configuration.
 - Vercel project: `rahgo`, production domain: https://rahgo.vercel.app.
 - Current repository is still a frontend-only scaffold. No application backend, database or mobile app is present.
@@ -50,6 +50,7 @@ This file prevents duplicate work. Existing implementation is retained and reuse
 - Added the public high-level platform flow without database tables, API route lists or private implementation details.
 - Redirected prior public technical URLs for database/API/search architecture to the safe high-level overview.
 - Added a branded 404 page, public-only robots rules, sitemap, metadata and baseline security response headers.
+- Added visible, disabled sign-up fields (name, email, password, confirmation, optional country/language and terms consent) and login fields (email/password) so visitors can understand the intended account flow. They are explicitly disabled and no credentials are collected.
 - Added this audit and the master phase sequence so future work can check status before editing.
 
 ## Explicitly not implemented
@@ -61,8 +62,10 @@ Do not describe any of these as live: user registration/login, email verificatio
 - Production deployment for the category-filter revision: `dpl_3vJNFxBG8Ca32v1XRdMkBCXjXU81` (READY), serving `https://rahgo.vercel.app`.
 - A duplicate alias card for the conferences/events route was removed; `/events` remains a valid route, but the category list displays the conferences category once.
 - Production smoke tests returned HTTP 200 for `/`, `/jobs`, `/scholarships`, `/internships`, `/login`, `/admin`, `/organization/register` and `/opportunity/example-opportunity`; an unknown route returned HTTP 404. Category filter forms were present on jobs, scholarships and internships.
-- Latest Vercel install reported 2 dependency vulnerabilities (1 moderate, 1 high). Do not use `npm audit fix --force` without reviewing the dependency changes.
-- The GitHub/Vercel automatic repository connection remains incomplete; this preview was deployed from explicitly supplied source files.
+- Updated React and React DOM from 19.1.0 to 19.1.10 to address the published React Server Components advisory affecting the 19.1.0 line. The Next.js version remains at patched 15.5.31.
+- A prior Vercel install reported 2 dependency vulnerabilities (1 moderate, 1 high). A fresh dependency audit is still required after this upgrade; do not assume the count is zero until the new build/audit reports it.
+- The GitHub/Vercel automatic repository connection remains incomplete; deployments are performed from explicitly supplied source files.
+- Security review of the current frontend found no implemented authentication or private API to penetration-test yet. Baseline headers are present, but CSP, HSTS/custom-domain TLS review, rate limiting, CSRF protection, server-side authorization, dependency audit, privacy/data retention review and accessibility testing remain launch requirements.
 
 ## Next correct development phase
 
