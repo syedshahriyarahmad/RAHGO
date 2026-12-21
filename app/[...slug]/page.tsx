@@ -202,7 +202,7 @@ export default async function RoutedPage({
   searchParams
 }: {
   params: Promise<{ slug: string[] }>;
-  searchParams?: Promise<{ q?: string | string[] }>;
+  searchParams?: Promise<{ q?: string | string[]; country?: string | string[]; level?: string | string[]; funding?: string | string[]; deadline?: string | string[]; sort?: string | string[] }>;
 }) {
   const { slug } = await params;
   const path = slug.join("/");
@@ -210,7 +210,16 @@ export default async function RoutedPage({
   if (!info) notFound();
 
   const queryValues = searchParams ? await searchParams : {};
-  const query = Array.isArray(queryValues.q) ? queryValues.q[0] : queryValues.q;
+  const readParam = (value?: string | string[]) => Array.isArray(value) ? value[0] || "" : value || "";
+  const query = readParam(queryValues.q);
+  const filters = {
+    country: readParam(queryValues.country),
+    level: readParam(queryValues.level),
+    funding: readParam(queryValues.funding),
+    deadline: readParam(queryValues.deadline),
+    sort: readParam(queryValues.sort) || "relevance"
+  };
+  const hasActiveFilters = Boolean(filters.country || filters.level || filters.funding || filters.deadline || query);
   const categoryCards: Card[] = Object.entries(categoryNames).map(([key, name]) => ({
     title: name, description: "Browse the " + name.toLowerCase() + " category.", href: "/" + key
   }));
@@ -295,7 +304,78 @@ export default async function RoutedPage({
 
           {info.section === "category" && (
             <section className="route-section">
-              <div className="route-section-head"><h2>Browse categories</h2><p>Choose another category to continue exploring.</p></div>
+              {(slug.length === 1 && Boolean(categoryNames[slug[0]]) || slug[0] === "countries" || slug[0] === "fields") && (
+                <>
+                  <div className="route-section-head">
+                    <h2>Find the right opportunity</h2>
+                    <p>Use the filters to describe what you are looking for. These choices are kept in the page URL so they can be connected to the live search service without changing the visitor journey.</p>
+                  </div>
+                  <form className="filter-panel" action={"/" + path} method="get">
+                    <div className="filter-fields">
+                      <label className="filter-field">
+                        <span>Keywords</span>
+                        <input name="q" type="search" defaultValue={query} placeholder="Role, programme or subject" />
+                      </label>
+                      <label className="filter-field">
+                        <span>Country</span>
+                        <input name="country" defaultValue={filters.country} placeholder="Any country" />
+                      </label>
+                      <label className="filter-field">
+                        <span>Education level</span>
+                        <select name="level" defaultValue={filters.level}>
+                          <option value="">Any level</option>
+                          <option value="high-school">High school</option>
+                          <option value="undergraduate">Undergraduate</option>
+                          <option value="masters">Master's</option>
+                          <option value="doctoral">Doctoral</option>
+                          <option value="postdoctoral">Postdoctoral</option>
+                          <option value="professional">Professional</option>
+                        </select>
+                      </label>
+                      <label className="filter-field">
+                        <span>Funding</span>
+                        <select name="funding" defaultValue={filters.funding}>
+                          <option value="">Any funding</option>
+                          <option value="fully-funded">Fully funded</option>
+                          <option value="partially-funded">Partially funded</option>
+                          <option value="paid">Paid / stipend</option>
+                          <option value="unfunded">Unfunded</option>
+                        </select>
+                      </label>
+                      <label className="filter-field">
+                        <span>Deadline</span>
+                        <select name="deadline" defaultValue={filters.deadline}>
+                          <option value="">Any deadline</option>
+                          <option value="open">Open now</option>
+                          <option value="closing-soon">Closing soon</option>
+                          <option value="rolling">Rolling applications</option>
+                        </select>
+                      </label>
+                      <label className="filter-field">
+                        <span>Sort by</span>
+                        <select name="sort" defaultValue={filters.sort}>
+                          <option value="relevance">Relevance</option>
+                          <option value="deadline">Deadline</option>
+                          <option value="newest">Recently added</option>
+                        </select>
+                      </label>
+                    </div>
+                    <div className="filter-actions">
+                      <button type="submit" className="primary-button">Apply filters <ArrowRight size={15} /></button>
+                      <Link className="secondary-filter-link" href={"/" + path}>Clear filters</Link>
+                    </div>
+                  </form>
+                  <div className="empty-opportunity filter-empty">
+                    <span className="empty-icon"><FileSearch size={22} /></span>
+                    <div>
+                      <h3>{hasActiveFilters ? "No live results can be returned yet" : "Opportunity listings are not connected yet"}</h3>
+                      <p>{hasActiveFilters ? "Your filter choices are visible in this URL, but RAHGO's database and search index are not connected. No matching listings can be verified or displayed yet." : "This category page is ready for approved listings. RAHGO will show provider, country, deadline, eligibility and funding only when supported by an original source and review record."}</p>
+                      <span className="status-note">Live opportunity database not connected</span>
+                    </div>
+                  </div>
+                </>
+              )}
+              <div className="route-section-head category-browse-head"><h2>Browse categories</h2><p>Choose another category to continue exploring.</p></div>
               <div className="route-grid">{cards.map((card) => <article className="route-card" key={card.href}><h3>{card.title}</h3><p>{card.description}</p><Link className="card-link" href={card.href || "/explore"}>Open category <ArrowRight size={14} /></Link></article>)}</div>
             </section>
           )}
