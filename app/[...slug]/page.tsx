@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { SiteFooter, SiteHeader } from "@/components/site-shell";
+import { ArrowRight, ShieldCheck, Search, Building2, ClipboardCheck, FileSearch } from "lucide-react";
 
 type Card = { title: string; description: string; href?: string; status?: string };
 type RouteInfo = {
@@ -34,7 +36,9 @@ const categoryNames: Record<string, string> = {
 };
 
 const staticPages: Record<string, RouteInfo> = {
-  explore: { title: "Explore opportunities", kicker: "Discovery", description: "Browse opportunity categories, countries, fields and verified provider sources.", section: "category" },
+  explore: { title: "Explore opportunities", kicker: "Discovery", description: "Browse opportunity categories, countries and fields. Public browsing does not require an account.", section: "category" },
+  "how-it-works": { title: "How RAHGO works", kicker: "A clear visitor journey", description: "Search and browse freely, review opportunity details and continue to the original provider.", section: "content" },
+  accessibility: { title: "Accessibility", kicker: "Inclusive access", description: "RAHGO is being built for keyboard navigation, visible focus, readable contrast, responsive layouts and reduced-motion preferences.", section: "content" },
   about: { title: "About RAHGO", kicker: "Our mission", description: "RAHGO is being designed as a transparent global discovery and career management platform. It helps people find opportunities and continue to the original provider.", section: "content" },
   contact: { title: "Contact RAHGO", kicker: "Get in touch", description: "Contact and support workflows will be enabled when the platform backend and verified support mailbox are configured.", section: "content" },
   help: { title: "Help centre", kicker: "Support", description: "Guidance for searching, checking original sources, saving opportunities and managing an application journey.", section: "content" },
@@ -107,121 +111,9 @@ const accountCards: Card[] = [
   { title: "Settings", description: "Security, sessions, privacy and language.", href: "/dashboard/settings" }
 ];
 
-const mobileGroups = [
-  { title: "Public screens", items: ["Splash", "Welcome", "Home", "Search", "Categories", "Opportunity details", "Country discovery", "Guides"] },
-  { title: "Authentication screens", items: ["Register", "Login", "Email verification", "Password recovery"] },
-  { title: "User workspace screens", items: ["Dashboard", "Profile", "Saved opportunities", "Applications", "Calendar", "Documents", "Notifications", "AI assistant", "Billing", "Settings"] },
-  { title: "Organization screens", items: ["Organization login", "Organization dashboard", "Opportunity submission", "Listing management", "Billing"] },
-  { title: "Limited admin screens", items: ["Approval alerts", "Urgent notifications", "Limited review actions; full administration remains on the protected web panel"] }
-];
-
-const mobileCapabilities = [
-  "Push notifications for deadlines, saved searches and application updates.",
-  "Deep links to opportunity details and relevant in-app screens.",
-  "Saved opportunities with selected information available offline.",
-  "Share opportunities through native share sheets.",
-  "Private document upload with server-side ownership checks.",
-  "Calendar reminders for deadlines, tasks and interviews.",
-  "Biometric authentication where supported by the device and configured securely.",
-  "Digital subscription purchases must follow the applicable Apple and Google billing policies."
-];
-
-const databaseGroups = [
-  { title: "Authentication and user profiles", tables: [
-    ["users", "id (UUID), full_name, email (unique), password_hash, status, email_verified_at, created_at, updated_at"],
-    ["user_sessions", "id, user_id (FK), session_identifier, device_information, expires_at"],
-    ["user_profiles", "id, user_id (FK), country, nationality, education_level, academic_field, graduation_year, experience_years, bio"],
-    ["user_preferences", "id, user_id (FK), preferred_languages, preferred_countries, preferred_categories, funding_preferences"]
-  ]},
-  { title: "Administration and access control", tables: [
-    ["admin_users", "id, display_name, email, password_hash, status, mfa_enabled, created_at"],
-    ["admin_roles", "id, role_name"],
-    ["admin_permissions", "id, permission_key, description"],
-    ["admin_user_roles", "admin_user_id (FK), role_id (FK)"],
-    ["admin_role_permissions", "role_id (FK), permission_id (FK)"],
-    ["admin_activity_logs", "id, admin_user_id (FK), action, target_type, target_id, metadata, created_at"]
-  ]},
-  { title: "Opportunity catalogue and verification", tables: [
-    ["opportunities", "id (UUID), title, slug, provider_id, category_id, description, country_id, funding_type, funding_amount, opening_date, deadline, deadline_timezone, duration, language_requirements, application_url, announcement_url, status, created_by, published_at, created_at, updated_at"],
-    ["opportunity_categories", "id, name, slug, parent_id"],
-    ["countries", "id, name, iso_code"],
-    ["providers", "id, name, official_domain, organization_id, verification_status"],
-    ["eligibility_rules", "id, opportunity_id, rule_type, rule_value, evidence_reference"],
-    ["opportunity_sources", "id, opportunity_id, source_id, source_url, retrieved_at"],
-    ["verification_records", "id, opportunity_id, check_type, result, evidence_url, reviewer_id, checked_at"],
-    ["opportunity_updates", "id, opportunity_id, old_values, proposed_values, change_source, review_status, created_at"]
-  ]},
-  { title: "AI agents and publishing workflow", tables: [
-    ["agents", "id, agent_name, agent_type, status, configuration"],
-    ["agent_tasks", "id, agent_id, task_type, task_status, priority, scheduled_at"],
-    ["agent_runs", "id, agent_id, started_at, finished_at, result, usage_cost"],
-    ["source_discoveries", "id, source_url, source_name, discovery_status, review_status"],
-    ["extraction_results", "id, task_id, extracted_data, evidence, quality_status"],
-    ["publishing_reviews", "id, opportunity_id, reviewer_id, decision, notes, reviewed_at"],
-    ["agent_logs", "id, agent_id, task_id, severity, message, created_at"]
-  ]},
-  { title: "User workspace", tables: [
-    ["saved_opportunities", "id, user_id, opportunity_id, created_at"],
-    ["applications", "id, user_id, opportunity_id, status, application_date, notes, created_at"],
-    ["application_documents", "id, application_id, file_id, document_type"],
-    ["application_reminders", "id, application_id, reminder_at, status"],
-    ["search_alerts", "id, user_id, query, filters, frequency, status"]
-  ]},
-  { title: "Organizations", tables: [
-    ["organizations", "id, name, domain, description, country, verification_status"],
-    ["organization_users", "id, organization_id, user_id, role"],
-    ["organization_listings", "id, organization_id, opportunity_id, listing_status"]
-  ]},
-  { title: "Payments and subscriptions", tables: [
-    ["subscription_plans", "id, name, price, currency, billing_interval, features, status"],
-    ["subscriptions", "id, user_id, plan_id, provider_subscription_id, status, start_date, renewal_date"],
-    ["payments", "id, user_id, amount, currency, provider, provider_transaction_id, status, created_at"],
-    ["invoices", "id, payment_id, invoice_number, total, currency, status"],
-    ["refunds", "id, payment_id, amount, status"],
-    ["payment_webhooks", "id, provider, event_id (unique per provider), event_type, processing_status, received_at"]
-  ]},
-  { title: "Platform services", tables: [
-    ["notifications", "Notification delivery and read state"],
-    ["reports", "User-submitted listing and safety reports"],
-    ["support_tickets", "Support conversations and ticket status"],
-    ["website_pages", "CMS-managed public pages"],
-    ["translations", "Localized content and machine-translation review status"],
-    ["advertisements", "Sponsored placements and disclosure metadata"],
-    ["newsletter_subscribers", "Subscription consent and delivery status"],
-    ["system_settings", "Controlled platform configuration"],
-    ["feature_flags", "Feature availability by environment or cohort"],
-    ["audit_logs", "Security and administrative event history"],
-    ["background_job_logs", "Scheduled job state, attempts and errors"]
-  ]}
-];
-
-const apiGroups = [
-  { title: "Authentication", routes: ["POST /auth/register", "POST /auth/login", "POST /auth/logout", "POST /auth/refresh", "POST /auth/verify-email", "POST /auth/resend-verification", "POST /auth/forgot-password", "POST /auth/reset-password", "POST /auth/change-password", "POST /auth/mfa/enable", "POST /auth/mfa/verify"] },
-  { title: "User profile", routes: ["GET /users/me", "PATCH /users/me", "GET /users/me/profile", "PUT /users/me/profile", "GET /users/me/preferences", "PUT /users/me/preferences", "DELETE /users/me"] },
-  { title: "Opportunities", routes: ["GET /opportunities", "GET /opportunities/{id}", "GET /opportunities/slug/{slug}", "POST /opportunities", "PATCH /opportunities/{id}", "DELETE /opportunities/{id}", "GET /opportunities/featured", "GET /opportunities/latest", "GET /opportunities/closing-soon", "GET /opportunities/similar/{id}"] },
-  { title: "Search", routes: ["GET /search", "POST /search/natural-language", "GET /search/suggestions", "POST /search/alerts", "GET /search/alerts", "DELETE /search/alerts/{id}"] },
-  { title: "User dashboard", routes: ["GET /dashboard/overview", "GET /users/me/saved", "POST /users/me/saved/{opportunity_id}", "DELETE /users/me/saved/{opportunity_id}", "GET /users/me/applications", "POST /users/me/applications", "PATCH /users/me/applications/{id}", "DELETE /users/me/applications/{id}", "GET /users/me/reminders", "POST /users/me/reminders"] },
-  { title: "Documents", routes: ["GET /documents", "POST /documents/upload", "GET /documents/{id}", "DELETE /documents/{id}"] },
-  { title: "AI assistant", routes: ["POST /ai/search", "POST /ai/eligibility-check", "POST /ai/opportunity-summary", "POST /ai/cv-review", "POST /ai/cover-letter", "POST /ai/motivation-letter", "POST /ai/translation", "GET /ai/usage"] },
-  { title: "Admin APIs", routes: ["POST /admin/auth/login", "POST /admin/auth/logout", "GET /admin/overview", "GET /admin/opportunities", "POST /admin/opportunities", "PATCH /admin/opportunities/{id}", "POST /admin/opportunities/{id}/approve", "POST /admin/opportunities/{id}/reject", "POST /admin/opportunities/{id}/publish", "POST /admin/opportunities/{id}/archive", "GET /admin/users", "PATCH /admin/users/{id}/status", "GET /admin/organizations", "POST /admin/organizations/{id}/verify", "GET /admin/reports", "GET /admin/analytics", "GET /admin/audit-logs", "GET /admin/system-health"] },
-  { title: "AI agent APIs", routes: ["GET /admin/agents", "GET /admin/agents/{id}", "POST /admin/agents/{id}/start", "POST /admin/agents/{id}/pause", "POST /admin/agents/{id}/stop", "POST /admin/agents/{id}/retry", "GET /admin/agents/{id}/runs", "GET /admin/agents/tasks", "GET /admin/agents/logs", "GET /admin/agents/costs", "GET /admin/agent-discoveries", "GET /admin/agent-discoveries/{id}", "POST /admin/agent-discoveries/{id}/review"] },
-  { title: "Source management", routes: ["GET /admin/sources", "POST /admin/sources", "GET /admin/sources/{id}", "PATCH /admin/sources/{id}", "DELETE /admin/sources/{id}", "POST /admin/sources/{id}/test", "POST /admin/sources/{id}/pause", "POST /admin/sources/{id}/resume", "GET /admin/sources/{id}/history"] },
-  { title: "Organization APIs", routes: ["POST /organizations/register", "POST /organizations/login", "GET /organizations/me", "PATCH /organizations/me", "POST /organizations/opportunities", "GET /organizations/opportunities", "PATCH /organizations/opportunities/{id}", "GET /organizations/analytics"] },
-  { title: "Payment APIs", routes: ["GET /billing/plans", "POST /billing/checkout", "GET /billing/subscription", "POST /billing/cancel", "POST /billing/portal", "GET /billing/invoices", "POST /billing/webhooks/{provider}"] }
-];
-
-const searchFeatures = [
-  "Keyword and phrase search.",
-  "Category and nested category filters.",
-  "Country and nationality eligibility.",
-  "Funding type and amount.",
-  "Degree, education level and academic subject.",
-  "Deadline, opening date and timezone.",
-  "Language requirements and experience.",
-  "Remote, hybrid and on-site status.",
-  "Organization and provider filters.",
-  "Semantic relevance and natural-language discovery."
-];
+function titleCase(value: string) {
+  return value.split("-").filter(Boolean).map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
+}
 
 function titleCase(value: string) {
   return value.split("-").filter(Boolean).map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
@@ -229,58 +121,48 @@ function titleCase(value: string) {
 
 function resolveRoute(slug: string[]): RouteInfo | null {
   const path = slug.join("/");
+  if (["database-architecture", "api-reference", "search-architecture"].includes(path)) return null;
+
   if (path === "platform-architecture" || path === "architecture") {
-    return { title: "RAHGO platform architecture", kicker: "Product and engineering blueprint", description: "A shared architecture for web, Android and iOS, secure user workspaces, reviewed opportunity publishing, modular APIs and searchable public records." };
+    return { title: "How the RAHGO platform connects", kicker: "Public platform overview", description: "A shared experience connects public discovery, the personal workspace, administrator review, AI-assisted checks and organization submissions without exposing private technical or user data.", section: "content" };
   }
-  if (["mobile-app", "database-architecture", "api-reference", "search-architecture"].includes(path)) {
-    const pages: Record<string, RouteInfo> = {
-      "mobile-app": { title: "RAHGO mobile application", kicker: "Android and iOS · React Native + Expo", description: "Mobile screens and capabilities designed alongside the web platform." },
-      "database-architecture": { title: "PostgreSQL database architecture", kicker: "Data model", description: "Core entities, relationships, ownership checks, record history and payment-event integrity." },
-      "api-reference": { title: "API endpoint architecture", kicker: "FastAPI · /api/v1", description: "The planned versioned API surface for users, organizations, administration, AI agents and billing." },
-      "search-architecture": { title: "Search engine architecture", kicker: "PostgreSQL + Meilisearch", description: "PostgreSQL remains the source of truth; Meilisearch indexes only approved public opportunity fields." }
-    };
-    return pages[path];
+  if (path === "mobile-app") {
+    return { title: "RAHGO mobile application", kicker: "Android and iOS · planned", description: "The mobile app is planned to use the same authorized backend and opportunity records as the website. Mobile delivery follows the core web and API milestones.", notice: "The React Native and Expo application has not been created or deployed yet.", section: "content" };
   }
   if (slug[0] === "countries" && slug[1]) {
     const country = titleCase(slug[1]);
-    return { title: country + " opportunities", kicker: "Country discovery", description: "Explore opportunities associated with " + country + ", including nationality eligibility and provider-specific conditions.", section: "category" };
+    return { title: country + " opportunities", kicker: "Country discovery", description: "Explore opportunities associated with " + country + ", including nationality eligibility and provider-specific conditions.", notice: "No connected country or opportunity records are available yet.", section: "category" };
   }
   if (slug[0] === "fields" && slug[1]) {
     const field = titleCase(slug[1]);
-    return { title: field + " opportunities", kicker: "Study and career fields", description: "Explore opportunities by academic subject, professional field and eligibility.", section: "category" };
+    return { title: field + " opportunities", kicker: "Study and career fields", description: "Explore opportunities by academic subject, professional field and eligibility.", notice: "No connected field or opportunity records are available yet.", section: "category" };
   }
   if (slug[0] === "opportunity" && slug[1]) {
-    return { title: "Opportunity details", kicker: "Opportunity record", description: "This detail route is available. A full record is shown only after a verified opportunity is stored and approved for publication.", notice: "No live opportunity record is attached to this URL yet. RAHGO must not invent a provider, deadline, funding amount or eligibility condition." };
+    return { title: "Opportunity details", kicker: "Opportunity record", description: "A full opportunity page will show provider, eligibility, benefits, deadlines, documents, evidence and official application links.", notice: "No approved opportunity record is attached to this URL. RAHGO will not invent provider, deadline, funding or eligibility details." };
+  }
+  if (slug[0] === "organizations" && slug[1]) {
+    return { title: titleCase(slug[1]), kicker: "Organization profile", description: "Organization profiles will display provider information and approved public opportunities.", notice: "No verified organization record is connected to this URL yet.", section: "organization" };
   }
   if (slug[0] === "guides" && slug[1]) {
     return { title: titleCase(slug.slice(1).join("-")), kicker: "Career and application guide", description: "A guide page route is available for practical application advice and source-checking information.", section: "content" };
   }
   if (slug[0] === "admin") {
-    const section = slug.slice(1).join("-");
-    const selected = adminModules.find((item) => item.href === path || item.href === "/admin/" + section);
-    return {
-      title: section ? (selected?.title || titleCase(section)) : "Super Admin control center",
-      kicker: "Protected web administration",
-      description: section ? (selected?.description || "Administrative workspace module.") : "A central workspace for opportunity review, source governance, users, organizations, billing, security and system health.",
-      section: "admin",
-      notice: "Admin authentication, role permissions, MFA and live backend data are not connected yet. This frontend preview exposes no administrative records or operational controls."
-    };
+    return { title: "Administration portal", kicker: "Restricted access", description: "The RAHGO administration portal requires a separate secure login, multi-factor authentication and server-side permission checks.", notice: "Admin authentication and the protected backend are not enabled yet. No administrative records or controls are exposed on this preview.", section: "admin" };
   }
   if (slug[0] === "organization") {
     const section = slug.slice(1).join("-");
-    const organizationPages: Record<string, RouteInfo> = {
-      register: { title: "Organization registration", kicker: "Partner onboarding", description: "Create an organization profile and submit it for verification.", section: "organization" },
+    const pages: Record<string, RouteInfo> = {
+      register: { title: "Organization registration", kicker: "Partner onboarding", description: "Create an organization profile and submit it for identity and domain verification.", section: "organization" },
       login: { title: "Organization login", kicker: "Partner portal", description: "Sign in to manage verified organization details and opportunity submissions.", section: "auth" },
-      dashboard: { title: "Organization dashboard", kicker: "Partner workspace", description: "Manage your organization profile, team, listings, renewals, billing and analytics.", section: "organization" },
+      dashboard: { title: "Organization dashboard", kicker: "Partner workspace", description: "Manage the organization profile, team, listings, renewals, billing and analytics.", section: "organization" },
       opportunities: { title: "Organization listings", kicker: "Partner workspace", description: "Submit, update and monitor opportunity listings through administrator review.", section: "organization" },
       billing: { title: "Organization billing", kicker: "Partner workspace", description: "Review packages, invoices and listing services when billing is configured.", section: "organization" }
     };
-    return organizationPages[section] || { title: "Organization portal", kicker: "Partner workspace", description: "Organization verification, team access and opportunity submissions.", section: "organization" };
+    return pages[section] || { title: "Organization portal", kicker: "Partner workspace", description: "Organization verification, team access and opportunity submissions.", section: "organization" };
   }
   if (slug[0] === "dashboard") {
     const section = slug.slice(1).join("-");
-    const known = staticPages[section] || staticPages.dashboard;
-    return { ...known, section: "account" };
+    return { ...(staticPages[section] || staticPages.dashboard), section: "account" };
   }
   if (slug[0] === "user") {
     const section = slug.slice(1).join("-");
@@ -288,128 +170,184 @@ function resolveRoute(slug: string[]): RouteInfo | null {
   }
   if (slug.length === 1 && categoryNames[slug[0]]) {
     const name = categoryNames[slug[0]];
-    return { title: name, kicker: "Opportunity category", description: "Discover " + name.toLowerCase() + " from original providers. Public listings must be source-checked, reviewed and approved before they appear here.", section: "category" };
+    return { title: name, kicker: "Opportunity category", description: "Browse " + name.toLowerCase() + " from original providers. Public listings appear only after source checks and administrator approval.", notice: "No approved public listings are connected to this category yet.", section: "category" };
   }
   return staticPages[path] || null;
 }
 
-function ArchitecturePage({ mode }: { mode: "all" | "mobile" | "database" | "api" | "search" }) {
-  const showMobile = mode === "all" || mode === "mobile";
-  const showDatabase = mode === "all" || mode === "database";
-  const showApi = mode === "all" || mode === "api";
-  const showSearch = mode === "all" || mode === "search";
+function FlowDiagram() {
+  const parts = [
+    { title: "Public website", description: "Visitors discover and read approved opportunities.", icon: Search },
+    { title: "User workspace", description: "Registered users save listings and track applications.", icon: ClipboardCheck },
+    { title: "Admin system", description: "Authorized staff review evidence and approve publication.", icon: ShieldCheck },
+    { title: "AI assistance", description: "AI prepares drafts and checks; it cannot publish new listings.", icon: FileSearch },
+    { title: "Organization portal", description: "Providers submit opportunities for administrator review.", icon: Building2 }
+  ];
   return (
     <>
-      {showMobile && <section className="route-section" id="mobile">
-        <div className="route-section-head"><h2>12. Mobile application</h2><p>React Native and Expo applications for Android and iOS, developed alongside the web platform.</p></div>
-        <div className="route-grid">{mobileGroups.map((group) => <article className="route-card" key={group.title}><h3>{group.title}</h3><ul className="route-list">{group.items.map((item) => <li key={item}>{item}</li>)}</ul></article>)}</div>
-        <div className="route-section"><div className="route-section-head"><h2>Mobile capabilities</h2><p>Platform-native experiences with privacy and access control.</p></div><ul className="route-list">{mobileCapabilities.map((item) => <li key={item}>{item}</li>)}</ul></div>
-      </section>}
-      {showDatabase && <section className="route-section" id="database">
-        <div className="route-section-head"><h2>13. PostgreSQL database architecture</h2><p>UUID primary keys where appropriate, foreign keys, indexed search fields, transactions, history and strict ownership checks.</p></div>
-        {databaseGroups.map((group) => <div className="route-group" key={group.title}><h3>{group.title}</h3>{group.tables.map(([name, fields]) => <div className="route-table-card" key={name}><h4>{name}</h4><p>{fields}</p></div>)}</div>)}
-        <div className="route-card"><h3>Database security and integrity rules</h3><ul className="route-list">{["Use UUID primary keys where appropriate and enforce foreign-key relationships.","Add indexes for frequently searched and joined fields.","Use transactions for related state changes and maintain record history.","Enforce unique constraints for email addresses and provider event IDs.","Apply ownership checks to private user records and uploaded documents.","Separate public data from private profile, application and document data.","Encrypt sensitive information and avoid collecting unnecessary personal data.","Never store raw payment card details.","Verify webhook signatures, enforce idempotency and reconcile provider payment state."] .map((item) => <li key={item}>{item}</li>)}</ul></div>
-      </section>}
-      {showApi && <section className="route-section" id="api">
-        <div className="route-section-head"><h2>14. Versioned API architecture</h2><p>Base path: <code>/api/v1</code>. Protected endpoints require authentication, authorization and ownership validation.</p></div>
-        {apiGroups.map((group) => <div className="route-group" key={group.title}><h3>{group.title}</h3><ul className="route-list">{group.routes.map((route) => <li key={route}><code>{route}</code></li>)}</ul></div>)}
-      </section>}
-      {showSearch && <section className="route-section" id="search">
-        <div className="route-section-head"><h2>15. Search engine design</h2><p>PostgreSQL is the source of truth. Meilisearch is the fast public search index.</p></div>
-        <div className="route-grid">{searchFeatures.map((feature) => <article className="route-card" key={feature}><p>{feature}</p></article>)}</div>
-        <div className="route-alert"><strong>Public-indexing rule</strong>Only published and approved opportunity fields may be indexed. Unpublished, rejected or private records must never appear in public search. Reindex after publication or approved material changes.</div>
-      </section>}
+      <div className="route-flow">
+        <span>External sources and organization submissions</span><ArrowRight size={17} />
+        <span>AI and data checks</span><ArrowRight size={17} />
+        <span>Administrator review</span><ArrowRight size={17} />
+        <span>Approved public opportunity</span>
+      </div>
+      <div className="route-grid">
+        {parts.map((part) => {
+          const Icon = part.icon;
+          return <article className="route-card" key={part.title}><span className="route-card-icon"><Icon size={20} /></span><h3>{part.title}</h3><p>{part.description}</p></article>;
+        })}
+      </div>
     </>
   );
 }
 
-export default async function RoutedPage({ params }: { params: Promise<{ slug: string[] }> }) {
+export default async function RoutedPage({
+  params,
+  searchParams
+}: {
+  params: Promise<{ slug: string[] }>;
+  searchParams?: Promise<{ q?: string | string[] }>;
+}) {
   const { slug } = await params;
   const path = slug.join("/");
   const info = resolveRoute(slug);
   if (!info) notFound();
 
-  const mode = path === "mobile-app" ? "mobile" : path === "database-architecture" ? "database" : path === "api-reference" ? "api" : path === "search-architecture" ? "search" : "all";
-  const isArchitecture = ["platform-architecture", "architecture", "mobile-app", "database-architecture", "api-reference", "search-architecture"].includes(path);
-  const cards = info.section === "admin" ? (path === "admin" ? adminModules : adminModules.filter((item) => item.href === path || item.href?.startsWith(path + "/"))) :
-    info.section === "account" ? accountCards :
-    info.section === "organization" ? [
-      { title: "Organization profile", description: "Name, domain, description, country and verification status." },
-      { title: "Team access", description: "Invite team members and assign organization roles." },
-      { title: "Opportunity submissions", description: "Submissions always enter administrator review before publication." },
-      { title: "Listing management", description: "Track listing status, corrections and renewals." },
-      { title: "Billing and analytics", description: "Packages, invoices, listing performance and support." }
-    ] :
-    info.section === "category" ? [
-      { title: "Browse by opportunity type", description: "Explore category-specific opportunities and guidance." },
-      { title: "Check eligibility", description: "Review nationality, education, field, language and experience requirements." },
-      { title: "Review original sources", description: "Confirm provider announcements and application instructions before applying." }
-    ] :
-    info.section === "auth" ? [
+  const queryValues = searchParams ? await searchParams : {};
+  const query = Array.isArray(queryValues.q) ? queryValues.q[0] : queryValues.q;
+  const categoryCards: Card[] = Object.entries(categoryNames).map(([key, name]) => ({
+    title: name, description: "Browse the " + name.toLowerCase() + " category.", href: "/" + key
+  }));
+  const accountCards: Card[] = [
+    { title: "Saved opportunities", description: "Private bookmarks and follow-up notes.", href: "/dashboard/saved" },
+    { title: "Application tracker", description: "Track progress, notes, documents and final outcomes.", href: "/dashboard/applications" },
+    { title: "Calendar", description: "Deadlines, tasks and interview reminders.", href: "/dashboard/calendar" },
+    { title: "Documents", description: "Private CV, cover letter and certificate storage.", href: "/dashboard/documents" },
+    { title: "Profile and preferences", description: "Education, experience, language and discovery preferences.", href: "/dashboard/profile" },
+    { title: "Settings", description: "Security, sessions, privacy and language.", href: "/dashboard/settings" }
+  ];
+  const adminCards: Card[] = [
+    { title: "Opportunity review", description: "Manual source and listing review before publication." },
+    { title: "Source governance", description: "Approved source methods, permission notes and collection status." },
+    { title: "User and organization access", description: "Role-based access and organization verification." },
+    { title: "System oversight", description: "Security events, audit history, backups and service health." }
+  ];
+  const organizationCards: Card[] = [
+    { title: "Organization profile", description: "Name, domain, description, country and verification status." },
+    { title: "Team access", description: "Team members and organization roles." },
+    { title: "Opportunity submissions", description: "Submissions enter administrator review before publication." },
+    { title: "Listing management", description: "Track listing status, corrections and renewals." }
+  ];
+  const cards = info.section === "admin" ? adminCards
+    : info.section === "account" ? accountCards
+    : info.section === "organization" ? organizationCards
+    : info.section === "category" ? categoryCards
+    : info.section === "auth" ? [
       { title: "Verified email", description: "Account activation follows successful email verification." },
-      { title: "Secure sessions", description: "Session expiry, rate limiting and optional MFA are part of the planned authentication design." },
-      { title: "Account recovery", description: "Time-limited password reset and verification flows." }
-    ] : [
-      { title: "Original sources first", description: "Provider links and evidence are central to each opportunity record." },
-      { title: "Clear eligibility", description: "Important conditions and unknowns should be communicated without guessing." },
-      { title: "Transparent updates", description: "Material changes and deadline checks should have a review history." }
-    ];
+      { title: "Secure sessions", description: "Session expiry, rate limiting and optional multi-factor authentication." },
+      { title: "Account recovery", description: "Time-limited password recovery and verification flows." }
+    ]
+    : [];
 
   return (
     <div className="route-page">
-      <header className="route-header">
-        <div className="container route-header-inner">
-          <Link href="/" className="route-brand"><span className="route-brand-mark">R</span> RAHGO</Link>
-          <nav className="route-nav" aria-label="Page navigation">
-            <Link href="/explore">Explore</Link>
-            <Link href="/platform-architecture">Architecture</Link>
-            <Link href="/mobile-app">Mobile app</Link>
-            <Link href="/api-reference">API</Link>
-            <Link href="/login">Login</Link>
-          </nav>
-        </div>
-      </header>
-      <main className="route-main">
+      <a className="skip-link" href="#route-main">Skip to content</a>
+      <SiteHeader />
+      <main id="route-main" className="route-main">
         <section className="route-hero">
           <div className="container">
             <div className="route-kicker">{info.kicker}</div>
-            <h1>{info.title}</h1>
+            <h1>{path === "search" && query ? "Search: " + query : info.title}</h1>
             <p>{info.description}</p>
             <div className="route-actions">
-              <Link href="/explore" className="route-button">Explore opportunities</Link>
-              <Link href="/platform-architecture" className="route-button secondary">View platform architecture</Link>
+              <Link href="/explore" className="primary-button">Explore categories <ArrowRight size={16} /></Link>
+              <Link href="/how-it-works" className="secondary-button">How it works</Link>
             </div>
           </div>
         </section>
+
         <div className="container route-content">
-          {info.notice && <div className="route-alert"><strong>Preview and integration status</strong>{info.notice}</div>}
-          {isArchitecture ? <ArchitecturePage mode={mode} /> : <>
-            {info.section === "admin" && path === "admin" && <div className="route-section-head"><h2>Administration modules</h2><p>These are planned modules. The live secure admin backend is not yet connected.</p></div>}
-            {info.section === "account" && <div className="route-section-head"><h2>Personal workspace</h2><p>Application statuses are designed as SAVED, PREPARING, READY_TO_APPLY, APPLIED, ASSESSMENT, INTERVIEW, ACCEPTED, REJECTED and WITHDRAWN.</p></div>}
-            <div className="route-grid">{cards.map((card) => <article className="route-card" key={card.title}>
-              <h3>{card.title}</h3><p>{card.description}</p>
-              {card.href && <small><Link href={card.href}>Open section →</Link></small>}
-              {card.status && <small>{card.status}</small>}
-            </article>)}</div>
-            {info.section === "category" && <section className="route-section"><div className="route-section-head"><h2>Explore more categories</h2><p>Find related opportunity types.</p></div><div className="route-actions">{Object.entries(categoryNames).slice(0,12).map(([key,name]) => <Link className="route-pill" key={key} href={"/" + key}>{name}</Link>)}</div><div className="route-empty">Live opportunity data is not connected yet. This page does not invent listings, providers, funding amounts or deadlines.</div></section>}
-            {info.section === "account" && <div className="route-alert"><strong>Private workspace status</strong>Authentication, PostgreSQL records, private file storage and notification delivery must be connected before personal data can be displayed or changed.</div>}
-            {info.section === "admin" && <div className="route-alert"><strong>Security boundary</strong>Do not enter credentials or production data here. Actual administrative actions must be protected by server-side authentication, MFA, permission checks and audit logs.</div>}
-            {info.section === "organization" && <div className="route-alert"><strong>Submission review rule</strong>Organization-submitted opportunities remain unpublished until the source and listing are reviewed and explicitly approved by an administrator.</div>}
-            {info.section === "auth" && <div className="route-empty">No password or payment details are requested on this preview page. The real forms should be enabled only after backend validation, secure password hashing, email delivery and rate limiting are tested.</div>}
-          </>}
-          <section className="route-section">
-            <div className="route-section-head"><h2>Related RAHGO resources</h2><p>Quick access to the main platform areas.</p></div>
-            <div className="route-actions">
-              <Link href="/about" className="route-pill">About</Link>
-              <Link href="/organizations" className="route-pill">Organizations</Link>
-              <Link href="/pricing" className="route-pill">Plans</Link>
-              <Link href="/platform-architecture" className="route-pill">Architecture</Link>
-              <Link href="/privacy" className="route-pill">Privacy</Link>
-            </div>
+          {info.notice && <div className="route-alert"><strong>Current status</strong>{info.notice}</div>}
+
+          {(path === "platform-architecture" || path === "architecture") && (
+            <section className="route-section">
+              <div className="route-section-head"><h2>One connected platform</h2><p>These five parts share one opportunity and permission model. Public pages do not expose private records or internal technical details.</p></div>
+              <FlowDiagram />
+            </section>
+          )}
+
+          {path === "mobile-app" && (
+            <section className="route-section">
+              <div className="route-section-head"><h2>Planned mobile experience</h2><p>Android and iOS will use the same account, opportunity and permission rules as the website.</p></div>
+              <div className="route-grid">{["Home and search", "Categories and opportunity details", "Saved opportunities and applications", "Calendar and reminders", "Private documents and notifications", "Profile, settings and AI assistance"].map((item) => <article className="route-card" key={item}><h3>{item}</h3><p>Planned mobile screen group.</p></article>)}</div>
+            </section>
+          )}
+
+          {path === "how-it-works" && (
+            <section className="route-section">
+              <div className="route-section-head"><h2>The visitor journey</h2><p>Public browsing stays open. Registration is reserved for personalized workspace features.</p></div>
+              <div className="route-flow"><span>Homepage</span><ArrowRight size={17} /><span>Search or categories</span><ArrowRight size={17} /><span>Opportunity details</span><ArrowRight size={17} /><span>Official provider application</span></div>
+            </section>
+          )}
+
+          {path === "search" && (
+            <section className="route-section">
+              <form className="route-search" action="/search" method="get"><Search size={18} /><label className="visually-hidden" htmlFor="route-search-input">Search opportunities</label><input id="route-search-input" name="q" defaultValue={query || ""} placeholder="Search categories, countries and fields..." /><button type="submit">Search</button></form>
+              <div className="empty-opportunity"><span className="empty-icon"><FileSearch size={22} /></span><div><h3>No live search results yet</h3><p>{query ? "The requested search cannot return live records because the opportunity database and search index are not connected." : "The search interface is ready for the future approved opportunity index. No placeholder listings are shown."}</p><span className="status-note">Search backend not connected</span></div></div>
+            </section>
+          )}
+
+          {info.section === "category" && (
+            <section className="route-section">
+              <div className="route-section-head"><h2>Browse categories</h2><p>Choose another category to continue exploring.</p></div>
+              <div className="route-grid">{cards.map((card) => <article className="route-card" key={card.href}><h3>{card.title}</h3><p>{card.description}</p><Link className="card-link" href={card.href || "/explore"}>Open category <ArrowRight size={14} /></Link></article>)}</div>
+            </section>
+          )}
+
+          {info.section === "admin" && (
+            <section className="route-section">
+              <div className="route-section-head"><h2>Protected administration is not active</h2><p>Administrative functions must not be enabled until separate backend authentication, MFA, role permissions and audit logging are implemented and tested.</p></div>
+              <div className="route-grid">{cards.map((card) => <article className="route-card" key={card.title}><h3>{card.title}</h3><p>{card.description}</p></article>)}</div>
+            </section>
+          )}
+
+          {info.section === "account" && (
+            <section className="route-section">
+              <div className="route-section-head"><h2>Personal workspace</h2><p>Application states will follow Saved, Preparing, Ready to apply, Applied, Assessment, Interview, Accepted, Rejected and Withdrawn.</p></div>
+              <div className="route-grid">{cards.map((card) => <article className="route-card" key={card.title}><h3>{card.title}</h3><p>{card.description}</p>{card.href && <Link className="card-link" href={card.href}>Open section <ArrowRight size={14} /></Link>}</article>)}</div>
+              <div className="route-alert"><strong>Private workspace status</strong>Authentication, secure database records and private file storage must be connected before personal data can be displayed or changed.</div>
+            </section>
+          )}
+
+          {info.section === "organization" && (
+            <section className="route-section">
+              <div className="route-section-head"><h2>Organization journey</h2><p>Registration and identity review must happen before listing management is enabled.</p></div>
+              <div className="route-flow"><span>Register</span><ArrowRight size={17} /><span>Identity and domain review</span><ArrowRight size={17} /><span>Submit listing</span><ArrowRight size={17} /><span>Admin review</span><ArrowRight size={17} /><span>Approved listing</span></div>
+              <div className="route-grid">{cards.map((card) => <article className="route-card" key={card.title}><h3>{card.title}</h3><p>{card.description}</p></article>)}</div>
+            </section>
+          )}
+
+          {info.section === "auth" && (
+            <section className="route-section">
+              <div className="route-section-head"><h2>Account security requirements</h2><p>Do not enter passwords on this preview page. Forms will be enabled after backend validation, secure password hashing, email delivery and rate limiting are tested.</p></div>
+              <ul className="route-list">{cards.map((card) => <li key={card.title}><strong>{card.title}:</strong> {card.description}</li>)}</ul>
+            </section>
+          )}
+
+          {info.section === "content" && !info.notice && (
+            <section className="route-section">
+              <div className="route-section-head"><h2>Explore the platform</h2><p>Use these links to continue through the public discovery experience.</p></div>
+              <div className="route-actions"><Link className="route-pill" href="/explore">Explore</Link><Link className="route-pill" href="/jobs">Jobs</Link><Link className="route-pill" href="/scholarships">Scholarships</Link><Link className="route-pill" href="/guides">Guides</Link><Link className="route-pill" href="/organizations">Organizations</Link></div>
+            </section>
+          )}
+
+          <section className="route-section related-section">
+            <div className="route-section-head"><h2>Continue with RAHGO</h2><p>Useful next steps in the same visitor journey.</p></div>
+            <div className="route-actions"><Link className="route-pill" href="/explore">Explore opportunities</Link><Link className="route-pill" href="/how-it-works">How it works</Link><Link className="route-pill" href="/organizations">For organizations</Link><Link className="route-pill" href="/help">Help centre</Link></div>
           </section>
         </div>
       </main>
-      <footer className="route-footer"><div className="container route-footer-inner"><span>© 2026 RAHGO · One Search. A World of Opportunities.</span><span><Link href="/">Home</Link> · <Link href="/privacy">Privacy</Link> · <Link href="/terms">Terms</Link></span></div></footer>
+      <SiteFooter />
     </div>
   );
 }
