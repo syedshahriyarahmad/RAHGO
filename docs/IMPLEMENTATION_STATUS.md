@@ -70,3 +70,23 @@ Do not describe any of these as live: user registration/login, email verificatio
 ## Next correct development phase
 
 Phase 2 design acceptance and Phase 3 deployment/CI foundation should be completed before Phase 4 backend/database work. The Vercel GitHub link is a known deployment blocker for automatic push deployments. Do not begin AI automation or real payment processing until the core manual approval and first-release acceptance journey works.
+
+
+## 21 December 2026 — homepage UX refresh
+
+- Replaced the crowded homepage composition with a shorter visitor journey: universal search → opportunity categories → country/field/deadline discovery → important listing facts → how it works → account workspace → organization portal.
+- Rewrote the headline as “Your next opportunity starts here.” and supporting copy in plain, direct language.
+- Added a custom generated 3D global-opportunities illustration, embedded as an optimized WebP data asset in `components/hero-artwork.tsx`. It visually connects the globe, education, careers, research, community and achievement.
+- Reworked the shared brand symbol into a globe mark and updated the tagline to “One Search · Global Opportunities”.
+- Added restrained motion, 3D hover depth, ambient animated light, floating labels and a more structured footer. CSS honours `prefers-reduced-motion`.
+- Added clearer discovery entry points for countries, fields and deadline periods. Period links currently navigate with query parameters only; they do not return real date-filtered results until the search backend is implemented.
+- Added an account workspace preview on the homepage explaining saved opportunities, alerts, application tracking and private documents. The account preview explicitly says it is not connected.
+- Added a date-transparency explanation showing the required opening date, exact deadline/time zone and last-checked/update history fields. No sample deadlines or invented opportunity records were added.
+- The public opportunity feed remains empty by design until PostgreSQL records and administrator publication are connected. No fictitious scholarships, jobs, salaries, deadlines or verification badges are displayed.
+
+## Remaining blockers after the homepage refresh
+
+- The new homepage is a frontend update only. It does not change the backend/authentication status in the phase audit above.
+- The account register/login buttons still lead to explicitly disabled form previews. Do not enter a real password.
+- Period/category search is still presentation/navigation UI, not live database search.
+- The new production deployment must pass build and route smoke tests before this refresh is accepted.
