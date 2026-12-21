@@ -48,7 +48,8 @@ function Header() {
         h("a", { href: "#categories" }, "Explore"),
         h("a", { href: "#opportunities" }, "Opportunities"),
         h("a", { href: "#how" }, "How it works"),
-        h("a", { href: "#guides" }, "Guides")
+        h("a", { href: "#guides" }, "Guides"),
+        h("a", { href: "/platform-architecture" }, "Platform")
       ),
       h("a", { className: "nav-button", href: "#categories" }, "Start exploring", h(ArrowUpRight, { size: 16 }))
     )
@@ -77,7 +78,7 @@ function Footer() {
       ),
       h("div", { className: "footer-column" }, h("h4", null, "Discover"), h("a", { href: "#categories" }, "Opportunity categories"), h("a", { href: "#opportunities" }, "Latest opportunities"), h("a", { href: "#regions" }, "Explore by region")),
       h("div", { className: "footer-column" }, h("h4", null, "Learn"), h("a", { href: "#how" }, "How RAHGO works"), h("a", { href: "#guides" }, "Career guides"), h("a", { href: "#trust" }, "Trust principles")),
-      h("div", { className: "footer-column" }, h("h4", null, "Platform"), h("span", null, "About RAHGO · Planned"), h("span", null, "Contact · Planned"), h("span", null, "Privacy · Planned"))
+      h("div", { className: "footer-column" }, h("h4", null, "Platform"), h("a", { href: "/about" }, "About RAHGO"), h("a", { href: "/contact" }, "Contact"), h("a", { href: "/privacy" }, "Privacy"), h("a", { href: "/platform-architecture" }, "Platform architecture"), h("a", { href: "/mobile-app" }, "Mobile application"), h("a", { href: "/api-reference" }, "API reference"))
     ),
     h("div", { className: "container footer-bottom" }, h("span", null, "© 2026 RAHGO. Built for opportunity seekers everywhere."), h("span", null, "Early development preview · Live listings are not connected."))
   );
