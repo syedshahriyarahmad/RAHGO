@@ -1,13 +1,22 @@
 import Link from "next/link";
 import { ArrowUpRight, Globe2 } from "lucide-react";
 
+function BrandMark() {
+  return (
+    <span className="brand-symbol" aria-hidden="true">
+      <Globe2 size={23} strokeWidth={1.7} />
+      <i />
+    </span>
+  );
+}
+
 export function SiteHeader() {
   return (
     <header className="site-header">
       <div className="container nav-inner">
         <Link className="brand" href="/" aria-label="RAHGO home">
-          <span className="brand-symbol">R</span>
-          <span className="brand-word">RAHGO<small>OPPORTUNITY DISCOVERY</small></span>
+          <BrandMark />
+          <span className="brand-word">RAHGO<small>ONE SEARCH · GLOBAL OPPORTUNITIES</small></span>
         </Link>
 
         <nav className="nav-links" aria-label="Main navigation">
@@ -41,12 +50,12 @@ export function SiteFooter() {
       <div className="container footer-main">
         <div className="footer-brand">
           <Link className="brand" href="/" aria-label="RAHGO home">
-            <span className="brand-symbol">R</span>
-            <span className="brand-word">RAHGO<small>OPPORTUNITY DISCOVERY</small></span>
+            <BrandMark />
+            <span className="brand-word">RAHGO<small>ONE SEARCH · GLOBAL OPPORTUNITIES</small></span>
           </Link>
           <p>One Search. A World of Opportunities.</p>
           <p className="footer-disclaimer">
-            Discover opportunities, review the original provider information and apply through official channels.
+            Discover opportunities, understand the requirements and follow the original provider's application route.
           </p>
         </div>
 
@@ -83,7 +92,7 @@ export function SiteFooter() {
 
       <div className="container footer-bottom">
         <span>© 2026 RAHGO. One Search. A World of Opportunities.</span>
-        <span>Early preview · Live opportunity records are not connected yet.</span>
+        <span>Early preview · Live opportunity records and account services are not connected yet.</span>
       </div>
     </footer>
   );
