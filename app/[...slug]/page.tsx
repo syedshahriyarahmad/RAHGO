@@ -405,8 +405,50 @@ export default async function RoutedPage({
 
           {info.section === "auth" && (
             <section className="route-section">
-              <div className="route-section-head"><h2>Account security requirements</h2><p>Do not enter passwords on this preview page. Forms will be enabled after backend validation, secure password hashing, email delivery and rate limiting are tested.</p></div>
-              <ul className="route-list">{cards.map((card) => <li key={card.title}><strong>{card.title}:</strong> {card.description}</li>)}</ul>
+              <div className="auth-layout">
+                <div className="auth-form-card">
+                  <div className="route-section-head">
+                    <h2>{slug[0] === "register" ? "Create your account" : slug[0] === "forgot-password" ? "Recover your account" : slug[0] === "verify-email" ? "Verify your email" : "Sign in to your account"}</h2>
+                    <p>{slug[0] === "register" ? "Registration will let you save opportunities, create alerts and track applications." : slug[0] === "forgot-password" ? "Enter the email address linked to your account when recovery is enabled." : slug[0] === "verify-email" ? "A verification link will be sent after registration is connected." : "Sign in to access saved opportunities, alerts and your application workspace."}</p>
+                  </div>
+                  <div className="auth-preview-warning" role="status">
+                    <strong>Account service is not connected yet.</strong>
+                    <span>These are preview fields only. They are disabled intentionally; do not enter a real password. Registration and login will work after the secure backend and email service are deployed.</span>
+                  </div>
+                  <form className="auth-form" aria-label="Account form preview">
+                    {slug[0] === "register" && (
+                      <>
+                        <label className="auth-field"><span>Full name</span><input type="text" placeholder="Your full name" autoComplete="name" disabled /></label>
+                        <label className="auth-field"><span>Email address</span><input type="email" placeholder="you@example.com" autoComplete="email" disabled /></label>
+                        <label className="auth-field"><span>Password</span><input type="password" placeholder="Create a strong password" autoComplete="new-password" disabled /></label>
+                        <label className="auth-field"><span>Confirm password</span><input type="password" placeholder="Enter password again" autoComplete="new-password" disabled /></label>
+                        <div className="auth-two-column">
+                          <label className="auth-field"><span>Country (optional)</span><input type="text" placeholder="Select country" disabled /></label>
+                          <label className="auth-field"><span>Preferred language (optional)</span><select disabled defaultValue=""><option value="">English</option><option>Urdu</option><option>Arabic</option></select></label>
+                        </div>
+                        <label className="auth-consent"><input type="checkbox" disabled /> <span>I accept the <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.</span></label>
+                      </>
+                    )}
+                    {slug[0] === "login" && (
+                      <>
+                        <label className="auth-field"><span>Email address</span><input type="email" placeholder="you@example.com" autoComplete="email" disabled /></label>
+                        <label className="auth-field"><span>Password</span><input type="password" placeholder="Your password" autoComplete="current-password" disabled /></label>
+                        <div className="auth-form-meta"><Link href="/forgot-password">Forgot password?</Link></div>
+                      </>
+                    )}
+                    {slug[0] === "forgot-password" && <label className="auth-field"><span>Email address</span><input type="email" placeholder="you@example.com" autoComplete="email" disabled /></label>}
+                    {slug[0] === "verify-email" && <label className="auth-field"><span>Verification code</span><input type="text" placeholder="Verification code from email" disabled /></label>}
+                    <button className="primary-button auth-submit" type="button" disabled>{slug[0] === "register" ? "Create account" : slug[0] === "forgot-password" ? "Send recovery link" : slug[0] === "verify-email" ? "Verify email" : "Log in"} <ArrowRight size={16} /></button>
+                  </form>
+                  {slug[0] === "register" && <p className="auth-switch">Already registered? <Link href="/login">Log in</Link></p>}
+                  {slug[0] === "login" && <p className="auth-switch">New to RAHGO? <Link href="/register">Create an account</Link></p>}
+                </div>
+                <aside className="auth-info-card">
+                  <h3>What your RAHGO account will provide</h3>
+                  <ul className="route-list">{cards.map((card) => <li key={card.title}><strong>{card.title}:</strong> {card.description}</li>)}</ul>
+                  <p className="auth-privacy-note">Your profile, application records and uploaded documents must remain private and accessible only to the signed-in account.</p>
+                </aside>
+              </div>
             </section>
           )}
 
