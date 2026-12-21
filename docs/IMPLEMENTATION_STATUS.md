@@ -90,3 +90,7 @@ Phase 2 design acceptance and Phase 3 deployment/CI foundation should be complet
 - The account register/login buttons still lead to explicitly disabled form previews. Do not enter a real password.
 - Period/category search is still presentation/navigation UI, not live database search.
 - The new production deployment must pass build and route smoke tests before this refresh is accepted.
+
+- Homepage refresh production deployment: `dpl_82We6sWXBkebK6RcVCdGkByEErqd`, READY, alias `https://rahgo.vercel.app`.
+- The deployment compiled successfully, passed TypeScript validation and generated all static pages. Production smoke tests: `/`, `/explore`, `/scholarships`, `/jobs`, `/internships`, `/search?period=7-days`, `/register`, `/login`, `/admin`, and `/organization/register` returned HTTP 200; a deliberately unknown route returned HTTP 404.
+- The same production install still reported 2 dependency vulnerabilities (1 moderate, 1 high). The current tool output did not provide package names or advisory IDs; a local package audit could not complete because dependency installation stalled. Do not claim these vulnerabilities are resolved or blindly run a force upgrade.
