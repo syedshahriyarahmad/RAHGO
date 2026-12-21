@@ -115,10 +115,6 @@ function titleCase(value: string) {
   return value.split("-").filter(Boolean).map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
 }
 
-function titleCase(value: string) {
-  return value.split("-").filter(Boolean).map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
-}
-
 function resolveRoute(slug: string[]): RouteInfo | null {
   const path = slug.join("/");
   if (["database-architecture", "api-reference", "search-architecture"].includes(path)) return null;
