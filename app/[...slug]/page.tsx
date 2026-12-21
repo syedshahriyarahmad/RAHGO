@@ -331,7 +331,7 @@ export default async function RoutedPage({ params }: { params: Promise<{ slug: s
 
   const mode = path === "mobile-app" ? "mobile" : path === "database-architecture" ? "database" : path === "api-reference" ? "api" : path === "search-architecture" ? "search" : "all";
   const isArchitecture = ["platform-architecture", "architecture", "mobile-app", "database-architecture", "api-reference", "search-architecture"].includes(path);
-  const cards = info.section === "admin" ? (path === "admin" ? adminModules : adminModules.filter((item) => item.href === path || item.href.startsWith(path + "/"))) :
+  const cards = info.section === "admin" ? (path === "admin" ? adminModules : adminModules.filter((item) => item.href === path || item.href?.startsWith(path + "/"))) :
     info.section === "account" ? accountCards :
     info.section === "organization" ? [
       { title: "Organization profile", description: "Name, domain, description, country and verification status." },
