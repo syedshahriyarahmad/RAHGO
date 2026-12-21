@@ -6,11 +6,11 @@ This file prevents duplicate work. Existing implementation is retained and reuse
 
 ## Current repository
 
-- Next.js 15.5.9, React 19.1.0, TypeScript 5.9.2.
+- Next.js 15.5.31, React 19.1.0, TypeScript 5.9.2.
 - Public homepage, route shell, global CSS, app metadata and Next.js configuration.
 - Vercel project: `rahgo`, production domain: https://rahgo.vercel.app.
 - Current repository is still a frontend-only scaffold. No application backend, database or mobile app is present.
-- GitHub repository is private. The Vercel project is not linked to this GitHub repository; deployments currently require an explicit deployment operation.
+- GitHub repository is private. The Vercel project is not linked to this GitHub repository; deployments currently require an explicit deployment operation. A read-only Vercel environment-variable inventory returned no configured variables, so no database, email, search, storage or payment service is connected.
 
 ## Phase-by-phase audit
 
@@ -42,6 +42,8 @@ This file prevents duplicate work. Existing implementation is retained and reuse
 - Reused the existing homepage content but reordered it to follow the PDF's visitor journey.
 - Expanded the homepage category links to the 18 category types in the roadmap.
 - Changed each category card to open its own category route.
+- Added responsive category-page filter controls for keywords, country, education level, funding, deadline and sort order. Selections persist in query parameters; filtering is not executed until a real search backend is connected.
+- Deployed a preview build and smoke-tested homepage, category/search pages, account/admin/organization route previews, opportunity detail preview and the expected 404 route. Preview build compiled, passed TypeScript checks and generated static pages; no production promotion has been performed for this filter revision yet.
 - Added a universal-search form route with an honest empty state because search data is not connected.
 - Added a consistent shared site header and footer with navigation, English-first language selector, account entry points and legal/help links.
 - Reworked the global CSS around the PDF's navy/blue/teal palette, 12-column layout, modest cards and transitions, mobile layouts and reduced-motion preference.
@@ -53,6 +55,13 @@ This file prevents duplicate work. Existing implementation is retained and reuse
 ## Explicitly not implemented
 
 Do not describe any of these as live: user registration/login, email verification, MFA, database persistence, real opportunity search, approved opportunity records, admin controls, organization verification, AI agents, source connectors, payments, private document storage, mobile app, push notifications or translations.
+
+## Current verification and deployment notes
+
+- Preview deployment for the category-filter revision: `https://rahgo-l47usihpv-syedshahriyarahmad.vercel.app`.
+- Preview smoke tests returned HTTP 200 for `/`, `/jobs`, `/scholarships`, `/internships`, `/login`, `/admin`, `/organization/register` and `/opportunity/example-opportunity`; an unknown route returned HTTP 404.
+- Vercel install reported 3 dependency vulnerabilities (1 moderate, 2 high). Do not use `npm audit fix --force` without reviewing the dependency changes.
+- The GitHub/Vercel automatic repository connection remains incomplete; this preview was deployed from explicitly supplied source files.
 
 ## Next correct development phase
 
