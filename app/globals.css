@@ -139,7 +139,7 @@ img, svg { max-width: 100%; }
 /* Homepage sections */
 .section { padding-block: 68px; }
 .categories-section { background: var(--rahgo-bg); }
-.section-heading { display: flex; justify-content: space-between; align-items: end; gap: 28px; margin-bottom: 26px; }
+.section-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 28px; margin-bottom: 26px; }
 .section-heading h2, .browse-grid h2, .trust-grid h2, .ai-grid h2, .organization-panel h2, .closing-panel h2 {
   margin: 9px 0 10px; color: var(--rahgo-navy); font-size: clamp(26px, 3.3vw, 39px);
   line-height: 1.14; font-weight: 800; letter-spacing: -.04em;
