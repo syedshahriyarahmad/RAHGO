@@ -1,0 +1,59 @@
+# RAHGO implementation status
+
+Last audited: 21 December 2026. Source of truth: private GitHub repository `syedshahriyarahmad/RAHGO`, branch `main`, plus the supplied 14-page roadmap.
+
+This file prevents duplicate work. Existing implementation is retained and reused; only gaps or mismatches are changed.
+
+## Current repository
+
+- Next.js 15.5.9, React 19.1.0, TypeScript 5.9.2.
+- Public homepage, route shell, global CSS, app metadata and Next.js configuration.
+- Vercel project: `rahgo`, production domain: https://rahgo.vercel.app.
+- Current repository is still a frontend-only scaffold. No application backend, database or mobile app is present.
+- GitHub repository is private. The Vercel project is not linked to this GitHub repository; deployments currently require an explicit deployment operation.
+
+## Phase-by-phase audit
+
+| Phase | Status | Evidence / remaining work |
+|---|---|---|
+| 1. Requirements and journeys | Confirmed | Roadmap decisions, public/user/admin/organization/payment flows are recorded in this document. |
+| 2. UI/UX and responsive design | Partial | Shared header/footer, homepage flow, responsive CSS tokens, public route templates and reduced-motion support are present. A full design review across devices and all route types is still required. |
+| 3. Repository, hosting and CI/CD | Partial | GitHub repository and Vercel production deployment exist. GitHub auto-deploy integration is not connected; CI workflow and deployment automation remain. |
+| 4. Database and backend foundation | Not started | No FastAPI backend, PostgreSQL schema or migrations. |
+| 5. Authentication and authorization | Not started | Login/register routes are previews only; no email verification, secure sessions, MFA, RBAC or Super Admin bootstrap. |
+| 6. Public content and opportunity pages | Partial | Public homepage/category/country/field/detail routes exist as frontend templates. No live approved opportunity records, CMS or source-backed detail records. |
+| 7. Admin operations | Not started | Admin route is informational only; no secure admin login, real records, CRUD or approval actions. |
+| 8. Search and indexing | Partial | Search form/route exists as UI only. No PostgreSQL search queries or Meilisearch index. |
+| 9. Source manager | Not started | No permitted source connectors or collection jobs. |
+| 10. AI discovery and quality checks | Not started | No agents, extraction pipeline, duplicate checks or evidence-backed review queue. |
+| 11. Monitoring and deadlines | Not started | No source monitoring, scheduled rechecks or expiration jobs. |
+| 12. User workspace | Not started | Dashboard routes are previews. No authenticated saved items, tracker, reminders or private document storage. |
+| 13. Organization portal | Partial | Organization route previews exist. No verification, team access, listing CRUD or submission workflow. |
+| 14. Payments | Not started | No provider integration, checkout, signed webhooks, billing or refunds. |
+| 15. Mobile app | Not started | No React Native/Expo app exists. The public mobile route is a planning page only. |
+| 16. Multilingual and RTL | Partial | English is the active interface language; Urdu and Arabic are shown as future choices. No translation dictionaries or RTL implementation yet. |
+| 17. Security/accessibility/performance audit | Partial | Basic focus treatment, semantic labels, reduced-motion support and security response headers exist. No full penetration, privacy, performance or accessibility audit. |
+| 18. Closed beta | Not started | No beta cohort or feedback cycle. |
+| 19. Public launch | Not ready | The public website is a preview, not the complete platform. Core acceptance test is not met. |
+| 20. Growth | Not started | Wait for real usage data and a reliable production foundation. |
+
+## Confirmed frontend changes in this revision
+
+- Reused the existing homepage content but reordered it to follow the PDF's visitor journey.
+- Expanded the homepage category links to the 18 category types in the roadmap.
+- Changed each category card to open its own category route.
+- Added a universal-search form route with an honest empty state because search data is not connected.
+- Added a consistent shared site header and footer with navigation, English-first language selector, account entry points and legal/help links.
+- Reworked the global CSS around the PDF's navy/blue/teal palette, 12-column layout, modest cards and transitions, mobile layouts and reduced-motion preference.
+- Added the public high-level platform flow without database tables, API route lists or private implementation details.
+- Redirected prior public technical URLs for database/API/search architecture to the safe high-level overview.
+- Added a branded 404 page, public-only robots rules, sitemap, metadata and baseline security response headers.
+- Added this audit and the master phase sequence so future work can check status before editing.
+
+## Explicitly not implemented
+
+Do not describe any of these as live: user registration/login, email verification, MFA, database persistence, real opportunity search, approved opportunity records, admin controls, organization verification, AI agents, source connectors, payments, private document storage, mobile app, push notifications or translations.
+
+## Next correct development phase
+
+Phase 2 design acceptance and Phase 3 deployment/CI foundation should be completed before Phase 4 backend/database work. The Vercel GitHub link is a known deployment blocker for automatic push deployments. Do not begin AI automation or real payment processing until the core manual approval and first-release acceptance journey works.
