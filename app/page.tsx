@@ -1,299 +1,343 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import type { ElementType } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { ElementType, ReactNode } from "react";
 import {
-  ArrowRight, ArrowUpRight, Search, GraduationCap, BriefcaseBusiness,
-  Laptop, FlaskConical, HandCoins, Users, BookOpen, Globe2, CalendarDays,
-  ShieldCheck, ClipboardCheck, BookmarkCheck, BellRing, Building2, Compass,
-  Clock3, Sparkles
+  ArrowRight,
+  ArrowUpRight,
+  Search,
+  GraduationCap,
+  BriefcaseBusiness,
+  Laptop,
+  Users,
+  HandCoins,
+  Globe2,
+  ShieldCheck,
+  Target,
+  ClipboardCheck,
+  Compass,
+  Sparkles,
+  FileSearch
 } from "lucide-react";
 import { SiteFooter, SiteHeader } from "@/components/site-shell";
 import { HeroArtwork } from "@/components/hero-artwork";
 
 type Category = {
   name: string;
-  description: string;
   href: string;
   icon: ElementType;
   tone: "blue" | "teal" | "violet" | "gold";
 };
 
 const categories: Category[] = [
-  { name: "Scholarships", description: "Study funding, tuition support and academic awards.", href: "/scholarships", icon: GraduationCap, tone: "blue" },
-  { name: "Jobs", description: "Local and international roles from employers.", href: "/jobs", icon: BriefcaseBusiness, tone: "teal" },
-  { name: "Internships", description: "Build experience and take your first career step.", href: "/internships", icon: Laptop, tone: "violet" },
-  { name: "Remote jobs", description: "Explore flexible roles and distributed teams.", href: "/remote-jobs", icon: Globe2, tone: "blue" },
-  { name: "Fellowships", description: "Leadership, academic and professional programmes.", href: "/fellowships", icon: Users, tone: "gold" },
-  { name: "Research", description: "Research calls, projects and academic positions.", href: "/research", icon: FlaskConical, tone: "teal" },
-  { name: "Grants", description: "Funding for ideas, research and community projects.", href: "/grants", icon: HandCoins, tone: "violet" },
-  { name: "Courses", description: "Learning paths, training and certifications.", href: "/courses", icon: BookOpen, tone: "blue" }
+  { name: "Scholarships", href: "/scholarships", icon: GraduationCap, tone: "blue" },
+  { name: "Jobs", href: "/jobs", icon: BriefcaseBusiness, tone: "teal" },
+  { name: "Internships", href: "/internships", icon: Laptop, tone: "violet" },
+  { name: "Fellowships", href: "/fellowships", icon: Users, tone: "gold" },
+  { name: "Grants", href: "/grants", icon: HandCoins, tone: "teal" },
+  { name: "Remote Opportunities", href: "/remote-jobs", icon: Globe2, tone: "blue" }
 ];
 
-const countries = [
-  ["Pakistan", "pakistan"], ["Germany", "germany"], ["Canada", "canada"],
-  ["United Kingdom", "united-kingdom"], ["United States", "united-states"], ["Australia", "australia"]
-] as const;
-
-const fields = [
-  ["Technology", "computer-science"], ["Cybersecurity", "cybersecurity"],
-  ["Engineering", "engineering"], ["Business", "business"],
-  ["Medicine", "medicine"], ["Social sciences", "social-sciences"]
-] as const;
-
-const periods = [
-  { label: "Closing in 7 days", value: "7-days", note: "Urgent deadlines" },
-  { label: "Closing in 30 days", value: "30-days", note: "Plan your application" },
-  { label: "Open year-round", value: "year-round", note: "Flexible timing" }
+const popularSearches = [
+  "Fully Funded Scholarships",
+  "Remote Jobs",
+  "International Internships",
+  "Research Grants",
+  "No IELTS Scholarships"
 ];
 
-function CategoryTile({ item }: { item: Category }) {
+function Reveal({ children, className = "" }: { children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+
+    element.classList.add("rahgo-reveal-ready");
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          element.classList.add("rahgo-reveal-visible");
+          observer.unobserve(element);
+        }
+      },
+      { threshold: 0.12, rootMargin: "0px 0px -35px 0px" }
+    );
+
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  return <div ref={ref} className={className}>{children}</div>;
+}
+
+function CategoryCard({ item, index }: { item: Category; index: number }) {
   const Icon = item.icon;
   return (
-    <Link href={item.href} className="home-category-tile">
-      <span className={"home-category-icon " + item.tone}><Icon size={22} strokeWidth={1.8} /></span>
-      <span className="home-category-copy">
-        <strong>{item.name}</strong>
-        <small>{item.description}</small>
-      </span>
-      <ArrowUpRight size={17} className="home-category-arrow" aria-hidden="true" />
-    </Link>
+    <Reveal className="rahgo-category-reveal" >
+      <Link href={item.href} className="rahgo-category-card" style={{ animationDelay: (index * 45) + "ms" }}>
+        <span className={"rahgo-category-icon " + item.tone}>
+          <Icon size={23} strokeWidth={1.75} />
+        </span>
+        <span className="rahgo-category-name">{item.name}</span>
+        <ArrowUpRight size={16} className="rahgo-category-arrow" aria-hidden="true" />
+      </Link>
+    </Reveal>
+  );
+}
+
+function NetworkArtwork() {
+  return (
+    <div className="rahgo-network-art" aria-hidden="true">
+      <svg viewBox="0 0 620 360" role="presentation">
+        <defs>
+          <radialGradient id="rahgoNetworkGlow">
+            <stop offset="0%" stopColor="#38bdf8" stopOpacity=".45" />
+            <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id="rahgoNetworkLine" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#60a5fa" stopOpacity=".12" />
+            <stop offset="50%" stopColor="#67e8f9" stopOpacity=".9" />
+            <stop offset="100%" stopColor="#14b8a6" stopOpacity=".2" />
+          </linearGradient>
+        </defs>
+        <circle cx="310" cy="174" r="152" fill="url(#rahgoNetworkGlow)" />
+        <ellipse cx="310" cy="174" rx="247" ry="92" fill="none" stroke="#60a5fa" strokeOpacity=".35" strokeWidth="1.2" transform="rotate(-17 310 174)" />
+        <ellipse cx="310" cy="174" rx="188" ry="128" fill="none" stroke="#2dd4bf" strokeOpacity=".22" strokeWidth="1" transform="rotate(38 310 174)" />
+        <g fill="none" stroke="url(#rahgoNetworkLine)" strokeWidth="1.2">
+          <path d="M82 154 158 111 239 139 310 66 394 111 480 74 548 145" />
+          <path d="M82 154 141 236 228 211 310 286 401 226 484 251 548 145" />
+          <path d="M158 111 141 236M239 139 228 211M310 66 310 286M394 111 401 226M480 74 484 251" />
+          <path d="M82 154 228 211 394 111 548 145M158 111 310 286 480 74" />
+          <path d="M141 236 239 139 401 226 480 74" />
+        </g>
+        <g fill="#9be7ff">
+          <circle cx="82" cy="154" r="4"/><circle cx="158" cy="111" r="4"/><circle cx="239" cy="139" r="5"/>
+          <circle cx="310" cy="66" r="5"/><circle cx="394" cy="111" r="4"/><circle cx="480" cy="74" r="5"/>
+          <circle cx="548" cy="145" r="4"/><circle cx="141" cy="236" r="4"/><circle cx="228" cy="211" r="4"/>
+          <circle cx="310" cy="286" r="5"/><circle cx="401" cy="226" r="5"/><circle cx="484" cy="251" r="4"/>
+        </g>
+        <g fill="#fff">
+          <circle cx="82" cy="154" r="1.5"/><circle cx="239" cy="139" r="1.5"/><circle cx="310" cy="66" r="1.5"/>
+          <circle cx="480" cy="74" r="1.5"/><circle cx="310" cy="286" r="1.5"/><circle cx="401" cy="226" r="1.5"/>
+        </g>
+      </svg>
+      <span className="rahgo-network-label network-label-one"><Globe2 size={15}/> Global discovery</span>
+      <span className="rahgo-network-label network-label-two"><Target size={15}/> Relevant results</span>
+      <span className="rahgo-network-label network-label-three"><ShieldCheck size={15}/> Source awareness</span>
+    </div>
   );
 }
 
 export default function HomePage() {
   const [query, setQuery] = useState("");
-  const [categoryQuery, setCategoryQuery] = useState("");
-
-  const filteredCategories = useMemo(() => {
-    const normalized = categoryQuery.trim().toLowerCase();
-    if (!normalized) return categories;
-    return categories.filter((item) => (item.name + " " + item.description).toLowerCase().includes(normalized));
-  }, [categoryQuery]);
+  const [category, setCategory] = useState("all");
 
   return (
     <>
       <a className="skip-link" href="#main-content">Skip to content</a>
       <SiteHeader />
 
-      <main id="main-content" className="home-v2">
-        <section className="home-v2-hero">
-          <div className="home-ambient home-ambient-one" />
-          <div className="home-ambient home-ambient-two" />
-          <div className="container home-v2-hero-grid">
-            <div className="home-v2-copy">
-              <span className="home-v2-eyebrow"><span /> ONE SEARCH · GLOBAL OPPORTUNITIES</span>
-              <h1>Your next opportunity <em>starts here.</em></h1>
-              <p className="home-v2-lead">
-                Discover scholarships, jobs, internships and more in one clear place. Understand the requirements, check the source and apply directly with the provider.
-              </p>
+      <main id="main-content" className="rahgo-home">
+        {/* 2. Hero */}
+        <section className="rahgo-hero">
+          <div className="rahgo-hero-backdrop" aria-hidden="true">
+            <span className="rahgo-hero-grid" />
+            <span className="rahgo-hero-glow hero-glow-one" />
+            <span className="rahgo-hero-glow hero-glow-two" />
+          </div>
+          <div className="container rahgo-hero-layout">
+            <div className="rahgo-hero-copy">
+              <span className="rahgo-eyebrow"><span /> GLOBAL OPPORTUNITY DISCOVERY</span>
+              <h1>One Search.<br /><em>A World of Opportunities.</em></h1>
+              <p>Discover global scholarships, jobs, internships, fellowships and more. Find opportunities that move your future forward.</p>
 
-              <form className="home-v2-search" action="/search" method="get">
+              <form className="rahgo-searchbar" action="/search" method="get">
                 <Search size={21} aria-hidden="true" />
-                <label className="visually-hidden" htmlFor="rahgo-home-search">Search opportunities</label>
+                <label className="visually-hidden" htmlFor="rahgo-search-query">What opportunity are you looking for?</label>
                 <input
-                  id="rahgo-home-search"
+                  id="rahgo-search-query"
                   name="q"
+                  type="search"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="What are you looking for?"
+                  placeholder="What opportunity are you looking for?"
                   autoComplete="off"
                 />
-                <button type="submit">Search opportunities <ArrowRight size={17} /></button>
+                <label className="visually-hidden" htmlFor="rahgo-search-category">Choose opportunity category</label>
+                <select id="rahgo-search-category" name="category" value={category} onChange={(event) => setCategory(event.target.value)}>
+                  <option value="all">All categories</option>
+                  <option value="scholarships">Scholarships</option>
+                  <option value="jobs">Jobs</option>
+                  <option value="internships">Internships</option>
+                  <option value="fellowships">Fellowships</option>
+                  <option value="grants">Grants</option>
+                  <option value="remote-jobs">Remote opportunities</option>
+                </select>
+                <button type="submit">Search <ArrowRight size={17} /></button>
               </form>
 
-              <div className="home-v2-popular">
-                <span>Popular:</span>
-                <Link href="/scholarships">Scholarships</Link>
-                <Link href="/jobs">Jobs</Link>
-                <Link href="/internships">Internships</Link>
-                <Link href="/remote-jobs">Remote work</Link>
+              <div className="rahgo-hero-categories" aria-label="Popular opportunity types">
+                <Link href="/scholarships">Scholarships</Link><span>·</span>
+                <Link href="/jobs">Jobs</Link><span>·</span>
+                <Link href="/internships">Internships</Link><span>·</span>
+                <Link href="/remote-jobs">Remote Work</Link><span>·</span>
+                <Link href="/fellowships">Fellowships</Link>
               </div>
-
-              <div className="home-v2-promise">
-                <span><ShieldCheck size={16} /> Free public discovery</span>
-                <span><Globe2 size={16} /> Apply through official providers</span>
-              </div>
+              <div className="rahgo-hero-note"><ShieldCheck size={15} /> Free public discovery · Apply through official providers</div>
             </div>
 
-            <div className="home-v2-art-area" aria-label="Global opportunities illustration">
-              <div className="home-art-orbit home-art-orbit-a" />
-              <div className="home-art-orbit home-art-orbit-b" />
-              <div className="home-art-glow" />
+            <div className="rahgo-hero-visual" aria-label="Three-dimensional global opportunities illustration">
+              <span className="rahgo-hero-orbit orbit-one" />
+              <span className="rahgo-hero-orbit orbit-two" />
+              <span className="rahgo-hero-orbit orbit-three" />
+              <span className="rahgo-hero-particle particle-one" />
+              <span className="rahgo-hero-particle particle-two" />
+              <span className="rahgo-hero-particle particle-three" />
               <HeroArtwork />
-              <div className="home-art-chip home-art-chip-study"><GraduationCap size={16} /><span>Study worldwide</span></div>
-              <div className="home-art-chip home-art-chip-career"><BriefcaseBusiness size={16} /><span>Build your career</span></div>
-              <div className="home-art-chip home-art-chip-research"><FlaskConical size={16} /><span>Explore research</span></div>
-              <div className="home-art-note"><span className="home-art-note-icon"><Sparkles size={16} /></span><span><strong>One place to begin</strong><small>Discover · Understand · Apply</small></span></div>
-            </div>
-          </div>
-          <div className="home-v2-bottomline">
-            <div className="container home-v2-bottomline-inner">
-              <span>Scholarships</span><i /><span>Careers</span><i /><span>Research</span><i /><span>Funding</span><i /><span>Global programmes</span>
+              <div className="rahgo-floating-card floating-study"><GraduationCap size={17}/><span>Scholarships<small>Study worldwide</small></span></div>
+              <div className="rahgo-floating-card floating-career"><BriefcaseBusiness size={17}/><span>Global careers<small>Find your next role</small></span></div>
+              <div className="rahgo-floating-card floating-research"><Globe2 size={17}/><span>Fellowships & grants<small>Explore more paths</small></span></div>
             </div>
           </div>
         </section>
 
-        <section className="home-v2-trust">
-          <div className="container home-v2-trust-grid">
-            <div><span className="trust-mini-icon"><Compass size={19} /></span><span><strong>Explore without an account</strong><small>Start searching freely.</small></span></div>
-            <div><span className="trust-mini-icon"><ClipboardCheck size={19} /></span><span><strong>Understand the details</strong><small>Review eligibility and source information.</small></span></div>
-            <div><span className="trust-mini-icon"><ArrowUpRight size={19} /></span><span><strong>Apply with the provider</strong><small>Continue on the official website.</small></span></div>
+        {/* 3. Popular searches */}
+        <section className="rahgo-popular-section">
+          <div className="container rahgo-popular-inner">
+            <div className="rahgo-popular-title">
+              <span className="rahgo-popular-symbol"><Search size={17}/></span>
+              <span><strong>Popular searches</strong><small>Start with what you have in mind</small></span>
+            </div>
+            <div className="rahgo-popular-pills">
+              {popularSearches.map((term) => (
+                <Link key={term} href={"/search?q=" + encodeURIComponent(term)}>{term}<ArrowUpRight size={13}/></Link>
+              ))}
+            </div>
           </div>
         </section>
 
-        <section className="home-v2-section home-v2-categories" id="categories">
+        {/* 4. Six homepage categories */}
+        <section className="rahgo-section rahgo-categories-section" id="categories">
           <div className="container">
-            <div className="home-v2-section-head">
+            <div className="rahgo-section-heading">
               <div>
-                <span className="home-v2-kicker">START WITH A CATEGORY</span>
-                <h2>What would you like to <em>explore?</em></h2>
-                <p>Choose one area to see its opportunities, filters and application information.</p>
+                <span className="rahgo-kicker">EXPLORE OPPORTUNITIES</span>
+                <h2>Choose your next <em>direction.</em></h2>
               </div>
-              <Link className="home-v2-text-link" href="/explore">Explore all categories <ArrowRight size={16} /></Link>
+              <Link className="rahgo-section-link" href="/explore">Explore all categories <ArrowRight size={16}/></Link>
             </div>
-
-            <div className="home-category-tools">
-              <div className="home-category-filter">
-                <Search size={17} />
-                <label className="visually-hidden" htmlFor="rahgo-category-filter">Find a category</label>
-                <input id="rahgo-category-filter" value={categoryQuery} onChange={(event) => setCategoryQuery(event.target.value)} placeholder="Find a category..." />
-                {categoryQuery && <button type="button" onClick={() => setCategoryQuery("")}>Clear</button>}
-              </div>
-              <span className="home-category-count">{filteredCategories.length} featured categories</span>
+            <div className="rahgo-category-grid">
+              {categories.map((item, index) => <CategoryCard key={item.href} item={item} index={index} />)}
             </div>
-
-            <div className="home-v2-category-grid">
-              {filteredCategories.map((item) => <CategoryTile item={item} key={item.href} />)}
-            </div>
-            {filteredCategories.length === 0 && <p className="home-v2-empty">No matching category. Try another search.</p>}
-            <div className="home-v2-all-categories"><Link href="/explore">See all opportunity types <ArrowRight size={16} /></Link></div>
           </div>
         </section>
 
-        <section className="home-v2-section home-v2-browse" id="browse">
+        {/* 5. Latest opportunities — real records only */}
+        <section className="rahgo-section rahgo-latest-section">
           <div className="container">
-            <div className="home-v2-section-head">
+            <div className="rahgo-section-heading">
               <div>
-                <span className="home-v2-kicker">MAKE YOUR SEARCH MORE RELEVANT</span>
-                <h2>Explore by place, subject <em>and timing.</em></h2>
-                <p>Start broad, then narrow your search to the destinations, fields and closing periods that matter to you.</p>
+                <span className="rahgo-kicker">LATEST OPPORTUNITIES</span>
+                <h2>New paths start with <em>discovery.</em></h2>
+                <p>Browse published opportunities and check their original provider information.</p>
+              </div>
+              <Link className="rahgo-section-link" href="/explore">Explore all opportunities <ArrowRight size={16}/></Link>
+            </div>
+            <div className="rahgo-opportunities-empty">
+              <span className="rahgo-empty-icon"><FileSearch size={24}/></span>
+              <div>
+                <strong>Opportunity listings are being connected.</strong>
+                <p>New listings will appear here after their source, details and deadline have been reviewed. We do not publish sample or invented opportunities.</p>
+              </div>
+              <Link href="/explore" className="rahgo-outline-button">Browse categories <ArrowRight size={15}/></Link>
+            </div>
+          </div>
+        </section>
+
+        {/* 6. Why RAHGO */}
+        <section className="rahgo-why-section">
+          <div className="container rahgo-why-layout">
+            <div className="rahgo-why-copy">
+              <span className="rahgo-eyebrow"><span /> WHY RAHGO</span>
+              <h2>Your World.<br/><em>Your Opportunities.<br/>One Platform.</em></h2>
+              <p>One clear place to discover opportunities, understand what they require and decide on your next step.</p>
+              <Link href="/about" className="rahgo-light-link">Discover RAHGO <ArrowRight size={16}/></Link>
+            </div>
+            <div className="rahgo-why-content">
+              <NetworkArtwork />
+              <div className="rahgo-benefit-grid">
+                <article><span><Globe2 size={19}/></span><strong>Discover globally</strong><small>Explore opportunities from different countries and providers.</small></article>
+                <article><span><Target size={19}/></span><strong>Find relevant options</strong><small>Use categories and search terms to narrow your choices.</small></article>
+                <article><span><ClipboardCheck size={19}/></span><strong>Understand eligibility</strong><small>Review requirements and source information before applying.</small></article>
+                <article><span><Compass size={19}/></span><strong>Keep your journey organised</strong><small>Personal tools are planned for saving and tracking opportunities.</small></article>
               </div>
             </div>
-            <div className="home-v2-browse-grid">
-              <article className="home-browse-panel">
-                <div className="home-panel-icon blue"><Globe2 size={21} /></div>
-                <h3>Explore by country</h3>
-                <p>Browse opportunities by destination and check nationality requirements on each listing.</p>
-                <div className="home-chip-list">
-                  {countries.map(([name, slug]) => <Link key={slug} href={"/countries/" + slug}>{name}<ArrowUpRight size={13} /></Link>)}
-                </div>
-              </article>
-
-              <article className="home-browse-panel">
-                <div className="home-panel-icon teal"><BookOpen size={21} /></div>
-                <h3>Explore by field</h3>
-                <p>Find opportunities connected to your studies, skills or professional interests.</p>
-                <div className="home-chip-list">
-                  {fields.map(([name, slug]) => <Link key={slug} href={"/fields/" + slug}>{name}<ArrowUpRight size={13} /></Link>)}
-                </div>
-              </article>
-
-              <article className="home-browse-panel home-deadline-panel">
-                <div className="home-panel-icon violet"><CalendarDays size={21} /></div>
-                <h3>Explore by closing period</h3>
-                <p>Dates matter. Check the exact deadline, time zone and last-checked date before applying.</p>
-                <div className="home-period-list">
-                  {periods.map((period) => (
-                    <Link key={period.value} href={"/search?period=" + period.value}>
-                      <span><strong>{period.label}</strong><small>{period.note}</small></span><ArrowUpRight size={15} />
-                    </Link>
-                  ))}
-                </div>
-                <small className="home-period-note">Period filters will return live results when the opportunity database is connected. No sample deadlines are presented as real listings.</small>
-              </article>
-            </div>
           </div>
         </section>
 
-        <section className="home-v2-section home-v2-listing-info">
-          <div className="container home-listing-info-grid">
-            <div>
-              <span className="home-v2-kicker">CLEAR INFORMATION, NOT GUESSWORK</span>
-              <h2>Know what matters <em>before you apply.</em></h2>
-              <p>Every published opportunity should make the important details easy to find. RAHGO is designed to show:</p>
-            </div>
-            <div className="home-listing-facts">
-              <div><CalendarDays size={19} /><span><strong>Opening date and deadline</strong><small>With time zone and closing status.</small></span></div>
-              <div><ShieldCheck size={19} /><span><strong>Original provider and source</strong><small>So you can check the announcement yourself.</small></span></div>
-              <div><ClipboardCheck size={19} /><span><strong>Eligibility and benefits</strong><small>Including unknown or unconfirmed details.</small></span></div>
-              <div><Clock3 size={19} /><span><strong>Last checked and update history</strong><small>To make freshness visible.</small></span></div>
-            </div>
-          </div>
-        </section>
-
-        <section className="home-v2-section home-v2-how" id="how-it-works">
+        {/* 7. How it works */}
+        <section className="rahgo-section rahgo-how-section" id="how-it-works">
           <div className="container">
-            <div className="home-v2-section-head centered">
+            <div className="rahgo-section-heading rahgo-centered-heading">
               <div>
-                <span className="home-v2-kicker">A SIMPLE VISITOR JOURNEY</span>
-                <h2>From discovery to <em>your next step.</em></h2>
-                <p>You do not need an account to search. Create one when you want a personal workspace.</p>
+                <span className="rahgo-kicker">HOW IT WORKS</span>
+                <h2>Three steps to <em>move forward.</em></h2>
+                <p>Start exploring without creating an account.</p>
               </div>
             </div>
-            <div className="home-v2-steps">
-              <article><span className="home-step-number">01</span><span className="home-step-icon"><Search size={21} /></span><h3>Search and browse</h3><p>Choose a category, destination or field. Narrow down what you are looking for.</p></article>
-              <article><span className="home-step-number">02</span><span className="home-step-icon teal"><ClipboardCheck size={21} /></span><h3>Understand the opportunity</h3><p>Check requirements, funding, documents, exact dates and the original source.</p></article>
-              <article><span className="home-step-number">03</span><span className="home-step-icon violet"><ArrowUpRight size={21} /></span><h3>Apply officially</h3><p>Continue to the provider's application website. RAHGO does not submit applications for you.</p></article>
+            <div className="rahgo-how-grid">
+              <Reveal className="rahgo-how-reveal"><article className="rahgo-how-card"><span className="rahgo-how-number">01</span><span className="rahgo-how-icon blue"><Search size={23}/></span><h3>Discover</h3><p>Find global opportunities through search and categories.</p></article></Reveal>
+              <Reveal className="rahgo-how-reveal"><article className="rahgo-how-card"><span className="rahgo-how-number">02</span><span className="rahgo-how-icon teal"><ClipboardCheck size={23}/></span><h3>Explore</h3><p>Check eligibility, requirements, deadlines and original sources.</p></article></Reveal>
+              <Reveal className="rahgo-how-reveal"><article className="rahgo-how-card"><span className="rahgo-how-number">03</span><span className="rahgo-how-icon violet"><ArrowUpRight size={23}/></span><h3>Apply</h3><p>Move forward with your goals through the official provider.</p></article></Reveal>
             </div>
           </div>
         </section>
 
-        <section className="home-v2-section home-v2-account">
-          <div className="container home-account-panel">
-            <div className="home-account-copy">
-              <span className="home-v2-kicker">YOUR PERSONAL WORKSPACE</span>
-              <h2>Create an account to <em>stay organised.</em></h2>
-              <p>When account services are enabled, your dashboard will bring your saved opportunities and application journey together.</p>
-              <div className="home-account-features">
-                <span><BookmarkCheck size={17} /> Save opportunities</span>
-                <span><BellRing size={17} /> Deadline alerts</span>
-                <span><CalendarDays size={17} /> Track applications</span>
-                <span><ShieldCheck size={17} /> Keep documents private</span>
-              </div>
-              <div className="home-account-actions">
-                <Link className="home-primary-button" href="/register">Create your free account <ArrowRight size={17} /></Link>
-                <Link className="home-secondary-link" href="/login">Already registered? Log in</Link>
-              </div>
-              <p className="home-account-status">Account registration and sign-in are not connected to a secure backend yet. Do not enter a real password on the current preview pages.</p>
+        {/* 8. AI discovery — roadmap feature, not claimed as live */}
+        <section className="rahgo-ai-section">
+          <div className="container rahgo-ai-layout">
+            <div className="rahgo-ai-visual" aria-hidden="true">
+              <div className="rahgo-ai-ring ai-ring-one" />
+              <div className="rahgo-ai-ring ai-ring-two" />
+              <div className="rahgo-ai-orb"><span/><i/><b/></div>
+              <span className="rahgo-ai-particle ai-particle-one" />
+              <span className="rahgo-ai-particle ai-particle-two" />
+              <span className="rahgo-ai-particle ai-particle-three" />
+              <div className="rahgo-ai-float ai-float-left"><Sparkles size={15}/> Discover</div>
+              <div className="rahgo-ai-float ai-float-right"><ClipboardCheck size={15}/> Review</div>
             </div>
-            <div className="home-account-visual">
-              <div className="home-dashboard-window">
-                <div className="home-dashboard-top"><span /><span /><span /><small>MY RAHGO WORKSPACE</small></div>
-                <div className="home-dashboard-welcome"><span>YOUR NEXT STEP</span><strong>Stay on top of your plans.</strong><small>A personal space for your opportunity journey.</small></div>
-                <div className="home-dashboard-row"><span className="dashboard-row-icon blue"><BookmarkCheck size={17} /></span><span><strong>Saved opportunities</strong><small>Keep interesting options together</small></span><ArrowUpRight size={15} /></div>
-                <div className="home-dashboard-row"><span className="dashboard-row-icon teal"><CalendarDays size={17} /></span><span><strong>Application tracker</strong><small>Remember each step and deadline</small></span><ArrowUpRight size={15} /></div>
-                <div className="home-dashboard-row"><span className="dashboard-row-icon violet"><BellRing size={17} /></span><span><strong>Personal alerts</strong><small>Stay aware of important dates</small></span><ArrowUpRight size={15} /></div>
-                <div className="home-dashboard-private"><ShieldCheck size={15} /> Private workspace concept · not connected yet</div>
-              </div>
+            <div className="rahgo-ai-copy">
+              <span className="rahgo-kicker">INTELLIGENT DISCOVERY</span>
+              <h2>Discover More with <em>Intelligent AI.</em></h2>
+              <p>RAHGO is being built with AI-assisted discovery to help find, organize and monitor opportunities from different sources. New listings will still require human review before publication.</p>
+              <Link href="/explore" className="rahgo-primary-button">Explore RAHGO <ArrowRight size={16}/></Link>
             </div>
           </div>
         </section>
 
-        <section className="home-v2-section home-v2-providers">
-          <div className="container home-provider-panel">
-            <div className="home-provider-icon"><Building2 size={25} /></div>
-            <div>
-              <span className="home-v2-kicker">FOR UNIVERSITIES, EMPLOYERS AND PROVIDERS</span>
-              <h2>Share an opportunity with <em>the right people.</em></h2>
-              <p>Organizations will be able to submit opportunities for review. Every submission must be checked and approved before public publication.</p>
+        {/* 9. Final call to action */}
+        <section className="rahgo-final-section">
+          <div className="container rahgo-final-panel">
+            <div className="rahgo-final-copy">
+              <span className="rahgo-kicker">YOUR NEXT STEP STARTS HERE</span>
+              <h2>Your Next Opportunity <em>Starts Here.</em></h2>
+              <p>Explore opportunities around the world with RAHGO.</p>
+              <Link href="/explore" className="rahgo-final-button">Start Exploring — It's Free <ArrowRight size={17}/></Link>
             </div>
-            <Link href="/organizations" className="home-secondary-button">For organizations <ArrowUpRight size={17} /></Link>
+            <div className="rahgo-final-art" aria-hidden="true">
+              <span className="rahgo-final-glass" />
+              <span className="rahgo-final-ring final-ring-one" />
+              <span className="rahgo-final-ring final-ring-two" />
+              <span className="rahgo-final-spark spark-a" />
+              <span className="rahgo-final-spark spark-b" />
+            </div>
           </div>
         </section>
       </main>
 
+      {/* 10. Footer */}
       <SiteFooter />
     </>
   );
