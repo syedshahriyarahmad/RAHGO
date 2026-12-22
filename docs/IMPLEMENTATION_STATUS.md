@@ -9,7 +9,7 @@ This file prevents duplicate work. Existing implementation is retained and reuse
 - Next.js 15.5.31, React 19.1.10, React DOM 19.1.10, TypeScript 5.9.2.
 - Public homepage, route shell, global CSS, app metadata and Next.js configuration.
 - Vercel project: `rahgo`, production domain: https://rahgo.vercel.app.
-- Current repository is still a frontend-only scaffold. No application backend, database or mobile app is present.
+- The repository contains Next.js frontend, FastAPI backend, PostgreSQL models/migrations, Expo mobile source and CI. Production service connections remain incomplete.
 - GitHub repository is private. The Vercel project is not linked to this GitHub repository; deployments currently require an explicit deployment operation. A read-only Vercel environment-variable inventory returned no configured variables, so no database, email, search, storage or payment service is connected.
 
 ## Phase-by-phase audit
@@ -222,3 +222,50 @@ No feature should be labelled complete until its required level is proven. Do no
 - Made both `/university-admissions` and `/admissions` use the university programme feed.
 - This is a frontend query-routing correction only. It does not connect a production API or database, create opportunity records, approve sources, or publish unverified listings.
 - GitHub commit: `8e976235603dda2cf910884aee87efbed8dc37bb`.
+
+
+## 22 December 2026 — verified free-hosting and live-data decision
+
+### Confirmed live infrastructure state
+- Vercel project `rahgo` exists on the Hobby plan and has the production domain `https://rahgo.vercel.app`.
+- Latest Vercel project read returned a READY production deployment. The project has no configured environment variables.
+- The Vercel project is not linked to the GitHub repository; Git pushes are not yet proven to trigger deployments.
+- Render workspace has no web services and no PostgreSQL instances. Render rejected the attempted free PostgreSQL creation with HTTP 402 requesting payment information. Render is not part of the $0 plan.
+- No production database, API, SMTP, object storage, Redis, Meilisearch, or AI API credential is currently connected.
+
+### $0 hosting target (subject to each provider's published free quotas)
+- Web frontend: existing Vercel Hobby project.
+- FastAPI backend: a separate Vercel Hobby project from the same private repository, with repository root set to `backend`; this is a planned deployment, not yet created or tested.
+- PostgreSQL: Neon Free, because its published free plan currently includes 1 GB per project and 100 CU-hours/month and does not pause solely for inactivity. Projects suspend when compute or network allowances are exhausted.
+- Private document objects: Cloudflare R2 Standard free allowance, up to 10 GB-month, 1 million Class A operations and 10 million Class B operations monthly. Must configure a private bucket, server-side encryption, signed short-lived access and malware scanning before enabling user uploads.
+- Search: PostgreSQL full-text search first; defer Meilisearch until a genuinely free always-on host is available.
+- Scheduled source refresh: bounded scheduled GitHub Actions or a secured Vercel Cron endpoint; do not run Celery worker/beat as permanent processes on Vercel Functions.
+- Email: not selected or connected. Account registration must remain disabled until an SMTP provider and sender domain are configured and delivery is tested.
+- AI discovery: disabled by default. Do not spend TinyFish wallet credits or rely on paid AI APIs under the $0 rule. Use public RSS/API feeds where allowed; all discovered records remain pending human approval.
+
+### Live-data rules
+- Connect only public official RSS feeds or documented public APIs, or sources whose terms explicitly allow the intended access.
+- Do not bypass login, paywalls, CAPTCHA, robots/access controls or rate limits.
+- Preserve original provider URL, retrieval timestamp, source identifier and evidence for each field.
+- Never publish unreviewed or unverified discoveries. Expired or withdrawn listings must be marked accordingly.
+- If a source blocks access or offers no permitted feed/API, show it as unavailable rather than scraping around controls.
+- Public listings can be live only after the database, approved-source ingestion and admin review are operational.
+
+### Known limits and launch blockers
+- Free-tier quotas are not production guarantees, and providers can change terms. Usage must be monitored and hard limits kept below free allowances.
+- Neon Free currently has limited compute and egress; exceeding quota suspends compute until reset. It is not a substitute for backups.
+- R2 free allowance is capped; user uploads must have strict size/type limits and private access.
+- Vercel Hobby has request/compute quotas and no long-running worker guarantee.
+- The existing TinyFish adapter requires a server-side API key and is read-only. It is not enabled.
+- Before production accounts: create Neon and Cloudflare accounts/buckets, create/link the API Vercel project, add secrets through provider dashboards, run migrations, verify CORS/auth cookies, test health and CRUD, and prove a backup/export/restore procedure.
+- Do not enable payments, paid plans, paid AI, or any metered overage that could violate the strict $0 budget.
+
+### Next implementation order
+1. Make FastAPI compatible with Vercel's Python runtime and deploy it as a separate Vercel project.
+2. Connect a Neon Free PostgreSQL instance and run migrations.
+3. Connect Cloudflare R2 private document storage and test encryption/access boundaries.
+4. Implement permitted public RSS/API source ingestion with a human review queue.
+5. Enable registration only after email delivery and account security tests pass.
+6. Revisit workers, advanced search, AI and mobile push only if they fit the $0 limits.
+
+The platform is not yet a complete live service. This plan records the free architecture and verified blockers; it does not claim any provider account or data feed has been connected.
