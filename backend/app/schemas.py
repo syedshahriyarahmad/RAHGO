@@ -12,6 +12,7 @@ class PublicOpportunity(BaseModel):
     slug: str
     kind: str
     subcategory: str | None = None
+    provider_name: str | None = None
     country_code: str | None = None
     city: str | None = None
     description: str | None = None
