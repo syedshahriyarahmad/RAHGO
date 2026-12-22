@@ -37,6 +37,22 @@ PERMISSIONS = [
 ]
 
 
+ROLE_PERMISSIONS = {
+    "SUPER_ADMIN": set(PERMISSIONS),
+    "ADMIN_MANAGER": set(PERMISSIONS) - {"staff.manage", "backups.manage"},
+    "OPPORTUNITY_MANAGER": {"dashboard.read", "opportunities.read", "opportunities.create", "opportunities.update", "opportunities.publish", "opportunities.reject", "verification.read", "verification.review", "analytics.read"},
+    "VERIFICATION_OFFICER": {"dashboard.read", "opportunities.read", "verification.read", "verification.review", "opportunities.reject"},
+    "AI_MANAGER": {"dashboard.read", "agents.read", "agents.control", "analytics.read"},
+    "SOURCE_MANAGER": {"dashboard.read", "sources.read", "sources.create", "sources.update", "sources.approve"},
+    "FINANCE_MANAGER": {"dashboard.read", "payments.read", "payments.manage", "plans.manage", "analytics.read"},
+    "CONTENT_MANAGER": {"dashboard.read", "cms.manage", "translations.manage", "newsletter.manage", "ads.manage"},
+    "SUPPORT_MANAGER": {"dashboard.read", "support.manage", "users.read"},
+    "ANALYST": {"dashboard.read", "analytics.read", "audit.read"},
+    "ORGANIZATION_ADMIN": {"dashboard.read"},
+    "ORGANIZATION_EDITOR": {"dashboard.read"},
+}
+
+
 def main() -> None:
     secret = os.getenv("RAHGO_BOOTSTRAP_SECRET", "")
     email = os.getenv("RAHGO_SUPER_ADMIN_EMAIL", "").strip().lower()
@@ -85,17 +101,34 @@ def main() -> None:
         else:
             admin.status = "active"
 
-        role = AdminRole(name="SUPER_ADMIN", description="Full RAHGO platform control.")
-        db.add(role)
-        db.flush()
+        permission_rows = {}
         for key in PERMISSIONS:
             permission = db.scalar(select(AdminPermission).where(AdminPermission.permission_key == key))
             if permission is None:
-                permission = AdminPermission(permission_key=key, description="Super Admin permission: " + key)
+                permission = AdminPermission(permission_key=key, description="RAHGO permission: " + key)
                 db.add(permission)
                 db.flush()
-            db.add(AdminRolePermission(role_id=role.id, permission_id=permission.id))
-        db.add(AdminUserRole(admin_user_id=admin.id, role_id=role.id))
+            permission_rows[key] = permission
+
+        for role_name, role_permissions in ROLE_PERMISSIONS.items():
+            role = db.scalar(select(AdminRole).where(AdminRole.name == role_name))
+            if role is None:
+                role = AdminRole(name=role_name, description="RAHGO role: " + role_name)
+                db.add(role)
+                db.flush()
+            existing_permission_ids = {
+                row.permission_id
+                for row in db.scalars(select(AdminRolePermission).where(AdminRolePermission.role_id == role.id)).all()
+            }
+            for key in role_permissions:
+                permission = permission_rows[key]
+                if permission.id not in existing_permission_ids:
+                    db.add(AdminRolePermission(role_id=role.id, permission_id=permission.id))
+
+        super_admin_role = db.scalar(select(AdminRole).where(AdminRole.name == "SUPER_ADMIN"))
+        existing_assignment = db.get(AdminUserRole, (admin.id, super_admin_role.id))
+        if existing_assignment is None:
+            db.add(AdminUserRole(admin_user_id=admin.id, role_id=super_admin_role.id))
         db.add(SystemSetting(key="admin_bootstrap_completed", value={"completed": True, "email": email}))
         db.commit()
     print("Super Admin bootstrap complete. Sign in, enroll MFA, then remove bootstrap secrets.")
