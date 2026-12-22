@@ -1498,3 +1498,16 @@ img, svg { max-width: 100%; }
   .rahgo-detail-apply { align-items:flex-start;flex-direction:column; }
 }
 @media(max-width:400px) { .rahgo-detail-grid { grid-template-columns:1fr; } }
+
+.rahgo-country-profile { padding:18px 20px;border:1px solid #dce8f5;border-radius:15px;background:linear-gradient(120deg,#f4f8ff,#f5fbfa); }
+.rahgo-country-profile-heading { display:flex;align-items:center;gap:12px; }
+.rahgo-country-code { display:grid;place-items:center;width:50px;height:50px;flex:0 0 50px;border-radius:15px;background:#e2edff;color:#185db8;font-size:14px;font-weight:900; }
+.rahgo-country-profile-heading h3 { margin:0;color:#17365f;font-size:17px; }
+.rahgo-country-profile-heading p { margin:4px 0 0;color:#8291a7;font-size:10px; }
+.rahgo-country-facts { display:flex;flex-wrap:wrap;gap:10px;margin-top:15px; }
+.rahgo-country-facts > div { min-width:190px;padding:11px 13px;border:1px solid #e5edf6;border-radius:10px;background:rgba(255,255,255,.78); }
+.rahgo-country-facts small,.rahgo-country-facts strong,.rahgo-country-facts span { display:block; }
+.rahgo-country-facts small { color:#94a2b5;font-size:8px;font-weight:850;letter-spacing:.08em;text-transform:uppercase; }
+.rahgo-country-facts strong { margin-top:4px;color:#294b73;font-size:11px; }
+.rahgo-country-facts span { margin-top:3px;color:#8190a4;font-size:9px; }
+.rahgo-country-data-note { margin:12px 0 0;color:#78899e;font-size:10px;line-height:1.7; }
