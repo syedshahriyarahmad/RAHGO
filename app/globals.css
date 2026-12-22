@@ -1775,3 +1775,29 @@ img, svg { max-width: 100%; }
   .rahgo-user-document-upload small { grid-column:auto; }
   .rahgo-user-document-actions { width:100%; }
 }
+
+
+/* RAHGO navigation and homepage live feed refinement */
+.rahgo-nav-more { position:relative; color:#40516b; font-size:13px; font-weight:650; }
+.rahgo-nav-more summary { cursor:pointer; list-style:none; white-space:nowrap; padding:8px 0; }
+.rahgo-nav-more summary::-webkit-details-marker { display:none; }
+.rahgo-nav-more summary::after { content:"⌄"; margin-left:5px; color:#8091a8; }
+.rahgo-nav-more[open] summary { color:#2563eb; }
+.rahgo-nav-more-menu { position:absolute; z-index:30; top:calc(100% + 8px); left:-14px; display:grid; min-width:190px; gap:2px; padding:8px; border:1px solid #dce6f2; border-radius:12px; background:#fff; box-shadow:0 18px 40px rgba(16,36,67,.16); }
+.rahgo-nav-more-menu a { padding:9px 10px; border-radius:7px; color:#40516b; font-size:12px; }
+.rahgo-nav-more-menu a:hover { background:#f0f6ff; color:#1d5fc1; }
+.rahgo-home-live-opportunities { margin-top:18px; }
+.rahgo-home-live-opportunities .rahgo-live-feed { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.rahgo-home-live-opportunities .rahgo-live-card { min-width:0; align-items:flex-start; padding:16px; border-radius:13px; }
+.rahgo-home-live-opportunities .rahgo-live-card-body > p { display:none; }
+.rahgo-home-live-opportunities .rahgo-feed-toolbar { grid-column:1/-1; }
+@media(max-width:760px) {
+  .rahgo-header .nav-links { order:3; width:100%; justify-content:flex-start; overflow:visible; flex-wrap:wrap; }
+  .rahgo-nav-more-menu { left:auto; right:0; }
+  .rahgo-home-live-opportunities .rahgo-live-feed { grid-template-columns:1fr; }
+}
+@media(max-width:560px) {
+  .rahgo-header .nav-links { gap:12px; }
+  .rahgo-header .nav-links a,.rahgo-nav-more { font-size:11px; }
+  .rahgo-home-live-opportunities .rahgo-live-card { padding:13px; }
+}
