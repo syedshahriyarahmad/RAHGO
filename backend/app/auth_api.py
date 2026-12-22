@@ -13,14 +13,14 @@ from sqlalchemy.orm import Session
 
 from .auth_schemas import (
     LoginRequest, PasswordResetConfirmRequest, PasswordResetRequest,
-    RegisterRequest, UserSummary, VerifyEmailRequest,
+    RegisterRequest, ResendVerificationRequest, UserSummary, VerifyEmailRequest,
 )
 from .database import get_db
 from .models import User
 from .services.auth import (
     AuthError, SESSION_COOKIE, SESSION_TTL, current_user_from_session,
     login_user, logout_user, register_user, request_password_reset,
-    reset_password, verify_email,
+    reset_password, resend_verification_email, verify_email,
 )
 
 router = APIRouter(prefix="/api/v1/auth", tags=["authentication"])
@@ -102,6 +102,18 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
     except AuthError as error:
         _raise_auth_error(error)
     return {"message": "If the address can be registered, a verification email has been sent."}
+
+
+
+
+@router.post("/resend-verification", status_code=status.HTTP_202_ACCEPTED)
+def resend_verification(payload: ResendVerificationRequest, request: Request, db: Session = Depends(get_db)):
+    _check_browser_origin(request)
+    try:
+        resend_verification_email(db, email=str(payload.email), ip_address=_client_ip(request))
+    except AuthError as error:
+        _raise_auth_error(error)
+    return {"message": "If the account is eligible, a new verification email has been sent."}
 
 
 @router.post("/verify-email")
