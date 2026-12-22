@@ -753,3 +753,26 @@ class OpportunityReport(TimestampMixin, Base):
     reviewed_by: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True))
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     resolution_notes: Mapped[str | None] = mapped_column(Text)
+
+
+class DeviceRegistration(TimestampMixin, Base):
+    __tablename__ = "device_registrations"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    expo_push_token: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    platform: Mapped[str] = mapped_column(String(20), nullable=False)
+    device_id: Mapped[str | None] = mapped_column(String(160))
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class PushDeliveryLog(TimestampMixin, Base):
+    __tablename__ = "push_delivery_logs"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    notification_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("notifications.id", ondelete="SET NULL"))
+    device_registration_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("device_registrations.id", ondelete="SET NULL"))
+    expo_push_token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(30), default="queued", nullable=False)
+    provider_ticket_id: Mapped[str | None] = mapped_column(String(160))
+    error_summary: Mapped[str | None] = mapped_column(Text)
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
