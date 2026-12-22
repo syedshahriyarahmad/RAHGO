@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, Globe2 } from "lucide-react";
+import { ArrowUpRight, Globe2, Menu } from "lucide-react";
 
 function BrandMark() {
   return (
@@ -57,6 +57,17 @@ export function SiteHeader() {
           <Link className="login-link" href="/login">Log in</Link>
           <Link className="nav-button" href="/register">Sign up <ArrowUpRight size={16} /></Link>
         </div>
+        <details className="rahgo-mobile-menu">
+          <summary aria-label="Open navigation menu"><Menu size={20} /><span>Menu</span></summary>
+          <nav aria-label="Mobile navigation">
+            <Link href="/">Home</Link><Link href="/explore">Explore</Link>
+            <Link href="/study-abroad">Study Abroad</Link><Link href="/scholarships">Scholarships</Link>
+            <Link href="/university-admissions">Admissions</Link><Link href="/jobs">Jobs</Link>
+            <Link href="/internships">Internships</Link><Link href="/research">Research</Link>
+            <Link href="/fellowships">Fellowships &amp; grants</Link><Link href="/organizations">Organizations</Link>
+            <Link href="/countries">Countries</Link>
+          </nav>
+        </details>
       </div>
     </header>
   );
