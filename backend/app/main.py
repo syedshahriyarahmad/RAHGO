@@ -1,27 +1,36 @@
-"""FastAPI entry point for the RAHGO API foundation.
-
-The production AI/admin endpoints are intentionally not exposed until
-PostgreSQL persistence and admin authentication are implemented.
-"""
+"""FastAPI entry point for the RAHGO shared API."""
+from __future__ import annotations
 import os
-
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+from .api import router
+from .database import get_engine
 
-app = FastAPI(
-    title="RAHGO API",
-    version="0.1.0",
-    description="Backend foundation for the RAHGO opportunity platform.",
-)
-
+app = FastAPI(title="RAHGO API", version="0.2.0", description="Shared API for RAHGO scholarships, admissions, universities, jobs and global opportunities.")
+origins = [v.strip() for v in os.getenv("RAHGO_CORS_ORIGINS", "https://rahgo.vercel.app").split(",") if v.strip()]
+app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=True, allow_methods=["GET","POST","PUT","PATCH","DELETE","OPTIONS"], allow_headers=["Authorization","Content-Type","X-Request-ID"])
+app.include_router(router)
 
 @app.get("/api/v1/health", tags=["health"])
-async def health() -> dict[str, object]:
+def health() -> dict[str, object]:
+    configured = bool(os.getenv("DATABASE_URL"))
+    connected = False
+    if configured:
+        try:
+            with get_engine().connect() as connection:
+                connection.execute(text("SELECT 1"))
+            connected = True
+        except Exception:
+            connected = False
     return {
-        "application": "RAHGO API",
-        "status": "healthy",
-        "tinyfish_configured": bool(os.getenv("TINYFISH_API_KEY")),
-        "database_configured": bool(os.getenv("DATABASE_URL")),
-        "admin_auth_configured": bool(os.getenv("RAHGO_ADMIN_JWT_SECRET")),
-        "ai_execution_enabled": False,
-        "reason": "AI execution remains locked until admin RBAC, PostgreSQL run logs and worker controls are deployed.",
+        "application":"RAHGO API",
+        "status":"healthy" if not configured or connected else "degraded",
+        "database_configured":configured,
+        "database_connected":connected,
+        "tinyfish_configured":bool(os.getenv("TINYFISH_API_KEY")),
+        "admin_auth_configured":bool(os.getenv("RAHGO_ADMIN_JWT_SECRET")),
+        "ai_execution_enabled":False,
+        "public_opportunities_api":True,
+        "reason":"AI execution remains locked until admin RBAC, persistent agent run logs, a durable worker queue and source approval are deployed."
     }
