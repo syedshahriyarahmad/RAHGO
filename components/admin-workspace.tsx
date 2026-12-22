@@ -6,7 +6,7 @@ import { Activity, ArrowLeft, BadgeCheck, Building2, CircleAlert, ClipboardList,
 
 type AdminProfile={id:string;name:string;email:string;mfa_enabled:boolean;roles:string[]};
 type Overview={users_total:number;users_active:number;users_pending_email:number;opportunities_total:number;opportunities_pending:number;opportunities_published:number;opportunities_expired:number;sources_total:number;sources_pending:number;organizations_total:number;organizations_pending:number};
-type Row={id:string;title?:string;name?:string;slug?:string;kind?:string;publication_status?:string;verification_status?:string;approval_status?:string;permission_status?:string;official_domain?:string;domain?:string;email?:string;full_name?:string;account_status?:string;verification_status_org?:string;created_at?:string};
+type Row={id:string;title?:string;name?:string;slug?:string;kind?:string;publication_status?:string;verification_status?:string;approval_status?:string;permission_status?:string;official_domain?:string;canonical_url?:string;domain?:string;email?:string;full_name?:string;account_status?:string;verification_status_org?:string;created_at?:string};
 type Review={opportunity:{id:string;title:string;kind:string;description?:string;official_url:string;original_source_url:string;deadline?:string;publication_status:string;verification_status:string;quality_flags:string[]};source?:{id:string;name:string;canonical_url:string;approval_status:string;permission_status:string;domain:string}|null;evidence:{id:string;field_name:string;checked_value?:string;evidence_url:string;result:string;review_notes?:string}[];reviews:unknown[]};
 
 const tabs=["Overview","Opportunity queue","Sources","Organizations","Users","Audit logs"] as const;
