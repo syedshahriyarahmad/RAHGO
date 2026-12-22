@@ -52,6 +52,12 @@ def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def _as_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
 def _rate_secret() -> str:
     value = os.getenv("RAHGO_RATE_LIMIT_SECRET", "")
     if len(value) < 32:
@@ -114,7 +120,7 @@ def current_admin(
         AdminSession.token_hash == _token_hash(rahgo_admin_session),
         AdminSession.revoked_at.is_(None),
     ))
-    if session is None or session.expires_at.replace(tzinfo=session.expires_at.tzinfo or timezone.utc) <= _now():
+    if session is None or _as_utc(session.expires_at) <= _now():
         raise HTTPException(status_code=401, detail="Administrator session is invalid or expired.")
     admin = db.get(AdminUser, session.admin_user_id)
     if admin is None or admin.status != "active":
@@ -216,7 +222,6 @@ def logout(
 @router.get("/me")
 def me(admin: AdminUser = Depends(current_admin), db: Session = Depends(get_db)):
     user = db.get(User, admin.user_id)
-    roles = db.scalars(select(AdminRolePermission)).all()
     role_rows = db.execute(
         select(AdminUserRole, __import__("app.models", fromlist=["AdminRole"]).AdminRole)
         .join(__import__("app.models", fromlist=["AdminRole"]).AdminRole,
