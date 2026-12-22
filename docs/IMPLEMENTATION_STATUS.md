@@ -19,13 +19,13 @@ This file prevents duplicate work. Existing implementation is retained and reuse
 | 1. Requirements and journeys | Confirmed | Roadmap decisions, public/user/admin/organization/payment flows are recorded in this document. |
 | 2. UI/UX and responsive design | Partial | Shared header/footer, homepage flow, responsive CSS tokens, public route templates and reduced-motion support are present. A full design review across devices and all route types is still required. |
 | 3. Repository, hosting and CI/CD | Partial | GitHub repository and Vercel production deployment exist. GitHub auto-deploy integration is not connected; CI workflow and deployment automation remain. |
-| 4. Database and backend foundation | Not started | No FastAPI backend, PostgreSQL schema or migrations. |
+| 4. Database and backend foundation | Partial foundation | FastAPI health endpoint and TinyFish adapter prototype are in the repository. PostgreSQL schema, migrations, DB connection and production backend deployment are missing. |
 | 5. Authentication and authorization | Not started | Login/register routes are previews only; no email verification, secure sessions, MFA, RBAC or Super Admin bootstrap. |
 | 6. Public content and opportunity pages | Partial | Public homepage/category/country/field/detail routes exist as frontend templates. No live approved opportunity records, CMS or source-backed detail records. |
 | 7. Admin operations | Not started | Admin route is informational only; no secure admin login, real records, CRUD or approval actions. |
 | 8. Search and indexing | Partial | Search form/route exists as UI only. No PostgreSQL search queries or Meilisearch index. |
-| 9. Source manager | Not started | No permitted source connectors or collection jobs. |
-| 10. AI discovery and quality checks | Not started | No agents, extraction pipeline, duplicate checks or evidence-backed review queue. |
+| 9. Source manager | Partial foundation | Candidate registry and TinyFish read-only source checks are present. No database-backed source CRUD, approval workflow, schedules or production collection jobs. |
+| 10. AI discovery and quality checks | Partial foundation | Twelve agent roles, a read-only control-center preview and a fail-closed TinyFish adapter prototype are present. No production orchestration, extraction/verification pipeline, durable runs, duplicate checks or review queue. |
 | 11. Monitoring and deadlines | Not started | No source monitoring, scheduled rechecks or expiration jobs. |
 | 12. User workspace | Not started | Dashboard routes are previews. No authenticated saved items, tracker, reminders or private document storage. |
 | 13. Organization portal | Partial | Organization route previews exist. No verification, team access, listing CRUD or submission workflow. |
