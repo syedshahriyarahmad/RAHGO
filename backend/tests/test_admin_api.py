@@ -65,6 +65,11 @@ def test_admin_login_uses_separate_cookie_and_profile():
     mp = MonkeyPatch()
     client, db, user, admin = build_client(mp)
     try:
+        assert db.get(User, user.id) is not None
+        stored_admin = db.scalar(__import__("sqlalchemy").select(AdminUser).where(AdminUser.user_id == user.id))
+        assert stored_admin is not None and stored_admin.status == "active"
+        assert user.account_status == "active"
+        assert HASHER.verify(user.password_hash, "StrongAdminPassword2026") is True
         response = client.post("/api/v1/admin/auth/login", json={
             "email": user.email,
             "password": "StrongAdminPassword2026",
