@@ -8,7 +8,7 @@ from __future__ import annotations
 import os
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
 from .auth_schemas import (
@@ -75,9 +75,18 @@ def _user_summary(user: User) -> UserSummary:
 
 def get_current_user(
     rahgo_session: Annotated[str | None, Cookie()] = None,
+    authorization: Annotated[str | None, Header()] = None,
     db: Session = Depends(get_db),
 ) -> User:
-    user = current_user_from_session(db, rahgo_session)
+    # Browser clients use HttpOnly cookies. Native clients use an opaque
+    # bearer session token stored in the OS secure credential store.
+    token = rahgo_session
+    if authorization:
+        scheme, _, credential = authorization.partition(" ")
+        if scheme.lower() != "bearer" or not credential.strip():
+            raise HTTPException(status_code=401, detail="Invalid authorization header.")
+        token = credential.strip()
+    user = current_user_from_session(db, token)
     if user is None:
         raise HTTPException(status_code=401, detail="Authentication required.")
     return user
@@ -159,6 +168,45 @@ def logout(
         samesite=os.getenv("RAHGO_COOKIE_SAMESITE", "lax").lower(),
     )
     return {"message": "Signed out."}
+
+
+
+
+@router.post("/mobile/login")
+def mobile_login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    """Native-app sign-in. The opaque token is stored hashed server-side."""
+    try:
+        user, token = login_user(
+            db,
+            email=str(payload.email),
+            password=payload.password.get_secret_value(),
+            ip_address=_client_ip(request),
+        )
+    except AuthError as error:
+        _raise_auth_error(error)
+    return {
+        "access_token": token,
+        "token_type": "Bearer",
+        "expires_in": int(SESSION_TTL.total_seconds()),
+        "user": _user_summary(user),
+    }
+
+
+@router.post("/mobile/logout")
+def mobile_logout(
+    request: Request,
+    authorization: Annotated[str | None, Header()] = None,
+    db: Session = Depends(get_db),
+):
+    token = None
+    if authorization:
+        scheme, _, credential = authorization.partition(" ")
+        if scheme.lower() != "bearer" or not credential.strip():
+            raise HTTPException(status_code=401, detail="Invalid authorization header.")
+        token = credential.strip()
+    if token:
+        logout_user(db, token)
+    return {"message": "Mobile session closed."}
 
 
 @router.get("/me", response_model=UserSummary)
