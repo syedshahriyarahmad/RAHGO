@@ -160,6 +160,7 @@ def submit_organization_listing(
 
     opportunity = Opportunity(
         title=payload.title.strip(),
+        provider_name=organization.name,
         slug=slug,
         kind=payload.kind,
         subcategory=payload.subcategory,
