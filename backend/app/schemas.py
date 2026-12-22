@@ -26,9 +26,14 @@ class PublicOpportunity(BaseModel):
     minimum_percentage: Decimal | None = None
     maximum_age: int | None = None
     ielts_requirement: str | None = None
+    ielts_not_required: bool | None = None
+    ielts_evidence_url: str | None = None
     toefl_requirement: str | None = None
     alternative_english_proof: str | None = None
     entrance_exam: str | None = None
+    entrance_exam_required: bool | None = None
+    entrance_exam_evidence_url: str | None = None
+    english_taught: bool | None = None
     interview_required: bool | None = None
     funding_type: str | None = None
     tuition_coverage: str | None = None
