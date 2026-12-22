@@ -109,9 +109,10 @@ def list_programmes(q: str | None = Query(default=None,max_length=180), universi
     return ProgrammePage(items=[PublicProgramme.model_validate(row) for row in rows],page=page,page_size=page_size,total=total)
 
 @router.get("/countries", response_model=CountryPage)
-def list_countries(region: str | None = None, q: str | None = Query(default=None,max_length=120), db: Session = Depends(get_db)):
+def list_countries(region: str | None = None, code: str | None = Query(default=None,min_length=2,max_length=2), q: str | None = Query(default=None,max_length=120), db: Session = Depends(get_db)):
     query = select(Country)
     if region: query = query.where(Country.region.ilike(region))
+    if code: query = query.where(Country.country_code == code.upper())
     if q: query = query.where(Country.name.ilike(f"%{q.strip()}%"))
     rows = db.scalars(query.order_by(Country.name)).all()
     return CountryPage(items=[PublicCountry.model_validate(row) for row in rows],total=len(rows))
