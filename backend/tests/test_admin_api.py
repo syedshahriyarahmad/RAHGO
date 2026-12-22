@@ -3,6 +3,8 @@ from __future__ import annotations
 from argon2 import PasswordHasher, Type
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
+from datetime import datetime, timezone
+from app.admin_auth_api import HASHER
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
@@ -28,6 +30,7 @@ def build_client(monkeypatch, *, dashboard_permission=True):
         email="admin@example.test",
         password_hash=PasswordHasher(type=Type.ID).hash("StrongAdminPassword2026"),
         account_status="active",
+        email_verified_at=datetime.now(timezone.utc),
     )
     db.add(user)
     db.flush()
@@ -66,7 +69,8 @@ def test_admin_login_uses_separate_cookie_and_profile():
             "email": user.email,
             "password": "StrongAdminPassword2026",
         })
-        assert response.status_code == 200
+        assert response.status_code == 200, response.json()
+        assert HASHER.verify(user.password_hash, "StrongAdminPassword2026") is True
         assert "rahgo_admin_session" in response.cookies
         assert "rahgo_session" not in response.cookies
         profile = client.get("/api/v1/admin/auth/me")
@@ -86,7 +90,7 @@ def test_admin_routes_enforce_role_permission():
         login = client.post("/api/v1/admin/auth/login", json={
             "email": user.email, "password": "StrongAdminPassword2026",
         })
-        assert login.status_code == 200
+        assert login.status_code == 200, login.json()
         response = client.get("/api/v1/admin/overview")
         assert response.status_code == 403
     finally:
@@ -103,7 +107,7 @@ def test_admin_mfa_enrollment_is_confirmed_before_login_requirement():
         login = client.post("/api/v1/admin/auth/login", json={
             "email": user.email, "password": "StrongAdminPassword2026",
         })
-        assert login.status_code == 200
+        assert login.status_code == 200, login.json()
 
         enrollment = client.post("/api/v1/admin/auth/mfa/enroll")
         assert enrollment.status_code == 200
