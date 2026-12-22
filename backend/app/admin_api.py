@@ -18,7 +18,7 @@ from .models import (
 from .schemas import PublicOpportunity
 from .services.publishing import PublishingRejected, approve_and_publish
 from .admin_schemas import (
-    AdminOpportunityCreate, AdminRejectRequest, OrganizationReviewRequest,
+    AdminOpportunityCreate, AdminRejectRequest, FieldEvidenceReviewRequest, OrganizationReviewRequest,
     SourceApprovalRequest, SourceCreateRequest, SourceUpdateRequest,
     UserStatusRequest,
 )
@@ -202,6 +202,12 @@ def create_opportunity_draft(
         stipend_amount=payload.stipend_amount, stipend_currency=payload.stipend_currency,
         tuition_fee_amount=payload.tuition_fee_amount, tuition_fee_currency=payload.tuition_fee_currency,
         tuition_status=payload.tuition_status, duration_text=payload.duration_text,
+        ielts_requirement=payload.ielts_requirement, ielts_not_required=payload.ielts_not_required,
+        toefl_requirement=payload.toefl_requirement, alternative_english_proof=payload.alternative_english_proof,
+        entrance_exam=payload.entrance_exam, entrance_exam_required=payload.entrance_exam_required,
+        english_taught=payload.english_taught, benefits=payload.benefits,
+        required_documents=payload.required_documents, maximum_age=payload.maximum_age,
+        minimum_gpa=payload.minimum_gpa, minimum_percentage=payload.minimum_percentage,
         opening_date=payload.opening_date, deadline=payload.deadline,
         deadline_timezone=payload.deadline_timezone, visa_sponsorship=payload.visa_sponsorship,
         publication_status="pending_review", verification_status="unverified",
@@ -226,6 +232,66 @@ def create_opportunity_draft(
     _audit(db, admin, "opportunity.create_draft", "opportunity", record.id, request)
     db.commit()
     return {"id": str(record.id), "slug": record.slug, "publication_status": record.publication_status, "verification_status": record.verification_status}
+
+
+
+@router.post("/opportunities/{opportunity_id}/evidence/{field_name}")
+def review_opportunity_field_evidence(
+    opportunity_id: UUID,
+    field_name: str,
+    payload: FieldEvidenceReviewRequest,
+    request: Request,
+    admin: AdminUser = Depends(require_permission("verification.review")),
+    db: Session = Depends(get_db),
+):
+    opportunity = db.get(Opportunity, opportunity_id)
+    if opportunity is None:
+        raise HTTPException(status_code=404, detail="Opportunity not found.")
+    allowed_fields = {
+        "title", "provider", "official_url", "application_url", "deadline",
+        "funding_type", "country_code", "degree_level", "field_of_study",
+        "eligible_nationalities", "application_fee_amount", "application_fee_status",
+        "salary_amount", "stipend_amount", "compensation_status", "tuition_fee_amount",
+        "tuition_status", "visa_sponsorship", "ielts_requirement", "ielts_not_required",
+        "entrance_exam_required", "english_taught", "maximum_age", "minimum_gpa",
+        "minimum_percentage", "duration_text", "benefits", "required_documents",
+    }
+    if field_name not in allowed_fields:
+        raise HTTPException(status_code=422, detail="Unsupported opportunity evidence field.")
+    source = db.get(Source, opportunity.source_id) if opportunity.source_id else None
+    if source is None:
+        raise HTTPException(status_code=409, detail="Opportunity must be linked to a source before evidence review.")
+    evidence_url = str(payload.evidence_url)
+    evidence_host = payload.evidence_url.host.lower()
+    if evidence_host != source.domain.lower() and not evidence_host.endswith("." + source.domain.lower()):
+        raise HTTPException(status_code=422, detail="Evidence must be on the approved source domain.")
+    record = db.scalar(select(VerificationRecord).where(
+        VerificationRecord.opportunity_id == opportunity.id,
+        VerificationRecord.field_name == field_name,
+        VerificationRecord.evidence_url == evidence_url,
+    ))
+    if record is None:
+        record = VerificationRecord(
+            opportunity_id=opportunity.id,
+            source_id=source.id,
+            field_name=field_name,
+            evidence_url=evidence_url,
+            result=payload.result,
+        )
+        db.add(record)
+    record.checked_value = payload.checked_value
+    record.result = payload.result
+    record.reviewer_id = admin.user_id
+    record.review_notes = payload.review_notes
+    if payload.result == "confirmed":
+        current = dict(opportunity.field_verification or {})
+        current[field_name] = {"value": payload.checked_value, "evidence_url": evidence_url, "status": "confirmed"}
+        opportunity.field_verification = current
+    _audit(db, admin, "opportunity.field_evidence_review", "opportunity", opportunity.id, request, {
+        "field_name": field_name, "result": payload.result, "evidence_url": evidence_url,
+    })
+    db.commit()
+    return {"field_name": field_name, "result": record.result, "evidence_url": record.evidence_url}
 
 
 @router.post("/opportunities/{opportunity_id}/publish")
