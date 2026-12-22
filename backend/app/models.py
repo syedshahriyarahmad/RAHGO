@@ -200,6 +200,7 @@ class Opportunity(TimestampMixin, Base):
     tuition_coverage: Mapped[str | None] = mapped_column(String(180))
     tuition_fee_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     tuition_fee_currency: Mapped[str | None] = mapped_column(String(3))
+    tuition_status: Mapped[str] = mapped_column(String(20), default="unknown", nullable=False)
     application_fee_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     application_fee_currency: Mapped[str | None] = mapped_column(String(3))
     application_fee_status: Mapped[str] = mapped_column(String(20), default="unknown", nullable=False)
