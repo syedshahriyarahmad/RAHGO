@@ -30,6 +30,7 @@ from app.models import (
 )
 
 PASSWORD_HASHER = PasswordHasher(type=Type.ID)
+DUMMY_PASSWORD_HASH = PASSWORD_HASHER.hash("RahgoDummyHashForTimingOnly2026")
 SESSION_COOKIE = "rahgo_session"
 SESSION_TTL = timedelta(days=14)
 VERIFY_TTL = timedelta(hours=24)
@@ -196,6 +197,10 @@ def register_user(
         email=normalized_email,
         password_hash=PASSWORD_HASHER.hash(password),
         account_status="pending_email",
+        terms_accepted_at=now_utc(),
+        privacy_accepted_at=now_utc(),
+        terms_version=os.getenv("RAHGO_TERMS_VERSION", "1.0"),
+        privacy_version=os.getenv("RAHGO_PRIVACY_VERSION", "1.0"),
         country_code=country_code.upper() if country_code else None,
         preferred_language=preferred_language,
     )
@@ -238,12 +243,12 @@ def login_user(db: Session, *, email: str, password: str, ip_address: str) -> tu
     normalized_email = normalize_email(email)
     ip_hash, subject_hash = _check_rate_limit(db, "login", ip_address, normalized_email)
     user = db.scalar(select(User).where(User.email == normalized_email))
+    candidate_hash = user.password_hash if user is not None else DUMMY_PASSWORD_HASH
     verified = False
-    if user is not None:
-        try:
-            verified = PASSWORD_HASHER.verify(user.password_hash, password)
-        except (VerifyMismatchError, VerificationError, InvalidHashError):
-            verified = False
+    try:
+        verified = PASSWORD_HASHER.verify(candidate_hash, password)
+    except (VerifyMismatchError, VerificationError, InvalidHashError):
+        verified = False
     if not verified or user is None or user.account_status != "active" or user.email_verified_at is None:
         _record_attempt(db, "login", ip_hash, subject_hash, False)
         db.commit()
@@ -298,6 +303,7 @@ def logout_user(db: Session, raw_session: str | None) -> None:
 
 
 def request_password_reset(db: Session, *, email: str, ip_address: str) -> None:
+    _smtp_config()
     normalized_email = normalize_email(email)
     ip_hash, subject_hash = _check_rate_limit(db, "password_reset", ip_address, normalized_email)
     # Always return the same API response, whether an account exists or not.
@@ -337,4 +343,27 @@ def reset_password(db: Session, *, token: str, new_password: str, confirmation: 
     sessions = db.scalars(select(UserSession).where(UserSession.user_id == user.id, UserSession.revoked_at.is_(None))).all()
     for session in sessions:
         session.revoked_at = now_utc()
+    db.commit()
+
+
+def resend_verification_email(db: Session, *, email: str, ip_address: str) -> None:
+    normalized_email = normalize_email(email)
+    ip_hash, subject_hash = _check_rate_limit(db, "resend_verification", ip_address, normalized_email)
+    config = _smtp_config()
+    user = db.scalar(select(User).where(User.email == normalized_email, User.account_status == "pending_email"))
+    if user is not None:
+        raw_token = secrets.token_urlsafe(32)
+        db.add(EmailVerificationToken(
+            user_id=user.id,
+            token_hash=hash_secret(raw_token),
+            expires_at=now_utc() + VERIFY_TTL,
+        ))
+        verification_url = f'{config["app_url"]}/verify-email?token={quote(raw_token)}'
+        _send_email(
+            normalized_email,
+            "Verify your RAHGO account",
+            "Use this new one-time link to verify your RAHGO account:\n\n"
+            f"{verification_url}\n\nThis link expires in 24 hours.",
+        )
+    _record_attempt(db, "resend_verification", ip_hash, subject_hash, True)
     db.commit()
