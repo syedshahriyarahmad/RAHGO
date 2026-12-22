@@ -7,6 +7,7 @@ import { ArrowUpRight, Building2, CalendarDays, CircleAlert, ExternalLink, Gradu
 type Opportunity = {
   id: string;
   title: string;
+  provider_name?: string | null;
   slug: string;
   kind: string;
   subcategory?: string | null;
@@ -124,6 +125,7 @@ export function OpportunityFeed({ endpoint, label = "opportunities" }: { endpoin
           <div className="rahgo-live-card-body">
             <div className="rahgo-live-card-meta"><span>{item.subcategory || item.kind}</span>{item.verification_status === "verified" && <span className="rahgo-live-verified">Evidence checked</span>}</div>
             <h3><Link href={"/opportunity/" + item.slug}>{item.title}</Link></h3>
+            {item.provider_name && <div className="rahgo-live-provider">Provider: {item.provider_name}</div>}
             <div className="rahgo-live-facts">
               {(item.city || item.country_code) && <span><MapPin size={13}/>{[item.city,item.country_code].filter(Boolean).join(", ")}</span>}
               {item.degree_level && <span><Building2 size={13}/>{item.degree_level}</span>}
@@ -302,7 +304,7 @@ export function OpportunityDetailFeed({ slug }: { slug: string }) {
   return (
     <article className="rahgo-opportunity-detail">
       <div className="rahgo-detail-heading">
-        <div><span className="rahgo-live-card-meta"><span>{item.subcategory||item.kind}</span>{item.verification_status==="verified"&&<span className="rahgo-live-verified">Evidence checked</span>}</span><h2>{item.title}</h2><p>{[item.city,item.country_code,item.degree_level].filter(Boolean).join(" · ")}</p></div>
+        <div><span className="rahgo-live-card-meta"><span>{item.subcategory||item.kind}</span>{item.verification_status==="verified"&&<span className="rahgo-live-verified">Evidence checked</span>}</span><h2>{item.title}</h2><p>{[item.provider_name,item.city,item.country_code,item.degree_level].filter(Boolean).join(" · ")}</p></div>
         <span className={"rahgo-detail-status "+(item.status==="open"?"open":"neutral")}>{item.status}</span>
       </div>
       {item.description&&<section><h3>About this opportunity</h3><p>{item.description}</p></section>}
