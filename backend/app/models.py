@@ -364,6 +364,10 @@ class User(TimestampMixin, Base):
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     account_status: Mapped[str] = mapped_column(String(30), default="pending_email", nullable=False)
+    terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    privacy_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    terms_version: Mapped[str | None] = mapped_column(String(40))
+    privacy_version: Mapped[str | None] = mapped_column(String(40))
     country_code: Mapped[str | None] = mapped_column(ForeignKey("countries.country_code"))
     preferred_language: Mapped[str] = mapped_column(String(10), default="en", nullable=False)
 
