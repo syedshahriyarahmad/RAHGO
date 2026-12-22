@@ -6,11 +6,14 @@ RAHGO is being developed as a global opportunity discovery and career-management
 
 ## Current project state
 
-The repository currently contains the Next.js public website frontend and route previews. It is not yet the complete platform. The FastAPI backend, PostgreSQL database, authentication, search index, AI workers, payment integrations and React Native mobile application have not been implemented.
+The repository contains the Next.js public website, an AI Agent Control Center preview, a Source Manager preview, a FastAPI health foundation, and a server-side TinyFish Agent adapter prototype. It is still not the complete platform: PostgreSQL migrations, admin/user authentication, durable AI run storage, worker orchestration, the RAHGO-owned TinyFish API key, live search, payment integration and React Native mobile apps remain unimplemented.
 
 See:
 - [Master roadmap](docs/MASTER_ROADMAP.md)
 - [Implementation status and gap audit](docs/IMPLEMENTATION_STATUS.md)
+- [AI agent and TinyFish gap audit](docs/AI_AGENT_GAP_AUDIT.md)
+- [TinyFish integration setup and safety rules](docs/TINYFISH_INTEGRATION.md)
+- [FastAPI backend foundation](backend/README.md)
 
 ## Local development
 
