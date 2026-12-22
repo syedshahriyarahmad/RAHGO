@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteFooter, SiteHeader } from "@/components/site-shell";
 import { ArrowRight, ShieldCheck, Search, Building2, ClipboardCheck, FileSearch } from "lucide-react";
+import { OpportunityFeed, ProgrammeFeed, UniversityDirectoryFeed } from "@/components/opportunity-feed";
+import { studyDestinations, opportunityModules } from "@/config/platform-catalog";
 
 type Card = { title: string; description: string; href?: string; status?: string };
 type RouteInfo = {
@@ -16,6 +18,16 @@ type RouteInfo = {
 const categoryNames: Record<string, string> = {
   jobs: "Jobs",
   "remote-jobs": "Remote Jobs",
+  "study-abroad": "Study Abroad",
+  "university-admissions": "University Admissions",
+  "universities": "Universities",
+  "pakistan-jobs": "Pakistan Jobs",
+  "international-jobs": "International Jobs",
+  "pakistan-internships": "Pakistan Internships",
+  "international-internships": "International Internships",
+  "remote-internships": "Remote Internships",
+  "exchange-programmes": "Exchange Programmes",
+  "other-opportunities": "Other Opportunities",
   scholarships: "Scholarships",
   internships: "Internships",
   fellowships: "Fellowships",
@@ -37,6 +49,7 @@ const categoryNames: Record<string, string> = {
 
 const staticPages: Record<string, RouteInfo> = {
   explore: { title: "Explore opportunities", kicker: "Discovery", description: "Browse opportunity categories, countries and fields. Public browsing does not require an account.", section: "category" },
+  countries: { title: "Study destinations around the world", kicker: "Country directory", description: "Explore study destinations by region, then review country-specific universities, admissions and scholarships. Country directory entries do not imply that a current opportunity is available.", section: "category" },
   "how-it-works": { title: "How RAHGO works", kicker: "A clear visitor journey", description: "Search and browse freely, review opportunity details and continue to the original provider.", section: "content" },
   accessibility: { title: "Accessibility", kicker: "Inclusive access", description: "RAHGO is being built for keyboard navigation, visible focus, readable contrast, responsive layouts and reduced-motion preferences.", section: "content" },
   about: { title: "About RAHGO", kicker: "Our mission", description: "RAHGO is being designed as a transparent global discovery and career management platform. It helps people find opportunities and continue to the original provider.", section: "content" },
@@ -217,9 +230,28 @@ export default async function RoutedPage({
     level: readParam(queryValues.level),
     funding: readParam(queryValues.funding),
     deadline: readParam(queryValues.deadline),
+    paid: readParam((queryValues as Record<string, string | string[] | undefined>).paid),
+    visa: readParam((queryValues as Record<string, string | string[] | undefined>).visa_sponsorship),
+    freeApplication: readParam((queryValues as Record<string, string | string[] | undefined>).free_application),
+    closingSoon: readParam((queryValues as Record<string, string | string[] | undefined>).closing_soon_days),
     sort: readParam(queryValues.sort) || "relevance"
   };
-  const hasActiveFilters = Boolean(filters.country || filters.level || filters.funding || filters.deadline || query);
+  const hasActiveFilters = Boolean(filters.country || filters.level || filters.funding || filters.deadline || filters.paid || filters.visa || filters.freeApplication || filters.closingSoon || query);
+  const moduleConfig = opportunityModules.find((module) => module.slug === path);
+  const moduleKind = moduleConfig?.kind || (path === "jobs" || path === "remote-jobs" ? "job" : path === "internships" ? "internship" : path);
+  const opportunityParams = new URLSearchParams();
+  if (query) opportunityParams.set("q", query);
+  if (moduleKind && path !== "universities" && path !== "university-admissions" && path !== "countries") opportunityParams.set("kind", moduleKind);
+  if (path === "pakistan-jobs" || path === "pakistan-internships") opportunityParams.set("country", "PK");
+  if (path === "remote-jobs" || path === "remote-internships") opportunityParams.set("work_arrangement", "remote");
+  if (filters.country && /^[A-Za-z]{2}$/.test(filters.country)) opportunityParams.set("country", filters.country.toUpperCase());
+  if (filters.level) opportunityParams.set("degree_level", filters.level);
+  if (filters.funding) opportunityParams.set("funding_type", filters.funding);
+  if (filters.paid) opportunityParams.set("paid", filters.paid === "yes" ? "true" : "false");
+  if (filters.visa) opportunityParams.set("visa_sponsorship", filters.visa === "yes" ? "true" : "false");
+  if (filters.freeApplication) opportunityParams.set("free_application", "true");
+  if (filters.closingSoon) opportunityParams.set("closing_soon_days", filters.closingSoon);
+  const feedEndpoint = "/api/v1/opportunities?" + opportunityParams.toString();
   const categoryCards: Card[] = Object.entries(categoryNames).filter(([key]) => key !== "events").map(([key, name]) => ({
     title: name, description: "Browse the " + name.toLowerCase() + " category.", href: "/" + key
   }));
@@ -278,6 +310,27 @@ export default async function RoutedPage({
             <section className="route-section">
               <div className="route-section-head"><h2>One connected platform</h2><p>These five parts share one opportunity and permission model. Public pages do not expose private records or internal technical details.</p></div>
               <FlowDiagram />
+            </section>
+          )}
+
+
+          {path === "countries" && (
+            <section className="route-section">
+              <div className="route-section-head"><h2>Browse study destinations</h2><p>{studyDestinations.length.toString(){"}"} country reference entries are available in this starter directory. Active universities and opportunities will be loaded from the database after source review and approval.</p></div>
+              <div className="country-region-grid">
+                {["Europe","Asia","North America","South America","Africa","Oceania"].map((region) => (
+                  <article className="country-region-card" key={region}>
+                    <h3>{region}</h3>
+                    <div className="country-region-links">
+                      {studyDestinations.filter((country) => country.region === region).map((country) => (
+                        <Link key={country.code} href={"/countries/" + country.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")}>
+                          {country.name}<span>{country.code}</span>
+                        </Link>
+                      ))}
+                    </div>
+                  </article>
+                ))}
+              </div>
             </section>
           )}
 
@@ -365,14 +418,13 @@ export default async function RoutedPage({
                       <Link className="secondary-filter-link" href={"/" + path}>Clear filters</Link>
                     </div>
                   </form>
-                  <div className="empty-opportunity filter-empty">
-                    <span className="empty-icon"><FileSearch size={22} /></span>
-                    <div>
-                      <h3>{hasActiveFilters ? "No live results can be returned yet" : "Opportunity listings are not connected yet"}</h3>
-                      <p>{hasActiveFilters ? "Your filter choices are visible in this URL, but RAHGO's database and search index are not connected. No matching listings can be verified or displayed yet." : "This category page is ready for approved listings. RAHGO will show provider, country, deadline, eligibility and funding only when supported by an original source and review record."}</p>
-                      <span className="status-note">Live opportunity database not connected</span>
-                    </div>
-                  </div>
+                  {path === "universities" ? (
+                    <UniversityDirectoryFeed />
+                  ) : path === "university-admissions" ? (
+                    <ProgrammeFeed endpoint={"/api/v1/programmes" + (query ? "?q=" + encodeURIComponent(query) : "")} />
+                  ) : (
+                    <OpportunityFeed endpoint={feedEndpoint} label={info.title.toLowerCase()} />
+                  )}
                 </>
               )}
               <div className="route-section-head category-browse-head"><h2>Browse categories</h2><p>Choose another category to continue exploring.</p></div>
