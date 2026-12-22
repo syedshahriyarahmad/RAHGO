@@ -27,6 +27,11 @@ def _public_opportunities(db: Session, filters: SearchFilters):
     if filters.paid is True: query = query.where(Opportunity.compensation_status == "paid")
     if filters.paid is False: query = query.where(Opportunity.compensation_status == "unpaid")
     if filters.free_application is True: query = query.where(Opportunity.application_fee_status == "free")
+    if filters.paid_application is True: query = query.where(Opportunity.application_fee_status == "paid")
+    if filters.no_ielts is True: query = query.where(Opportunity.ielts_not_required.is_(True), Opportunity.ielts_evidence_url.is_not(None))
+    if filters.no_entrance_exam is True: query = query.where(Opportunity.entrance_exam_required.is_(False), Opportunity.entrance_exam_evidence_url.is_not(None))
+    if filters.english_taught is True: query = query.where(Opportunity.english_taught.is_(True))
+    if filters.tuition_free is True: query = query.where(Opportunity.tuition_coverage.ilike("%tuition-free%"))
     if filters.exclude_country: query = query.where(Opportunity.country_code != filters.exclude_country.upper())
     now = datetime.now(timezone.utc)
     if filters.open_now is True:
@@ -48,12 +53,12 @@ def list_opportunities(
     city: str | None = None, degree_level: str | None = None, field: str | None = None,
     funding_type: str | None = None, employment_type: str | None = None,
     work_arrangement: str | None = None, visa_sponsorship: bool | None = None,
-    paid: bool | None = None, free_application: bool | None = None, exclude_country: str | None = None, open_now: bool | None = None,
+    paid: bool | None = None, free_application: bool | None = None, paid_application: bool | None = None, no_ielts: bool | None = None, no_entrance_exam: bool | None = None, english_taught: bool | None = None, tuition_free: bool | None = None, exclude_country: str | None = None, open_now: bool | None = None,
     closing_soon_days: int | None = Query(default=None, ge=1, le=90),
     page: int = Query(default=1, ge=1), page_size: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db)
 ):
-    filters = SearchFilters(q=q,kind=kind,country=country,city=city,degree_level=degree_level,field=field,funding_type=funding_type,employment_type=employment_type,work_arrangement=work_arrangement,visa_sponsorship=visa_sponsorship,paid=paid,free_application=free_application,exclude_country=exclude_country,open_now=open_now,closing_soon_days=closing_soon_days)
+    filters = SearchFilters(q=q,kind=kind,country=country,city=city,degree_level=degree_level,field=field,funding_type=funding_type,employment_type=employment_type,work_arrangement=work_arrangement,visa_sponsorship=visa_sponsorship,paid=paid,free_application=free_application,paid_application=paid_application,no_ielts=no_ielts,no_entrance_exam=no_entrance_exam,english_taught=english_taught,tuition_free=tuition_free,exclude_country=exclude_country,open_now=open_now,closing_soon_days=closing_soon_days)
     return _page_opportunities(db, filters, page, page_size)
 
 @router.get("/opportunities/{slug}", response_model=PublicOpportunity)
@@ -80,15 +85,25 @@ def get_university(slug: str, db: Session = Depends(get_db)):
     return PublicUniversity.model_validate(row)
 
 @router.get("/programmes", response_model=ProgrammePage)
-def list_programmes(q: str | None = Query(default=None,max_length=180), university_id: UUID | None = None, country: str | None = Query(default=None,min_length=2,max_length=2), degree_level: str | None = None, field: str | None = None, free_application: bool | None = None, tuition_free: bool | None = None, page: int = Query(default=1,ge=1), page_size: int = Query(default=20,ge=1,le=100), db: Session = Depends(get_db)):
+def list_programmes(q: str | None = Query(default=None,max_length=180), university_id: UUID | None = None, country: str | None = Query(default=None,min_length=2,max_length=2), degree_level: str | None = None, field: str | None = None, free_application: bool | None = None, paid_application: bool | None = None, tuition_free: bool | None = None, no_ielts: bool | None = None, no_entrance_exam: bool | None = None, english_taught: bool | None = None, low_tuition_max: str | None = None, low_tuition_currency: str | None = None, page: int = Query(default=1,ge=1), page_size: int = Query(default=20,ge=1,le=100), db: Session = Depends(get_db)):
     query = select(StudyProgramme).join(University,StudyProgramme.university_id==University.id).where(StudyProgramme.status=="published", University.publication_status=="published", University.verified_status=="verified")
     if q: query = query.where(StudyProgramme.name.ilike(f"%{q.strip()}%"))
     if university_id: query = query.where(StudyProgramme.university_id==university_id)
     if country: query = query.where(University.country_code==country.upper())
     if degree_level: query = query.where(StudyProgramme.degree_level.ilike(f"%{degree_level.strip()}%"))
     if field: query = query.where(StudyProgramme.field_of_study.ilike(f"%{field.strip()}%"))
-    if free_application is True: query = query.where(or_(StudyProgramme.application_fee==0,StudyProgramme.application_fee_waived.is_(True)))
-    if tuition_free is True: query = query.where(or_(StudyProgramme.annual_tuition==0,StudyProgramme.tuition_per_semester==0))
+    if free_application is True: query = query.where(or_(StudyProgramme.application_fee==0,StudyProgramme.application_fee_waived.is_(True),StudyProgramme.application_fee_status=="free"))
+    if paid_application is True: query = query.where(or_(StudyProgramme.application_fee>0,StudyProgramme.application_fee_status=="paid"))
+    if tuition_free is True: query = query.where(or_(StudyProgramme.annual_tuition==0,StudyProgramme.tuition_per_semester==0,StudyProgramme.tuition_status=="free",StudyProgramme.tuition_status=="waived"))
+    if no_ielts is True: query = query.where(StudyProgramme.ielts_not_required.is_(True),StudyProgramme.ielts_evidence_url.is_not(None))
+    if no_entrance_exam is True: query = query.where(StudyProgramme.entrance_exam_required.is_(False),StudyProgramme.entrance_exam_evidence_url.is_not(None))
+    if english_taught is True: query = query.where(StudyProgramme.english_taught.is_(True))
+    if low_tuition_max is not None:
+        from decimal import Decimal, InvalidOperation
+        try: ceiling = Decimal(low_tuition_max)
+        except InvalidOperation: raise HTTPException(status_code=422,detail="low_tuition_max must be a valid number.")
+        query = query.where(StudyProgramme.annual_tuition <= ceiling)
+    if low_tuition_currency: query = query.where(StudyProgramme.tuition_currency == low_tuition_currency.upper())
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     rows = db.scalars(query.order_by(StudyProgramme.deadline.asc().nullslast(),StudyProgramme.name).offset((page-1)*page_size).limit(page_size)).all()
     return ProgrammePage(items=[PublicProgramme.model_validate(row) for row in rows],page=page,page_size=page_size,total=total)
