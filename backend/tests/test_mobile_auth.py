@@ -19,7 +19,7 @@ def setup_mobile_client():
     Base.metadata.create_all(engine)
     db=Session(engine)
     user=User(
-        full_name="Mobile User",email="mobile@example.test",
+        full_name="Mobile User",email="mobile@example.com",
         password_hash="not-used",account_status="active",
         email_verified_at=datetime.now(timezone.utc),
     )
