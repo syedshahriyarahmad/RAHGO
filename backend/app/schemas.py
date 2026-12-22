@@ -127,7 +127,14 @@ class PublicProgramme(BaseModel):
     minimum_gpa: str | None = None
     minimum_percentage: Decimal | None = None
     ielts_requirement: str | None = None
+    ielts_not_required: bool | None = None
+    ielts_evidence_url: str | None = None
     toefl_requirement: str | None = None
+    entrance_exam_required: bool | None = None
+    entrance_exam_evidence_url: str | None = None
+    english_taught: bool | None = None
+    application_fee_status: str
+    tuition_status: str
     moi_accepted: bool | None = None
     english_certificate_accepted: bool | None = None
     entrance_test: str | None = None
@@ -157,6 +164,11 @@ class SearchFilters(BaseModel):
     visa_sponsorship: bool | None = None
     paid: bool | None = None
     free_application: bool | None = None
+    paid_application: bool | None = None
+    no_ielts: bool | None = None
+    no_entrance_exam: bool | None = None
+    english_taught: bool | None = None
+    tuition_free: bool | None = None
     exclude_country: str | None = None
     open_now: bool | None = None
     closing_soon_days: int | None = Field(default=None, ge=1, le=90)
