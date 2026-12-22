@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.models import (
     AdminPermission,
     AdminRolePermission,
+    AgentTask,
     AdminUser,
     AdminUserRole,
     AuditLog,
@@ -123,6 +124,15 @@ def approve_and_publish(
         decision="approve",
         decision_reason="Passed source, evidence and permission checks.",
         decided_at=now,
+    ))
+    db.add(AgentTask(
+        agent_id="search-indexer",
+        source_id=source.id,
+        task_type="meili_index",
+        status="queued",
+        input_payload={"opportunity_id": str(opportunity.id)},
+        output_payload=None,
+        created_by_admin_id=admin.id,
     ))
     db.add(AuditLog(
         actor_type="admin",
