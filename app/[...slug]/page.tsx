@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteFooter, SiteHeader } from "@/components/site-shell";
 import { ArrowRight, ShieldCheck, Search, Building2, ClipboardCheck, FileSearch } from "lucide-react";
-import { OpportunityFeed, ProgrammeFeed, UniversityDirectoryFeed, UniversityDetailFeed, OpportunityDetailFeed } from "@/components/opportunity-feed";
+import { OpportunityFeed, ProgrammeFeed, UniversityDirectoryFeed, UniversityDetailFeed, OpportunityDetailFeed, CountryInfoFeed } from "@/components/opportunity-feed";
 import { studyDestinations, opportunityModules } from "@/config/platform-catalog";
 
 type Card = { title: string; description: string; href?: string; status?: string };
@@ -388,6 +388,7 @@ export default async function RoutedPage({
 
           {slug[0] === "countries" && slug[1] && selectedCountry && (
             <section className="route-section">
+              <CountryInfoFeed countryCode={selectedCountry.code} />
               <div className="route-section-head"><h2>Universities in {selectedCountry.name}</h2><p>University profiles are loaded from the central directory. Only records entered with official provider evidence can appear.</p></div>
               <UniversityDirectoryFeed endpoint={"/api/v1/universities?country=" + selectedCountry.code} />
               <div className="route-section-head"><h2>Published opportunities in {selectedCountry.name}</h2><p>Scholarships, admissions, jobs and other published records linked to this destination.</p></div>
