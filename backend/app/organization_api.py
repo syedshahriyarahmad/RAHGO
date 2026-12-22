@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
@@ -30,7 +30,7 @@ def _https_host(value: str) -> str:
     return parsed.hostname.lower()
 
 
-def _membership(db: Session, organization_id, user_id):
+def _membership(db: Session, organization_id: UUID, user_id: UUID):
     return db.scalar(select(OrganizationUser).where(
         OrganizationUser.organization_id == organization_id,
         OrganizationUser.user_id == user_id,
@@ -111,7 +111,7 @@ def list_my_organizations(user: User = Depends(get_current_user), db: Session = 
 
 @router.post("/{organization_id}/listings", status_code=202)
 def submit_organization_listing(
-    organization_id,
+    organization_id: UUID,
     payload: OrganizationListingSubmission,
     request: Request,
     user: User = Depends(get_current_user),
