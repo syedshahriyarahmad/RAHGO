@@ -249,6 +249,7 @@ export default async function RoutedPage({
   if (query) opportunityParams.set("q", query);
   if (moduleKind && path !== "universities" && path !== "university-admissions" && path !== "countries") opportunityParams.set("kind", moduleKind);
   if (path === "pakistan-jobs" || path === "pakistan-internships") opportunityParams.set("country", "PK");
+  if (path === "international-jobs" || path === "international-internships") opportunityParams.set("exclude_country", "PK");
   if (path === "remote-jobs" || path === "remote-internships") opportunityParams.set("work_arrangement", "remote");
   if (selectedCountry) opportunityParams.set("country", selectedCountry.code);
   else if (filters.country && /^[A-Za-z]{2}$/.test(filters.country)) opportunityParams.set("country", filters.country.toUpperCase());
@@ -469,7 +470,7 @@ export default async function RoutedPage({
                       <Link className="secondary-filter-link" href={"/" + path}>Clear filters</Link>
                     </div>
                   </form>
-                  {path === "universities" ? (
+                  {path === "countries" ? null : path === "universities" ? (
                     <UniversityDirectoryFeed endpoint={universityEndpoint} />
                   ) : path === "university-admissions" ? (
                     <ProgrammeFeed endpoint={programmeEndpoint} />
