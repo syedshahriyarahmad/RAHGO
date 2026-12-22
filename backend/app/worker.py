@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timezone
+import hashlib
 
 from celery import Celery
 from sqlalchemy import select
@@ -10,7 +11,9 @@ from sqlalchemy import select
 from app.database import get_session_factory
 from app.integrations.source_connectors import PublicSourceConnector, SourceConnectorError
 from app.integrations.search_index import MeiliSearchAdapter, SearchIndexError
-from app.models import AgentRun, AgentTask, BackgroundJobLog, Opportunity, Source
+from app.integrations.document_scanner import DocumentScanError, InfectedDocument, ScannerNotConfigured, scan_with_clamav, validate_document_bytes
+from app.storage import StorageNotConfigured, StorageOperationError, read_object
+from app.models import AgentRun, AgentTask, ApplicationDocument, BackgroundJobLog, Opportunity, Source
 
 import os
 
@@ -35,6 +38,10 @@ celery.conf.update(
         },
         "sync-published-search-index-every-minute": {
             "task": "rahgo.sync_published_search_index",
+            "schedule": 60.0,
+        },
+        "scan-private-documents-every-minute": {
+            "task": "rahgo.scan_pending_documents",
             "schedule": 60.0,
         },
     },
@@ -202,6 +209,57 @@ def sync_published_search_index() -> dict:
             job_name="sync_published_search_index",
             status="completed" if summary["failed"] == 0 else "partial",
             error_summary=f"{summary['failed']} index tasks failed" if summary["failed"] else None,
+        ))
+        db.commit()
+    return summary
+
+
+@celery.task(name="rahgo.scan_pending_documents")
+def scan_pending_documents() -> dict:
+    """Validate and malware-scan uploaded documents. Downloads stay blocked until clean."""
+    factory = get_session_factory()
+    summary = {"queued": 0, "clean": 0, "infected": 0, "rejected": 0, "deferred": 0}
+    with factory() as db:
+        documents = db.scalars(select(ApplicationDocument).where(
+            ApplicationDocument.upload_status == "uploaded",
+            ApplicationDocument.scan_status == "pending_scan",
+        ).order_by(ApplicationDocument.created_at.asc()).limit(50)).all()
+        summary["queued"] = len(documents)
+        for document in documents:
+            try:
+                content = read_object(document.object_key, max_bytes=20 * 1024 * 1024)
+                validate_document_bytes(document.original_filename, document.mime_type, content)
+                scan_with_clamav(content)
+                document.sha256_hash = hashlib.sha256(content).hexdigest()
+                document.scan_status = "clean"
+                document.scanned_at = datetime.now(timezone.utc)
+                document.scan_error = None
+                summary["clean"] += 1
+            except InfectedDocument as exc:
+                document.scan_status = "infected"
+                document.upload_status = "quarantined"
+                document.scanned_at = datetime.now(timezone.utc)
+                document.scan_error = str(exc)[:500]
+                summary["infected"] += 1
+            except ScannerNotConfigured as exc:
+                # Fail closed without destroying the user's upload. It remains
+                # pending and cannot be downloaded until the scanner is online.
+                document.scan_error = str(exc)[:500]
+                summary["deferred"] += 1
+            except (DocumentScanError, StorageNotConfigured, StorageOperationError) as exc:
+                document.scan_status = "rejected"
+                document.upload_status = "rejected"
+                document.scanned_at = datetime.now(timezone.utc)
+                document.scan_error = str(exc)[:500]
+                summary["rejected"] += 1
+            except Exception as exc:
+                document.scan_error = type(exc).__name__
+                summary["deferred"] += 1
+        db.add(BackgroundJobLog(
+            queue_name="private-documents",
+            job_name="scan_pending_documents",
+            status="completed" if summary["deferred"] == 0 else "partial",
+            error_summary=f"{summary['deferred']} documents deferred pending scanner/storage availability" if summary["deferred"] else None,
         ))
         db.commit()
     return summary
