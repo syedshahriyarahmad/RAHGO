@@ -27,8 +27,8 @@ export default function AIAgentControlCenterPage() {
           <div className="admin-ai-lock-notice" role="status">
             <LockKeyhole size={20}/>
             <div>
-              <strong>Protected preview — execution is locked.</strong>
-              <p>RAHGO does not yet have deployed admin authentication, PostgreSQL run history or its own TinyFish API key. This page is a real project control-center interface, but it cannot start production jobs yet. No browser credentials or source data are collected here.</p>
+              <strong>Read-only admin preview — access control and execution are not active.</strong>
+              <p>RAHGO does not yet have deployed admin authentication, PostgreSQL run history or its own TinyFish API key. This page is a read-only preview. It is not password-protected yet and cannot start production jobs. Do not enter secrets here. No browser credentials or source data are collected here.</p>
             </div>
           </div>
 
