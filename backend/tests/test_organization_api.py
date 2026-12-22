@@ -42,7 +42,7 @@ def test_organization_registration_waits_for_domain_review():
         assert response.status_code==201
         body=response.json()
         assert body["verification_status"]=="pending"
-        organization=db.scalar(select(Organization).where(Organization.id==body["id"]))
+        organization=db.scalar(select(Organization).where(Organization.id==UUID(body["id"])))
         assert organization is not None
         assert organization.official_domain=="example.org"
     finally:
