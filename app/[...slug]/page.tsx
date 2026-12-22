@@ -417,22 +417,26 @@ export default async function RoutedPage({
                         <span>Education level</span>
                         <select name="level" defaultValue={filters.level}>
                           <option value="">Any level</option>
-                          <option value="high-school">High school</option>
-                          <option value="undergraduate">Undergraduate</option>
-                          <option value="masters">Master's</option>
-                          <option value="doctoral">Doctoral</option>
-                          <option value="postdoctoral">Postdoctoral</option>
-                          <option value="professional">Professional</option>
+                          <option value="School">School</option>
+                          <option value="Intermediate">Intermediate</option>
+                          <option value="Diploma">Diploma</option>
+                          <option value="Associate Degree">Associate Degree</option>
+                          <option value="Bachelor">Bachelor's</option>
+                          <option value="Master">Master's</option>
+                          <option value="MPhil">MPhil</option>
+                          <option value="PhD">PhD</option>
+                          <option value="Postdoctoral">Postdoctoral</option>
                         </select>
                       </label>
                       <label className="filter-field">
                         <span>Funding</span>
                         <select name="funding" defaultValue={filters.funding}>
                           <option value="">Any funding</option>
-                          <option value="fully-funded">Fully funded</option>
-                          <option value="partially-funded">Partially funded</option>
-                          <option value="paid">Paid / stipend</option>
-                          <option value="unfunded">Unfunded</option>
+                          <option value="Fully Funded">Fully funded</option>
+                          <option value="Partially Funded">Partially funded</option>
+                          <option value="Tuition Fee Waiver">Tuition fee waiver</option>
+                          <option value="Monthly Stipend">Monthly stipend</option>
+                          <option value="Self-Funded">Self-funded</option>
                         </select>
                       </label>
                       <label className="filter-field">
@@ -470,7 +474,7 @@ export default async function RoutedPage({
                       <Link className="secondary-filter-link" href={"/" + path}>Clear filters</Link>
                     </div>
                   </form>
-                  {path === "countries" ? null : path === "universities" ? (
+                  {slug[0] === "countries" ? null : path === "universities" ? (
                     <UniversityDirectoryFeed endpoint={universityEndpoint} />
                   ) : path === "university-admissions" ? (
                     <ProgrammeFeed endpoint={programmeEndpoint} />
