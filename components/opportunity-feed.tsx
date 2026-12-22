@@ -94,7 +94,7 @@ export function OpportunityFeed({ endpoint, label = "opportunities" }: { endpoin
 }
 
 type University = { id:string; name:string; slug:string; country_code:string; city?:string|null; university_type?:string|null; official_url?:string|null; admissions_url?:string|null; verified_status:string };
-type Programme = { id:string; university_id:string; name:string; degree_level:string; field_of_study?:string|null; tuition_currency?:string|null; annual_tuition?:string|null; application_fee?:string|null; application_fee_currency?:string|null; deadline?:string|null; official_application_url?:string|null; status:string };
+type Programme = { id:string; university_id:string; name:string; degree_level:string; field_of_study?:string|null; tuition_currency?:string|null; annual_tuition?:string|null; application_fee?:string|null; application_fee_currency?:string|null; application_fee_waived?:boolean|null; ielts_requirement?:string|null; toefl_requirement?:string|null; moi_accepted?:boolean|null; deadline?:string|null; official_application_url?:string|null; status:string };
 
 export function UniversityDirectoryFeed({ endpoint="/api/v1/universities" }: { endpoint?: string }) {
   const [items,setItems]=useState<University[]|null>(null);
@@ -119,23 +119,68 @@ export function UniversityDirectoryFeed({ endpoint="/api/v1/universities" }: { e
 export function ProgrammeFeed({ endpoint="/api/v1/programmes" }: { endpoint?: string }) {
   const [items,setItems]=useState<Programme[]|null>(null);
   const [state,setState]=useState<"loading"|"missing"|"ready"|"error">("loading");
+
   useEffect(()=>{
     const url=apiUrl(endpoint);
     if(!url){setState("missing");return;}
     const controller=new AbortController();
     fetch(url,{signal:controller.signal,cache:"no-store"})
-      .then(async r=>{if(!r.ok)throw new Error("Programme service unavailable.");return r.json();})
-      .then(v=>{setItems(v.items||[]);setState("ready");})
-      .catch(e=>{if(e.name!=="AbortError")setState("error");});
+      .then(async response=>{
+        if(!response.ok) throw new Error("Programme service unavailable.");
+        return response.json();
+      })
+      .then((result: {items: Programme[]})=>{
+        setItems(result.items || []);
+        setState("ready");
+      })
+      .catch((error: unknown)=>{
+        if(error instanceof Error && error.name==="AbortError") return;
+        setState("error");
+      });
     return ()=>controller.abort();
   },[endpoint]);
-  if(state==="loading")return <div className="rahgo-feed-message"><RefreshCw size={17} className="rahgo-feed-spin"/> Loading study programmes…</div>;
-  if(state==="missing")return <div className="rahgo-feed-message"><CircleAlert size={18}/><div><strong>Admissions database is not connected.</strong><p>Programme records will appear when official university admission data is stored and reviewed. No fabricated tuition fees, application fees or entry requirements are displayed.</p></div></div>;
-  if(state==="error")return <div className="rahgo-feed-message error"><CircleAlert size={18}/> Admission programmes could not be loaded.</div>;
-  if(!items?.length)return <div className="rahgo-feed-message"><GraduationCap size={18}/><div><strong>No published admission programmes yet.</strong><p>Programme fees, deadlines and entry requirements will appear only when supported by official university evidence.</p></div></div>;
-  return <div className="rahgo-live-feed">{items.map(p=><article className="rahgo-live-card" key={p.id}><div className="rahgo-live-card-icon"><GraduationCap size={20}/></div><div className="rahgo-live-card-body"><div className="rahgo-live-card-meta"><span>{p.degree_level}</span></div><h3>{p.name}</h3><div className="rahgo-live-facts">{p.field_of_study&&<span>{p.field_of_study}</span>}{p.annual_tuition&&<span>Tuition: {p.annual_tuition} {p.tuition_currency||""}</span>}{p.application_fee !== null && p.application_fee !== undefined && <span>Application fee: {p.application_fee === "0" || p.application_fee === 0 ? "Free" : p.application_fee + " " + (p.application_fee_currency || "")}</span>}{p.deadline&&<span><CalendarDays size={13}/>Deadline: {prettyDate(p.deadline)}</span>}</div><div className="rahgo-live-card-links">{p.official_application_url&&<a href={p.official_application_url} target="_blank" rel="noopener noreferrer">Official application <ExternalLink size={13}/></a>}</div></div></article>)}</div>;
-}
 
+  if(state==="loading") return <div className="rahgo-feed-message"><RefreshCw size={17} className="rahgo-feed-spin"/> Loading study programmes…</div>;
+  if(state==="missing") return <div className="rahgo-feed-message"><CircleAlert size={18}/><div><strong>Admissions database is not connected.</strong><p>Programme records will appear when official university admission data is stored and reviewed. No fabricated tuition fees, application fees or entry requirements are displayed.</p></div></div>;
+  if(state==="error") return <div className="rahgo-feed-message error"><CircleAlert size={18}/> Admission programmes could not be loaded.</div>;
+  if(!items?.length) return <div className="rahgo-feed-message"><GraduationCap size={18}/><div><strong>No published admission programmes yet.</strong><p>Programme fees, deadlines and entry requirements will appear only when supported by official university evidence.</p></div></div>;
+
+  return (
+    <div className="rahgo-live-feed">
+      {items.map((programme)=>{
+        const fee = programme.application_fee === null || programme.application_fee === undefined
+          ? (programme.application_fee_waived ? "Waived" : null)
+          : Number(programme.application_fee) === 0
+            ? "Free"
+            : String(programme.application_fee) + " " + (programme.application_fee_currency || "");
+        const tuition = programme.annual_tuition === null || programme.annual_tuition === undefined
+          ? null
+          : String(programme.annual_tuition) + " " + (programme.tuition_currency || "");
+        return (
+          <article className="rahgo-live-card" key={programme.id}>
+            <div className="rahgo-live-card-icon"><GraduationCap size={20}/></div>
+            <div className="rahgo-live-card-body">
+              <div className="rahgo-live-card-meta"><span>{programme.degree_level}</span></div>
+              <h3>{programme.name}</h3>
+              <div className="rahgo-live-facts">
+                {programme.field_of_study && <span>{programme.field_of_study}</span>}
+                {tuition !== null && <span>Annual tuition: {tuition}</span>}
+                {fee !== null && <span>Application fee: {fee}</span>}
+                {programme.ielts_requirement && <span>IELTS: {programme.ielts_requirement}</span>}
+                {programme.toefl_requirement && <span>TOEFL: {programme.toefl_requirement}</span>}
+                {programme.moi_accepted === true && <span>MOI accepted</span>}
+                {programme.deadline && <span><CalendarDays size={13}/>Deadline: {prettyDate(programme.deadline)}</span>}
+              </div>
+              <div className="rahgo-live-card-links">
+                {programme.official_application_url && <a href={programme.official_application_url} target="_blank" rel="noopener noreferrer">Official application <ExternalLink size={13}/></a>}
+              </div>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
 
 export function UniversityDetailFeed({ slug }: { slug: string }) {
   const [university,setUniversity]=useState<University|null>(null);
