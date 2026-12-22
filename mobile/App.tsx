@@ -11,6 +11,7 @@ import { StatusBar } from "expo-status-bar";
 
 import { api, ApiError, clearAccessToken, isApiConfigured, readAccessToken, saveAccessToken } from "./src/api";
 import type { Application, DocumentRecord, NotificationRecord, Opportunity, SavedItem, User } from "./src/types";
+import { addSavedItemToCache, cacheSavedItems, getSavedItemsOffline, removeSavedItemFromCache } from "./src/offline";
 
 type Tab = "Home" | "Search" | "Saved" | "Applications" | "Documents" | "Notifications" | "Profile" | "Settings";
 type PublicPage = { items: Opportunity[]; total: number; page: number; page_size: number };
@@ -107,16 +108,35 @@ export default function App() {
     const params=new URLSearchParams({page:"1",page_size:"30"});
     if(searchTerm.trim())params.set("q",searchTerm.trim());
     if(selectedKind)params.set("kind",selectedKind);
-    const data=await api<PublicPage>("/api/v1/opportunities?"+params.toString(),{},false);
-    setOpportunities(data.items||[]);
+    try {
+      const data=await api<PublicPage>("/api/v1/opportunities?"+params.toString(),{},false);
+      setOpportunities(data.items||[]);
+      return data.items||[];
+    } catch (error) {
+      const cached=await getSavedItemsOffline();
+      if(cached.length){
+        setOpportunities(cached.map(item=>item.opportunity));
+        setNotice("Offline mode: showing saved opportunity information cached on this device.");
+        return cached.map(item=>item.opportunity);
+      }
+      throw error;
+    }
   },[]);
 
   const loadTab=useCallback(async(selectedTab:Tab)=>{
     if(selectedTab==="Home"||selectedTab==="Search"){
       await loadPublic(selectedTab==="Search"?query:"",selectedTab==="Search"?kind:"");
     }else if(selectedTab==="Saved"){
-      const data=await api<{items:SavedItem[]}>("/api/v1/users/me/saved");
-      setSaved(data.items||[]);
+      try {
+        const data=await api<{items:SavedItem[]}>("/api/v1/users/me/saved");
+        setSaved(data.items||[]);
+        await cacheSavedItems(data.items||[]);
+      } catch (error) {
+        const cached=await getSavedItemsOffline();
+        if(!cached.length)throw error;
+        setSaved(cached);
+        setNotice("Offline mode: these are your last cached saved opportunities. Refresh when internet returns.");
+      }
     }else if(selectedTab==="Applications"){
       const data=await api<Application[]>("/api/v1/applications");
       setApplications(data||[]);
@@ -227,7 +247,7 @@ export default function App() {
 
   const saveOpportunity=async(item:Opportunity)=>{
     const result=await run(()=>api<{saved:boolean}>("/api/v1/users/me/saved/"+item.id,{method:"POST"}));
-    if(result)setNotice("Opportunity saved to your account.");
+    if(result){await addSavedItemToCache(item);setNotice("Opportunity saved to your account.");}
   };
 
   const trackOpportunity=async(item:Opportunity)=>{
