@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from .api import router
 from .auth_api import router as auth_router
+from .user_api import router as user_router
 from .database import get_engine
 
 app = FastAPI(title="RAHGO API", version="0.2.0", description="Shared API for RAHGO scholarships, admissions, universities, jobs and global opportunities.")
@@ -13,6 +14,7 @@ origins = [v.strip() for v in os.getenv("RAHGO_CORS_ORIGINS", "https://rahgo.ver
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=True, allow_methods=["GET","POST","PUT","PATCH","DELETE","OPTIONS"], allow_headers=["Authorization","Content-Type","X-Request-ID"])
 app.include_router(router)
 app.include_router(auth_router)
+app.include_router(user_router)
 
 @app.get("/api/v1/health", tags=["health"])
 def health() -> dict[str, object]:
