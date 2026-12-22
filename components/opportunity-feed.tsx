@@ -10,7 +10,7 @@ type Opportunity = {
   degree_level?: string | null; funding_type?: string | null; compensation_status?: string | null; application_fee_status?: string | null; application_fee_amount?: number | string | null; application_fee_currency?: string | null; stipend_amount?: number | string | null;
   stipend_currency?: string | null; salary_amount?: number | string | null; salary_currency?: string | null;
   deadline?: string | null; deadline_timezone?: string | null; official_url: string;
-  application_url?: string | null; original_source_url: string; verification_status: string;
+  application_url?: string | null; original_source_url: string; verification_status: string; visa_sponsorship?: boolean | null;
 };
 
 type PageResponse<T> = { items: T[]; total: number; page: number; page_size: number };
