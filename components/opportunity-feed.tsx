@@ -317,7 +317,7 @@ export function CountryInfoFeed({ countryCode }: { countryCode:string }) {
     const base=(process.env.NEXT_PUBLIC_RAHGO_API_URL||"").replace(/\/$/,"");
     if(!base){setState("missing");return;}
     const controller=new AbortController();
-    fetch(base+"/api/v1/countries?q="+encodeURIComponent(countryCode),{signal:controller.signal,cache:"no-store"})
+    fetch(base+"/api/v1/countries?code="+encodeURIComponent(countryCode),{signal:controller.signal,cache:"no-store"})
       .then(async response=>{
         if(!response.ok)throw new Error("Country directory unavailable.");
         return response.json();
