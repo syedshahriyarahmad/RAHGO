@@ -23,9 +23,10 @@ def _public_opportunities(db: Session, filters: SearchFilters):
     if filters.employment_type: query = query.where(Opportunity.employment_type == filters.employment_type)
     if filters.work_arrangement: query = query.where(Opportunity.work_arrangement == filters.work_arrangement)
     if filters.visa_sponsorship is not None: query = query.where(Opportunity.visa_sponsorship.is_(filters.visa_sponsorship))
-    if filters.paid is True: query = query.where(or_(Opportunity.salary_amount.is_not(None), Opportunity.stipend_amount.is_not(None)))
-    if filters.paid is False: query = query.where(and_(Opportunity.salary_amount.is_(None), Opportunity.stipend_amount.is_(None)))
-    if filters.free_application is True: query = query.where(or_(Opportunity.application_fee_amount == 0, Opportunity.application_fee_amount.is_(None)))
+    if filters.paid is True: query = query.where(Opportunity.compensation_status == "paid")
+    if filters.paid is False: query = query.where(Opportunity.compensation_status == "unpaid")
+    if filters.free_application is True: query = query.where(Opportunity.application_fee_status == "free")
+    if filters.exclude_country: query = query.where(Opportunity.country_code != filters.exclude_country.upper())
     now = datetime.now(timezone.utc)
     if filters.open_now is True:
         query = query.where(or_(Opportunity.deadline.is_(None), Opportunity.deadline >= now), Opportunity.status == "open")
@@ -46,12 +47,12 @@ def list_opportunities(
     city: str | None = None, degree_level: str | None = None, field: str | None = None,
     funding_type: str | None = None, employment_type: str | None = None,
     work_arrangement: str | None = None, visa_sponsorship: bool | None = None,
-    paid: bool | None = None, free_application: bool | None = None, open_now: bool | None = None,
+    paid: bool | None = None, free_application: bool | None = None, exclude_country: str | None = None, open_now: bool | None = None,
     closing_soon_days: int | None = Query(default=None, ge=1, le=90),
     page: int = Query(default=1, ge=1), page_size: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db)
 ):
-    filters = SearchFilters(q=q,kind=kind,country=country,city=city,degree_level=degree_level,field=field,funding_type=funding_type,employment_type=employment_type,work_arrangement=work_arrangement,visa_sponsorship=visa_sponsorship,paid=paid,free_application=free_application,open_now=open_now,closing_soon_days=closing_soon_days)
+    filters = SearchFilters(q=q,kind=kind,country=country,city=city,degree_level=degree_level,field=field,funding_type=funding_type,employment_type=employment_type,work_arrangement=work_arrangement,visa_sponsorship=visa_sponsorship,paid=paid,free_application=free_application,exclude_country=exclude_country,open_now=open_now,closing_soon_days=closing_soon_days)
     return _page_opportunities(db, filters, page, page_size)
 
 @router.get("/opportunities/{slug}", response_model=PublicOpportunity)
@@ -62,7 +63,7 @@ def get_opportunity(slug: str, db: Session = Depends(get_db)):
 
 @router.get("/universities", response_model=UniversityPage)
 def list_universities(q: str | None = Query(default=None,max_length=180), country: str | None = Query(default=None,min_length=2,max_length=2), city: str | None = None, university_type: str | None = None, page: int = Query(default=1,ge=1), page_size: int = Query(default=20,ge=1,le=100), db: Session = Depends(get_db)):
-    query = select(University)
+    query = select(University).where(University.publication_status == "published", University.verified_status == "verified")
     if q: query = query.where(University.name.ilike(f"%{q.strip()}%"))
     if country: query = query.where(University.country_code==country.upper())
     if city: query = query.where(University.city.ilike(f"%{city.strip()}%"))
@@ -73,7 +74,7 @@ def list_universities(q: str | None = Query(default=None,max_length=180), countr
 
 @router.get("/universities/{slug}", response_model=PublicUniversity)
 def get_university(slug: str, db: Session = Depends(get_db)):
-    row = db.scalar(select(University).where(University.slug==slug))
+    row = db.scalar(select(University).where(University.slug==slug, University.publication_status=="published", University.verified_status=="verified"))
     if row is None: raise HTTPException(status_code=404,detail="University not found.")
     return PublicUniversity.model_validate(row)
 
@@ -85,7 +86,7 @@ def list_programmes(q: str | None = Query(default=None,max_length=180), universi
     if country: query = query.where(University.country_code==country.upper())
     if degree_level: query = query.where(StudyProgramme.degree_level.ilike(f"%{degree_level.strip()}%"))
     if field: query = query.where(StudyProgramme.field_of_study.ilike(f"%{field.strip()}%"))
-    if free_application is True: query = query.where(or_(StudyProgramme.application_fee==0,StudyProgramme.application_fee.is_(None),StudyProgramme.application_fee_waived.is_(True)))
+    if free_application is True: query = query.where(or_(StudyProgramme.application_fee==0,StudyProgramme.application_fee_waived.is_(True)))
     if tuition_free is True: query = query.where(or_(StudyProgramme.annual_tuition==0,StudyProgramme.tuition_per_semester==0))
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     rows = db.scalars(query.order_by(StudyProgramme.deadline.asc().nullslast(),StudyProgramme.name).offset((page-1)*page_size).limit(page_size)).all()
