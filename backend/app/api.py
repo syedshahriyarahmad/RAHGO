@@ -1,5 +1,6 @@
 from __future__ import annotations
 from datetime import datetime, timedelta, timezone
+from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import String, and_, cast, func, or_, select
 from sqlalchemy.orm import Session
@@ -79,8 +80,8 @@ def get_university(slug: str, db: Session = Depends(get_db)):
     return PublicUniversity.model_validate(row)
 
 @router.get("/programmes", response_model=ProgrammePage)
-def list_programmes(q: str | None = Query(default=None,max_length=180), university_id: str | None = None, country: str | None = Query(default=None,min_length=2,max_length=2), degree_level: str | None = None, field: str | None = None, free_application: bool | None = None, tuition_free: bool | None = None, page: int = Query(default=1,ge=1), page_size: int = Query(default=20,ge=1,le=100), db: Session = Depends(get_db)):
-    query = select(StudyProgramme).join(University,StudyProgramme.university_id==University.id).where(StudyProgramme.status=="published")
+def list_programmes(q: str | None = Query(default=None,max_length=180), university_id: UUID | None = None, country: str | None = Query(default=None,min_length=2,max_length=2), degree_level: str | None = None, field: str | None = None, free_application: bool | None = None, tuition_free: bool | None = None, page: int = Query(default=1,ge=1), page_size: int = Query(default=20,ge=1,le=100), db: Session = Depends(get_db)):
+    query = select(StudyProgramme).join(University,StudyProgramme.university_id==University.id).where(StudyProgramme.status=="published", University.publication_status=="published", University.verified_status=="verified")
     if q: query = query.where(StudyProgramme.name.ilike(f"%{q.strip()}%"))
     if university_id: query = query.where(StudyProgramme.university_id==university_id)
     if country: query = query.where(University.country_code==country.upper())
