@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteFooter, SiteHeader } from "@/components/site-shell";
 import { ArrowRight, ShieldCheck, Search, Building2, ClipboardCheck, FileSearch } from "lucide-react";
-import { OpportunityFeed, ProgrammeFeed, UniversityDirectoryFeed, UniversityDetailFeed } from "@/components/opportunity-feed";
+import { OpportunityFeed, ProgrammeFeed, UniversityDirectoryFeed, UniversityDetailFeed, OpportunityDetailFeed } from "@/components/opportunity-feed";
 import { studyDestinations, opportunityModules } from "@/config/platform-catalog";
 
 type Card = { title: string; description: string; href?: string; status?: string };
@@ -147,7 +147,7 @@ function resolveRoute(slug: string[]): RouteInfo | null {
     return { title: field + " opportunities", kicker: "Study and career fields", description: "Explore opportunities by academic subject, professional field and eligibility.", notice: "No connected field or opportunity records are available yet.", section: "category" };
   }
   if (slug[0] === "opportunity" && slug[1]) {
-    return { title: "Opportunity details", kicker: "Opportunity record", description: "A full opportunity page will show provider, eligibility, benefits, deadlines, documents, evidence and official application links.", notice: "No approved opportunity record is attached to this URL. RAHGO will not invent provider, deadline, funding or eligibility details." };
+    return { title: "Opportunity details", kicker: "Published opportunity record", description: "Review eligibility, funding, application dates, official provider information and source evidence.", section: "content" };
   }
   if (slug[0] === "universities" && slug[1]) {
     return { title: titleCase(slug[1]) + " university profile", kicker: "University directory", description: "Review the official university website, admissions portal and published study programmes. Tuition and admission requirements are shown only when verified from an official source.", section: "category" };
@@ -355,6 +355,10 @@ export default async function RoutedPage({
             </section>
           )}
 
+
+          {slug[0] === "opportunity" && slug[1] && (
+            <section className="route-section"><OpportunityDetailFeed slug={slug[1]} /></section>
+          )}
 
           {slug[0] === "universities" && slug[1] && (
             <section className="route-section">
