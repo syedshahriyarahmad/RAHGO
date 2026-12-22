@@ -201,3 +201,16 @@ No feature should be labelled complete until its required level is proven. Do no
 - Vercel still reports 2 dependency vulnerabilities (1 moderate, 1 high). They remain open and require an exact npm audit report; no force upgrade was applied.
 - This deployment updates the website frontend only. It does not provision or connect the FastAPI backend, PostgreSQL, Redis workers, Meilisearch, SMTP, object storage, TinyFish API key or payment provider. The homepage feed therefore truthfully shows a database connection state until the API is configured. User and admin screens must not be represented as production-connected until the backend URL and required services are live.
 - The GitHub repository remains not linked to Vercel for automatic deployments; this production deployment was uploaded from the committed source files.
+
+
+## 22 December 2026 — live-service connection audit
+
+- Rechecked the Vercel project `rahgo`: the project has no configured environment variables and no installed account/project integrations. The production URL `/api/v1/health` currently resolves to the Next.js 404 page, not FastAPI.
+- Rechecked the connected Render workspace: no services or databases currently exist. No Render PostgreSQL or FastAPI service is deployed.
+- The existing repository does contain FastAPI routes, SQLAlchemy models, Alembic migrations, account registration/login services, an RSS worker, and a read-only TinyFish adapter. These are source-code foundations, not proof of deployed or connected services.
+- Fixed the FastAPI health response so a missing or unreachable database reports `degraded` rather than incorrectly reporting `healthy`.
+- Removed the static “No approved public listings…” notice from category routes. Category pages now rely on the live feed component for its actual API connection, loading, error and empty states; a static notice will no longer contradict real API results.
+- TinyFish wallet balance observed during this audit: USD 5.216; automatic reload is unconfigured. This wallet balance does not expose an API key to the RAHGO backend.
+- Official-source discovery found current candidates including the Stipendium Hungaricum 2027/28 programme (official deadline 15 January 2027, 14:00 CET) and several UNESCO / UN internship notices with deadlines in late December 2026 or early January 2027. These are source discoveries only; none has been inserted into PostgreSQL or approved for public publication.
+- Remaining hard blockers: a durable production PostgreSQL plan (the no-cost Render database option is time-limited and unsuitable as a permanent production data store), a deployed FastAPI service, server-side TinyFish API key, email delivery credentials, and production environment variables. Do not publish discovered records until source/eligibility/deadline fields have been checked and an administrator approves them.
+- No paid resources were created and no automatic wallet reload was enabled.
