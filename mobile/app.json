@@ -27,9 +27,5 @@
       ["expo-calendar",{"calendarPermission":"Allow RAHGO to add opportunity deadlines to your calendar."}],
       ["expo-document-picker",{"iCloudContainerEnvironment":"Production"}]
     ],
-    "extra": {
-      "apiUrl": "${EXPO_PUBLIC_RAHGO_API_URL}",
-      "eas": {"projectId": "${EXPO_PUBLIC_EAS_PROJECT_ID}"}
-    }
   }
 }
