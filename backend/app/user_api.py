@@ -23,17 +23,29 @@ def _published_opportunity(db: Session, opportunity_id: UUID) -> Opportunity:
 
 @router.get("/users/me/profile", response_model=UserProfileResponse | None)
 def get_profile(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return db.get(UserProfile, user.id)
+    profile = db.get(UserProfile, user.id)
+    values = profile.__dict__.copy() if profile else {"user_id": user.id}
+    values.update({"country_code": user.country_code, "preferred_language": user.preferred_language})
+    values.pop("_sa_instance_state", None)
+    return values
 
 @router.patch("/users/me/profile", response_model=UserProfileResponse)
 def update_profile(payload: UserProfileUpdate, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if payload.nationality_code and db.get(Country, payload.nationality_code.upper()) is None:
-        raise HTTPException(status_code=422, detail="Nationality country code is not in the country directory.")
+    for country_code in (payload.country_code, payload.nationality_code):
+        if country_code and db.get(Country, country_code.upper()) is None:
+            raise HTTPException(status_code=422, detail="Country code is not in the country directory.")
+    if payload.country_code:
+        user.country_code = payload.country_code.upper()
+    if payload.preferred_language:
+        from app.models import Language
+        if db.get(Language, payload.preferred_language) is None:
+            raise HTTPException(status_code=422, detail="Preferred language is not configured.")
+        user.preferred_language = payload.preferred_language
     profile = db.get(UserProfile, user.id)
     if profile is None:
         profile = UserProfile(user_id=user.id)
         db.add(profile)
-    for key, value in payload.model_dump(exclude_unset=True).items():
+    for key, value in payload.model_dump(exclude_unset=True, exclude={"country_code", "preferred_language"}).items():
         setattr(profile, key, value)
     db.commit()
     db.refresh(profile)
