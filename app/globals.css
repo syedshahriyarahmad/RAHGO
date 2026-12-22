@@ -1801,3 +1801,11 @@ img, svg { max-width: 100%; }
   .rahgo-header .nav-links a,.rahgo-nav-more { font-size:11px; }
   .rahgo-home-live-opportunities .rahgo-live-card { padding:13px; }
 }
+
+.rahgo-mobile-menu { display:none; position:relative; }
+.rahgo-mobile-menu summary { display:inline-flex; align-items:center; gap:6px; cursor:pointer; list-style:none; padding:8px 10px; border:1px solid #dbe5f1; border-radius:9px; color:#25466d; font-size:11px; font-weight:800; }
+.rahgo-mobile-menu summary::-webkit-details-marker { display:none; }
+.rahgo-mobile-menu nav { position:absolute; z-index:40; top:calc(100% + 9px); right:0; display:grid; width:min(290px,calc(100vw - 32px)); max-height:70vh; overflow:auto; gap:3px; padding:9px; border:1px solid #dbe5f1; border-radius:13px; background:#fff; box-shadow:0 18px 45px rgba(16,36,67,.18); }
+.rahgo-mobile-menu nav a { padding:10px 11px; border-radius:8px; color:#385471; font-size:12px; font-weight:650; }
+.rahgo-mobile-menu nav a:hover { background:#eff6ff; color:#1d5fc1; }
+@media(max-width:760px) { .rahgo-header .nav-links { display:none; } .rahgo-mobile-menu { display:block; margin-left:4px; } }
