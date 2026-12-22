@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Linking, Platform,
+  ActivityIndicator, Alert, KeyboardAvoidingView, Linking, Platform,
   Pressable, SafeAreaView, ScrollView, StyleSheet, Switch, Text, TextInput, View,
 } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
@@ -176,7 +176,7 @@ export default function App() {
     const token=await Notifications.getExpoPushTokenAsync({projectId});
     await api<PushRegistration>("/api/v1/devices/push-token",{
       method:"POST",
-      body:JSON.stringify({expo_push_token:token.data,platform:Platform.OS,device_id:Constants.deviceName||undefined}),
+      body:JSON.stringify({expo_push_token:token.data,platform:Platform.OS==="ios"?"ios":"android",device_id:Constants.deviceName||undefined}),
     });
     setPushEnabled(true);setNotice("This device is registered for RAHGO push notifications.");
   },[user]);
@@ -419,7 +419,7 @@ export default function App() {
       <PrimaryButton title={"Compare selected ("+compareIds.length+")"} onPress={()=>void compareSelected()} disabled={compareIds.length<2}/>
       {comparison?.map((row,index)=><View style={styles.card} key={String(row.id||index)}><Text style={styles.cardTitle}>{String(row.title||"Opportunity")}</Text><Text style={styles.bodyText}>{JSON.stringify(row,null,2)}</Text></View>)}
     </>;
-    if(tab==="Saved")return <><SectionTitle title="Saved opportunities"/>{saved.length?saved.map(item=>card(item.opportunity)):<Empty text="No saved opportunities yet."/ >}</>;
+    if(tab==="Saved")return <><SectionTitle title="Saved opportunities"/>{saved.length?saved.map(item=>card(item.opportunity)):<Empty text="No saved opportunities yet."/>}</>;
     if(tab==="Applications")return <><SectionTitle title="Application tracker"/>{applications.length?applications.map(item=><View style={styles.card} key={item.id}><Text style={styles.cardTitle}>{item.opportunity.title}</Text><Text style={styles.muted}>{item.opportunity.kind} · Deadline {friendlyDate(item.personal_deadline||item.opportunity.deadline)}</Text><Field label="Application status" value={item.status} onChangeText={next=>void updateApplication(item,next)} autoCapitalize="none"/><View style={styles.actions}><Pressable style={styles.smallButton} onPress={()=>void addCalendarEvent(item)}><Text style={styles.smallButtonText}>Add deadline to calendar</Text></Pressable><Pressable style={styles.smallButton} onPress={()=>openOfficial(item.opportunity.official_url)}><Text style={styles.smallButtonText}>Official application</Text></Pressable></View></View>):<Empty text="No applications tracked yet."/ >}</>;
     if(tab==="Documents")return <>
       <SectionTitle title="Private documents"/>
@@ -427,7 +427,7 @@ export default function App() {
       <PrimaryButton title="Choose and upload a document" onPress={()=>void uploadDocument()} disabled={loading}/>
       {documents.map(item=><View style={styles.card} key={item.id}><Text style={styles.cardTitle}>{item.filename}</Text><Text style={styles.muted}>{item.document_type} · {Math.round(item.size_bytes/1024)} KB · {item.scan_status}</Text><View style={styles.actions}>{item.download_available?<Pressable style={styles.smallButton} onPress={()=>void downloadDocument(item)}><Text style={styles.smallButtonText}>Download</Text></Pressable>:<Text style={styles.verify}>Scan pending / blocked</Text>}<Pressable style={styles.smallButton} onPress={()=>void deleteDocument(item)}><Text style={styles.smallButtonText}>Delete</Text></Pressable></View></View>)}
     </>;
-    if(tab==="Notifications")return <><SectionTitle title="Notifications"/>{notifications.length?notifications.map(item=><View style={styles.card} key={item.id}><Text style={styles.cardTitle}>{item.title}</Text><Text style={styles.bodyText}>{item.body}</Text><Text style={styles.muted}>{friendlyDate(item.created_at)}</Text>{!item.read_at?<Pressable style={styles.smallButton} onPress={()=>void markRead(item)}><Text style={styles.smallButtonText}>Mark as read</Text></Pressable>:<Text style={styles.verify}>Read</Text>}</View>):<Empty text="No notifications yet."/ >}</>;
+    if(tab==="Notifications")return <><SectionTitle title="Notifications"/>{notifications.length?notifications.map(item=><View style={styles.card} key={item.id}><Text style={styles.cardTitle}>{item.title}</Text><Text style={styles.bodyText}>{item.body}</Text><Text style={styles.muted}>{friendlyDate(item.created_at)}</Text>{!item.read_at?<Pressable style={styles.smallButton} onPress={()=>void markRead(item)}><Text style={styles.smallButtonText}>Mark as read</Text></Pressable>:<Text style={styles.verify}>Read</Text>}</View>):<Empty text="No notifications yet."/>}</>;
     if(tab==="Profile")return <>
       <SectionTitle title="Profile and preferences"/>
       <Text style={styles.muted}>{user?.full_name} · {user?.email}</Text>
