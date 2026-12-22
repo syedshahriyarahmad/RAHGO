@@ -8,7 +8,7 @@ from __future__ import annotations
 from sqlalchemy import select
 
 from app.database import get_session_factory
-from app.models import Country, Source
+from app.models import Country, Language, Source
 
 COUNTRIES = [
     ("DE","Germany","Europe"),("IT","Italy","Europe"),("FR","France","Europe"),("HU","Hungary","Europe"),("RO","Romania","Europe"),("PL","Poland","Europe"),("PT","Portugal","Europe"),("ES","Spain","Europe"),("SE","Sweden","Europe"),("FI","Finland","Europe"),("NO","Norway","Europe"),("DK","Denmark","Europe"),("NL","Netherlands","Europe"),("BE","Belgium","Europe"),("AT","Austria","Europe"),("CH","Switzerland","Europe"),("IE","Ireland","Europe"),("GB","United Kingdom","Europe"),("CZ","Czech Republic","Europe"),("SK","Slovakia","Europe"),("SI","Slovenia","Europe"),("LT","Lithuania","Europe"),("LV","Latvia","Europe"),("EE","Estonia","Europe"),("RU","Russia","Europe"),("TR","Türkiye","Europe"),
@@ -59,8 +59,30 @@ def main() -> None:
                     health_status="not_tested",
                     notes="Candidate only. Admin must review terms, robots rules, feed/API options and allowed collection method before enabling."
                 ))
+
+        languages = [
+            ("en", "English", "ltr"), ("ur", "Urdu", "rtl"),
+            ("ar", "Arabic", "rtl"), ("fr", "French", "ltr"),
+            ("es", "Spanish", "ltr"), ("tr", "Turkish", "ltr"),
+            ("de", "German", "ltr"), ("it", "Italian", "ltr"),
+            ("ru", "Russian", "ltr"), ("zh", "Chinese", "ltr"),
+        ]
+        for code, name, direction in languages:
+            language = session.get(Language, code)
+            if language is None:
+                session.add(Language(
+                    code=code, name=name, direction=direction,
+                    is_enabled=(code == "en"),
+                ))
+        # DAAD's primary online systems were reported offline after an incident
+        # on 17 December 2026. Seed it as paused until the provider confirms restoration.
+        daad = session.scalar(select(Source).where(Source.canonical_url == "https://www.daad.de/"))
+        if daad is not None:
+            daad.approval_status = "paused"
+            daad.health_status = "paused"
+            daad.notes = "Paused: official DAAD incident notice reported systems offline after a cyber incident on 17 December 2026. Recheck the provider's current service notice before re-approval."
         session.commit()
-        print(f"Seeded or confirmed {len(COUNTRIES)} country references and {len(SOURCES)} candidate sources.")
+        print(f"Seeded or confirmed {len(COUNTRIES)} country references, {len(SOURCES)} source candidates and 10 launch languages.")
 
 if __name__ == "__main__":
     main()
