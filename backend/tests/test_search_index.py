@@ -19,7 +19,7 @@ def test_meili_document_refuses_unpublished_records():
 def test_meili_document_contains_only_public_fields():
     record = SimpleNamespace(
         id=uuid4(), publication_status="published", archived_at=None,
-        title="Scholarship", slug="scholarship", kind="scholarship",
+        title="Scholarship", provider_name="Official provider", slug="scholarship", kind="scholarship",
         subcategory="Fully Funded", country_code="DE", city=None,
         description="Official programme", degree_level="Master",
         field_of_study=["Engineering"], required_skills=[], funding_type="Fully Funded",
