@@ -23,6 +23,7 @@
     },
     "plugins": [
       "expo-secure-store",
+      ["expo-sqlite",{"useSQLCipher":false}],
       ["expo-notifications",{"defaultChannel":"opportunity-updates","color":"#1765C1"}],
       ["expo-calendar",{"calendarPermission":"Allow RAHGO to add opportunity deadlines to your calendar."}],
       ["expo-document-picker",{"iCloudContainerEnvironment":"Production"}]
