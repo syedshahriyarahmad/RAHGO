@@ -24,7 +24,7 @@ FILTERABLE = [
     "publication_status", "status", "kind", "subcategory", "country_code",
     "city", "degree_level", "field_of_study", "funding_type", "employment_type",
     "work_arrangement", "visa_sponsorship", "application_fee_status",
-    "compensation_status", "deadline",
+    "compensation_status", "deadline", "ielts_not_required", "entrance_exam_required", "english_taught", "tuition_status",
 ]
 SEARCHABLE = [
     "title", "description", "kind", "subcategory", "country_code", "city",
@@ -99,6 +99,10 @@ class MeiliSearchAdapter:
             "visa_sponsorship": opportunity.visa_sponsorship,
             "application_fee_status": opportunity.application_fee_status,
             "compensation_status": opportunity.compensation_status,
+            "ielts_not_required": opportunity.ielts_not_required,
+            "entrance_exam_required": opportunity.entrance_exam_required,
+            "english_taught": opportunity.english_taught,
+            "tuition_status": opportunity.tuition_status,
             "deadline": opportunity.deadline.isoformat() if opportunity.deadline else None,
             "created_at": opportunity.created_at.isoformat(),
             "status": opportunity.status,
