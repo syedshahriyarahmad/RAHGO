@@ -88,7 +88,7 @@ def create_document_upload(
         mime_type=payload.mime_type,
         file_size_bytes=payload.file_size_bytes,
         document_type=payload.document_type,
-        encrypted_at_rest=True,
+        encrypted_at_rest=False,
         upload_status="pending_upload",
         scan_status="pending_scan",
     )
