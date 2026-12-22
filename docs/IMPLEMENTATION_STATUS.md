@@ -189,3 +189,15 @@ No feature should be labelled complete until its required level is proven. Do no
 - The homepage retains the concise hero, 3D globe artwork, popular searches, how-it-works steps, AI discovery explanation, CTA and footer.
 - This is a frontend route and presentation integration. The production API and database remain unconfigured in Vercel, so the homepage cannot display live records until NEXT_PUBLIC_RAHGO_API_URL points to a deployed FastAPI service with published, reviewed database records.
 - Student account, documents, admin and organization functionality must continue to be evaluated against backend connection and authorization; UI visibility is not evidence of production connectivity.
+
+
+## 22 December 2026 — production deployment and route acceptance
+
+- The latest frontend source was deployed to Vercel production as deployment `dpl_41YoW1A2zqqj2eWVSd5GmeQuS92c`, alias `https://rahgo.vercel.app`, state READY.
+- The production build compiled successfully, passed TypeScript validation and generated 12 static pages.
+- Production HTTP smoke tests returned 200 for `/`, `/admissions`, `/jobs/pakistan`, `/jobs/international`, `/internships/pakistan`, `/internships/international`, `/login`, `/admin/login` and `/scholarships`.
+- The first smoke test exposed that nested category aliases were not being resolved because the catch-all route only checked one-segment category names. The route resolver and category-filter condition were corrected to look up the full slash-separated path; the full production source was redeployed and the nested route tests then passed.
+- GitHub Actions run 179 (commit `41c9044`) passed backend tests, Next.js frontend build and Expo Android/iOS export checks. The subsequent nested-route correction was also built successfully by Vercel.
+- Vercel still reports 2 dependency vulnerabilities (1 moderate, 1 high). They remain open and require an exact npm audit report; no force upgrade was applied.
+- This deployment updates the website frontend only. It does not provision or connect the FastAPI backend, PostgreSQL, Redis workers, Meilisearch, SMTP, object storage, TinyFish API key or payment provider. The homepage feed therefore truthfully shows a database connection state until the API is configured. User and admin screens must not be represented as production-connected until the backend URL and required services are live.
+- The GitHub repository remains not linked to Vercel for automatic deployments; this production deployment was uploaded from the committed source files.
