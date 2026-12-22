@@ -8,6 +8,7 @@ on:
       - "config/**"
       - "app/**"
       - "components/**"
+      - "mobile/**"
       - "package.json"
       - "tsconfig.json"
       - ".github/workflows/rahgo-ci.yml"
@@ -54,3 +55,24 @@ jobs:
         run: npm install
       - name: Build Next.js
         run: npm run build
+
+  mobile-export:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install native app dependencies
+        run: npm install
+      - name: Validate Expo project
+        run: npx expo config --type public
+      - name: Export Android bundle
+        run: npx expo export --platform android
+      - name: Export iOS bundle
+        run: npx expo export --platform ios
