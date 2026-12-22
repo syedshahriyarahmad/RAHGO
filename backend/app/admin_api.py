@@ -141,7 +141,7 @@ def opportunity_review_detail(
     reviews = db.scalars(select(PublishingReview).where(PublishingReview.opportunity_id == opportunity.id).order_by(PublishingReview.created_at.desc())).all()
     return {
         "opportunity": {
-            "id": str(opportunity.id), "title": opportunity.title, "slug": opportunity.slug,
+            "id": str(opportunity.id), "title": opportunity.title, "provider_name": opportunity.provider_name, "slug": opportunity.slug,
             "kind": opportunity.kind, "description": opportunity.description,
             "official_url": opportunity.official_url, "application_url": opportunity.application_url,
             "original_source_url": opportunity.original_source_url,
@@ -185,7 +185,7 @@ def create_opportunity_draft(
     if payload.country_code and db.get(Country, payload.country_code.upper()) is None:
         raise HTTPException(status_code=422, detail="Country code is not in the country directory.")
     record = Opportunity(
-        title=payload.title, slug=payload.slug, kind=payload.kind, source_id=source.id,
+        title=payload.title, provider_name=payload.provider_name, slug=payload.slug, kind=payload.kind, source_id=source.id,
         source_type=source.source_type, official_url=str(payload.official_url),
         original_source_url=str(payload.original_source_url),
         application_url=str(payload.application_url) if payload.application_url else None,
