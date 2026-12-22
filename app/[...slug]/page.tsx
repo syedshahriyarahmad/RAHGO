@@ -187,8 +187,8 @@ function resolveRoute(slug: string[]): RouteInfo | null {
     const section = slug.slice(1).join("-");
     return staticPages[section] || staticPages.dashboard;
   }
-  if (slug.length === 1 && categoryNames[slug[0]]) {
-    const name = categoryNames[slug[0]];
+  if (categoryNames[path]) {
+    const name = categoryNames[path];
     return { title: name, kicker: "Opportunity category", description: "Browse " + name.toLowerCase() + " from original providers. Public listings appear only after source checks and administrator approval.", notice: "No approved public listings are connected to this category yet.", section: "category" };
   }
   return staticPages[path] || null;
@@ -426,7 +426,7 @@ export default async function RoutedPage({
 
           {info.section === "category" && (
             <section className="route-section">
-              {(slug.length === 1 && Boolean(categoryNames[slug[0]]) || slug[0] === "countries" || slug[0] === "fields") && (
+              {(Boolean(categoryNames[path]) || slug[0] === "countries" || slug[0] === "fields") && (
                 <>
                   <div className="route-section-head">
                     <h2>Find the right opportunity</h2>
