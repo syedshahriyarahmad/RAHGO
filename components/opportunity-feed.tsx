@@ -7,6 +7,9 @@ import { ArrowUpRight, Building2, CalendarDays, CircleAlert, ExternalLink, Gradu
 type Opportunity = {
   id: string; title: string; slug: string; kind: string; subcategory?: string | null; status?: string;
   country_code?: string | null; city?: string | null; description?: string | null;
+  amount_frequency?: string | null; duration_text?: string | null; work_arrangement?: string | null; employment_type?: string | null;
+  visa_sponsorship?: boolean | null; opening_date?: string | null; last_checked_at?: string | null; last_verified_at?: string | null;
+  tuition_fee_amount?: number | string | null; tuition_fee_currency?: string | null; tuition_coverage?: string | null;
   eligibility_rules?: Record<string, unknown> | null; benefits?: string[] | null; required_documents?: string[] | null;
   eligible_nationalities?: string[] | null; minimum_gpa?: string | null; minimum_percentage?: number | string | null;
   maximum_age?: number | null; ielts_requirement?: string | null; toefl_requirement?: string | null;
