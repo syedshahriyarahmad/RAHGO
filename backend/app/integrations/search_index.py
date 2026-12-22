@@ -84,6 +84,7 @@ class MeiliSearchAdapter:
         return {
             "id": str(opportunity.id),
             "title": opportunity.title,
+            "provider_name": opportunity.provider_name,
             "slug": opportunity.slug,
             "kind": opportunity.kind,
             "subcategory": opportunity.subcategory,
