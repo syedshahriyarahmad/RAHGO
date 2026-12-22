@@ -50,7 +50,7 @@ def build_client(monkeypatch, *, dashboard_permission=True):
         yield db
 
     app.dependency_overrides[get_db] = override_db
-    client = TestClient(app)
+    client = TestClient(app, base_url="https://rahgo.test")
     return client, db, user, admin
 
 
