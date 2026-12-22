@@ -21,16 +21,17 @@ Requirements: Node.js 20 or newer and npm.
 
 ## Full local backend stack
 
-1. Copy `backend/.env.example` to `backend/.env` and generate distinct long random values for `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `MEILI_MASTER_KEY` and `RAHGO_RATE_LIMIT_SECRET`. Configure SMTP before testing account registration. Do not commit the populated `.env` file.
-2. Start PostgreSQL, Redis, Meilisearch, FastAPI, Celery worker and scheduler from the repository root:
+1. Copy `backend/.env.example` to `backend/.env` and generate distinct long random values for `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `MEILI_MASTER_KEY`, `RAHGO_RATE_LIMIT_SECRET`, `MINIO_ROOT_PASSWORD` and `MINIO_KMS_SECRET_KEY` (the latter must be `rahgo-local:<base64-32-byte-key>`). The MinIO static KMS key is for local testing only. Do not use it for production. Configure SMTP before testing account registration. Do not commit the populated `.env` file.
+2. For private uploads with malware scanning, set `CLAMD_HOST=clamav` and start PostgreSQL, Redis, MinIO, Meilisearch, FastAPI, Celery worker, scheduler and the optional ClamAV scanner from the repository root:
 
 ```bash
-docker compose --env-file backend/.env up --build
+docker compose --profile security --env-file backend/.env up --build
 ```
 
 3. Check `http://localhost:8000/api/v1/health` and `http://localhost:8000/docs`.
 4. The API service runs Alembic and seeds only country/language/source reference rows on startup. It does not seed fake scholarships, jobs or universities.
-5. Stop with `docker compose down`. Persistent database/search/queue volumes remain; use `docker compose down -v` only when intentionally deleting local data.
+5. The local MinIO bucket is created private with server-side encryption and CORS restricted to the configured RAHGO origins. The local static MinIO KMS key is not production-grade. For production, use a managed S3-compatible service with managed SSE/KMS, a private bucket, restrictive CORS and separate credentials. Documents remain unavailable until ClamAV is reachable and marks them clean.
+6. Stop with `docker compose down`. Persistent database/search/queue/object-storage volumes remain; use `docker compose down -v` only when intentionally deleting local data.
 
 The Docker stack is a local deployment path. It does not deploy the API to the public RAHGO site automatically.
 
