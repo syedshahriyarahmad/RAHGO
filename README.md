@@ -66,15 +66,23 @@ Production website: https://rahgo.vercel.app
 
 The Vercel project currently has no environment variables and is not linked to this GitHub repository. Therefore the public frontend is not connected to the FastAPI backend, and Git pushes do not automatically deploy the website.
 
-Before real public accounts and platform operations can be enabled, provision and configure:
-- Production PostgreSQL and migrations/backups.
-- Production API host plus Redis, Celery worker and scheduler.
-- Meilisearch and private encrypted S3-compatible document storage.
-- SMTP/email delivery and ClamAV malware scanning.
-- Vercel NEXT_PUBLIC_RAHGO_API_URL pointing to the deployed API, plus matching secure CORS/cookie settings.
-- TinyFish API credentials in backend-only secret storage; source approvals and emergency-stop controls must be active before AI collection.
-- EAS project, APNs/FCM credentials and real-device testing for push notifications.
-- Payment provider account, merchant approval, sandbox and verified signed webhook setup before enabling checkout.
+## $0 hosting strategy
+
+The current target is a strict $0/month deployment. No paid resource or metered overage may be enabled without separate approval.
+
+- Web frontend: existing Vercel Hobby project.
+- API: planned separate Vercel Hobby project using the FastAPI Python runtime and the `backend` repository root.
+- PostgreSQL: planned Neon Free database (quota-limited; compute suspends if monthly free limits are exhausted).
+- Private document storage: planned Cloudflare R2 Standard free allowance (10 GB-month, 1 million Class A and 10 million Class B operations monthly).
+- Search: PostgreSQL full-text search first; no paid/always-on Meilisearch host.
+- Scheduled refresh: bounded GitHub Actions schedule or secured Vercel Cron route; no always-running Celery worker on Vercel.
+- Email, private storage, database and API are not connected until their provider accounts, secrets and live tests are complete.
+
+See [docs/FREE_HOSTING_AND_LIVE_DATA.md](docs/FREE_HOSTING_AND_LIVE_DATA.md) for exact limits, setup gates and data-source rules.
+
+The current Vercel project has no environment variables and is not linked to this GitHub repository. The API, database, email, private storage, search index, workers and live opportunity feeds are not yet connected. Do not describe the public frontend as the complete platform.
+
+Do not commit real credentials, put secrets in NEXT_PUBLIC_* variables, publish unverified opportunity data, or enable any resource that can generate charges.
 
 Do not commit real credentials, put secrets in NEXT_PUBLIC_* variables, or publish unverified opportunity data.
 
