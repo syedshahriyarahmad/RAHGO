@@ -1,27 +1,36 @@
-# RAHGO API — shared backend foundation
+# RAHGO API
 
-Python FastAPI service for the RAHGO web and future mobile clients.
+FastAPI backend for RAHGO web and mobile clients.
 
-## Implemented in source
+## Implemented in source code
 
-- Normalized SQLAlchemy models for countries, organizations, universities, campuses, faculties, departments, study programmes, opportunities, sources, source relationships, eligibility rules, verification evidence, updates, AI tasks/runs, publishing reviews, users, profiles, sessions, admin roles/permissions, saved opportunities, applications, reminders, document metadata, alerts, organization membership/verification, billing, notifications, support, CMS, languages/translations, newsletter consent, ads, job logs and audit logs.
-- One central opportunity table supports scholarship, admission, job, internship, fellowship, grant, research, competition, conference, volunteering, course, exchange and other kinds.
-- Many-to-many university relationship enables scholarships and admissions to connect to participating universities and programmes.
-- Public read-only endpoints: health, opportunity list/detail, universities, university detail, study programmes, country directory and universal search.
-- Public queries only return published, non-archived opportunity records. New rows default to pending review and unverified.
-- Initial Alembic migration and repeatable seed script for 61 country references and 19 official-source candidates; no fake university or opportunity records are seeded.
-- Server-side, read-only TinyFish Agent adapter with fixed source-ID allowlist.
+- PostgreSQL / SQLAlchemy models and Alembic bootstrap migration for opportunity discovery, scholarships, admissions, university directories, users, organization membership, source evidence, review records, agents, payments metadata, CMS, notifications, documents and audit history.
+- Public read APIs for opportunities, universities, study programmes, countries and search. Public listing results are filtered to published/non-archived records; university/programme records require publication and verification.
+- User account APIs for registration, email verification/resend, login/logout, password reset and sessions. Argon2id passwords, hashed opaque tokens, time-limited verification/reset links, rate limiting and HttpOnly secure cookies.
+- User workspace APIs for profile, saved listings, applications, reminders, search alerts, notifications and dashboard overview. Data is scoped to the authenticated user.
+- Organization registration, own-organization listing and opportunity submission. Submissions remain pending review and unverified.
+- Separate administrator authentication/session, TOTP MFA enrollment, RBAC dependencies, first-admin bootstrap CLI, overview, opportunity review, field evidence, publish/reject, source management, organization review, user status and audit APIs.
+- Publication gate requiring an active MFA administrator, publish permission, approved source/collection permission, and verified field values before a listing can be published.
+- Approved HTTPS RSS/public API source connector and Meilisearch index adapter; index writes are queued only after publication and results are rechecked against PostgreSQL.
+- Celery workers for approved RSS candidate collection, deadline expiry, search-index outbox processing and private document malware scans.
+- Private S3-compatible document upload/download/delete APIs. Presigned uploads are short-lived and owner-scoped; downloads are blocked until server-side encryption is confirmed and ClamAV marks the file clean.
+- Local Docker stack for PostgreSQL, Redis, Meilisearch, MinIO, FastAPI, Celery worker/beat and optional ClamAV.
 
-## Setup
+## Backend setup
 
-1. Provision PostgreSQL and set `DATABASE_URL` in backend secret storage.
-2. Install dependencies: `pip install -r requirements.txt`.
-3. Migrate: `alembic upgrade head`.
-4. Seed references: `python -m scripts.seed_reference_data`.
-5. Run: `uvicorn app.main:app --host 0.0.0.0 --port 8000`.
+1. Copy `.env.example` to `.env` (this file is gitignored).
+2. Generate distinct secrets for PostgreSQL, Redis, MinIO, the MinIO local test-only KMS key, MEILI, auth rate limiting and TOTP encryption.
+3. Configure SMTP before testing registration, and set `RAHGO_BOOTSTRAP_SECRET`, `RAHGO_SUPER_ADMIN_EMAIL`, `RAHGO_SUPER_ADMIN_NAME`, `RAHGO_SUPER_ADMIN_PASSWORD` for the first-admin bootstrap.
+4. Start the local service stack from the repo root: `docker compose --profile security --env-file backend/.env up --build`.
+5. The API startup applies Alembic and seeds country/language/source references only. It does not add fictitious scholarships or universities.
+6. Bootstrap the first Super Admin once from a backend shell: `python -m scripts.bootstrap_super_admin`. Enter the configured one-time secret at the prompt, then remove bootstrap secret/confirmation/initial password from the environment. Sign in and enroll MFA.
+7. Open `http://localhost:8000/docs` for the API contract.
 
-## Not yet live
+## Important operational boundaries
 
-This backend is committed to GitHub but is not deployed. PostgreSQL credentials are not configured. Until a database is provisioned, data endpoints return HTTP 503; health exposes configuration/connection state. No real university or opportunity rows are included.
-
-Admin write APIs, account registration/login/email verification, MFA, server-side RBAC, durable workers, Meilisearch, private object storage, email delivery, payments, mobile apps and reviewed translations still require implementation and deployment. Do not expose private account or admin routes without those protections.
+- This backend code is committed but is not yet deployed to a public production API. A production PostgreSQL, Redis/worker, Meilisearch, private encrypted object store, SMTP, ClamAV and secrets must be provisioned and tested.
+- A missing DB or storage config fails closed with 503. A missing ClamAV service leaves documents pending scan; they cannot be downloaded.
+- Local MinIO uses a static KMS key only for local testing/evaluation. Do not use this static key in production. Production must use managed KMS/server-side encryption, private bucket policy and exact-origin CORS.
+- No real opportunity or university records are included; the seed script only creates reference data and source candidates. Official source permissions must be reviewed before collection.
+- The TinyFish integration remains a read-only adapter; AI agent scheduling/extraction/eligibility/duplicate/translation/recommendation orchestration is not fully operational yet.
+- Payments, complete CMS/SEO/admin settings controls, organization billing, complete translations/RTL, mobile Expo app, secure document retention/restore workflow and full deployment are still unfinished.
