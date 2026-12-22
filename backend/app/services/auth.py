@@ -49,6 +49,13 @@ def now_utc() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _as_utc(value: datetime) -> datetime:
+    """Normalize DB datetimes; SQLite may strip timezone info in tests."""
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
 def normalize_email(email: str) -> str:
     return email.strip().lower()
 
@@ -228,7 +235,7 @@ def verify_email(db: Session, *, token: str) -> None:
     record = db.scalar(
         select(EmailVerificationToken).where(EmailVerificationToken.token_hash == token_hash)
     )
-    if record is None or record.consumed_at is not None or record.expires_at <= now_utc():
+    if record is None or record.consumed_at is not None or _as_utc(record.expires_at) <= now_utc():
         raise AuthError("This verification link is invalid or expired.")
     user = db.get(User, record.user_id)
     if user is None:
@@ -277,10 +284,9 @@ def current_user_from_session(db: Session, raw_session: str | None) -> User | No
         select(UserSession).where(
             UserSession.session_token_hash == hash_secret(raw_session),
             UserSession.revoked_at.is_(None),
-            UserSession.expires_at > now_utc(),
         )
     )
-    if session is None:
+    if session is None or _as_utc(session.expires_at) <= now_utc():
         return None
     user = db.get(User, session.user_id)
     if user is None or user.account_status != "active" or user.email_verified_at is None:
