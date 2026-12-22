@@ -352,6 +352,9 @@ def resend_verification_email(db: Session, *, email: str, ip_address: str) -> No
     config = _smtp_config()
     user = db.scalar(select(User).where(User.email == normalized_email, User.account_status == "pending_email"))
     if user is not None:
+        old_tokens = db.scalars(select(EmailVerificationToken).where(EmailVerificationToken.user_id == user.id, EmailVerificationToken.consumed_at.is_(None))).all()
+        for old_token in old_tokens:
+            old_token.consumed_at = now_utc()
         raw_token = secrets.token_urlsafe(32)
         db.add(EmailVerificationToken(
             user_id=user.id,
