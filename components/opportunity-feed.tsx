@@ -210,3 +210,84 @@ export function UniversityDetailFeed({ slug }: { slug: string }) {
     {!programmes.length?<p className="rahgo-feed-no-programmes">No published programme records are linked to this university yet.</p>:programmes.map(programme=><article className="rahgo-live-card" key={programme.id}><div className="rahgo-live-card-icon"><GraduationCap size={20}/></div><div className="rahgo-live-card-body"><div className="rahgo-live-card-meta"><span>{programme.degree_level}</span></div><h3>{programme.name}</h3><div className="rahgo-live-facts">{programme.field_of_study&&<span>{programme.field_of_study}</span>}{programme.annual_tuition&&<span>Annual tuition: {programme.annual_tuition} {programme.tuition_currency||""}</span>}{programme.application_fee&&<span>Application fee: {programme.application_fee} {programme.application_fee_currency||""}</span>}{programme.deadline&&<span><CalendarDays size={13}/>Deadline: {prettyDate(programme.deadline)}</span>}</div>{programme.official_application_url&&<div className="rahgo-live-card-links"><a href={programme.official_application_url} target="_blank" rel="noopener noreferrer">Official application <ExternalLink size={13}/></a></div>}</div></article>)}
   </div>;
 }
+
+
+export function OpportunityDetailFeed({ slug }: { slug: string }) {
+  const [item,setItem]=useState<Opportunity|null>(null);
+  const [state,setState]=useState<"loading"|"missing"|"ready"|"not-found"|"error">("loading");
+  useEffect(()=>{
+    const base=(process.env.NEXT_PUBLIC_RAHGO_API_URL||"").replace(/\/$/,"");
+    if(!base){setState("missing");return;}
+    const controller=new AbortController();
+    fetch(base+"/api/v1/opportunities/"+encodeURIComponent(slug),{signal:controller.signal,cache:"no-store"})
+      .then(async response=>{
+        if(response.status===404){setState("not-found");return null;}
+        if(!response.ok)throw new Error("Opportunity service returned HTTP "+response.status+".");
+        return response.json();
+      })
+      .then((value)=>{
+        if(value){setItem(value);setState("ready");}
+      })
+      .catch((error: unknown)=>{
+        if(error instanceof Error && error.name==="AbortError")return;
+        setState("error");
+      });
+    return ()=>controller.abort();
+  },[slug]);
+
+  if(state==="loading")return <div className="rahgo-feed-message"><RefreshCw size={17} className="rahgo-feed-spin"/> Loading published opportunity…</div>;
+  if(state==="missing")return <div className="rahgo-feed-message"><CircleAlert size={18}/><div><strong>Opportunity database is not connected.</strong><p>Detail records will appear after the FastAPI service and PostgreSQL database are deployed.</p></div></div>;
+  if(state==="not-found")return <div className="rahgo-feed-message"><CircleAlert size={18}/><div><strong>This opportunity is not publicly available.</strong><p>It may be pending review, unpublished, expired or not found. RAHGO does not reveal private review records.</p></div></div>;
+  if(state==="error"||!item)return <div className="rahgo-feed-message error"><CircleAlert size={18}/><div><strong>Opportunity could not be loaded.</strong><p>Please try again later.</p></div></div>;
+
+  const fact=(label:string,value:string|null|undefined)=>value?<div className="rahgo-detail-fact" key={label}><small>{label}</small><strong>{value}</strong></div>:null;
+  const amount=(value:number|string|null|undefined,currency?:string|null)=>value===null||value===undefined?null:String(value)+(currency?" "+currency:"");
+  return (
+    <article className="rahgo-opportunity-detail">
+      <div className="rahgo-detail-heading">
+        <div><span className="rahgo-live-card-meta"><span>{item.subcategory||item.kind}</span>{item.verification_status==="verified"&&<span className="rahgo-live-verified">Evidence checked</span>}</span><h2>{item.title}</h2><p>{[item.city,item.country_code,item.degree_level].filter(Boolean).join(" · ")}</p></div>
+        <span className={"rahgo-detail-status "+(item.status==="open"?"open":"neutral")}>{item.status}</span>
+      </div>
+      {item.description&&<section><h3>About this opportunity</h3><p>{item.description}</p></section>}
+      <section><h3>Key details</h3><div className="rahgo-detail-grid">
+        {fact("Provider",null)}
+        {fact("Category",item.subcategory||item.kind)}
+        {fact("Country",item.country_code)}
+        {fact("City",item.city)}
+        {fact("Degree level",item.degree_level)}
+        {fact("Funding",item.funding_type)}
+        {fact("Tuition coverage",item.tuition_coverage)}
+        {fact("Tuition fee",amount(item.tuition_fee_amount,item.tuition_fee_currency))}
+        {fact("Application fee",item.application_fee_status==="free"?"Free (confirmed)":item.application_fee_status==="paid"?amount(item.application_fee_amount,item.application_fee_currency):"Unknown")}
+        {fact("Compensation",item.compensation_status==="paid"?"Paid":item.compensation_status==="unpaid"?"Unpaid (confirmed)":"Unknown")}
+        {fact("Salary",amount(item.salary_amount,item.salary_currency))}
+        {fact("Stipend",amount(item.stipend_amount,item.stipend_currency))}
+        {fact("Payment frequency",item.amount_frequency)}
+        {fact("Duration",item.duration_text)}
+        {fact("Work arrangement",item.work_arrangement)}
+        {fact("Employment type",item.employment_type)}
+        {fact("Visa sponsorship",item.visa_sponsorship===true?"Confirmed":item.visa_sponsorship===false?"Not offered":"Unknown")}
+        {fact("Opening date",prettyDate(item.opening_date))}
+        {fact("Deadline",prettyDate(item.deadline,item.deadline_timezone))}
+      </div></section>
+      {(item.eligible_nationalities?.length||item.degree_level||item.minimum_gpa||item.minimum_percentage||item.maximum_age||item.ielts_requirement||item.toefl_requirement||item.alternative_english_proof||item.entrance_exam)&&<section><h3>Eligibility and requirements</h3><div className="rahgo-detail-grid">
+        {fact("Eligible nationalities",item.eligible_nationalities?.join(", "))}
+        {fact("Minimum GPA",item.minimum_gpa)}
+        {fact("Minimum percentage",item.minimum_percentage===null||item.minimum_percentage===undefined?null:String(item.minimum_percentage)+"%")}
+        {fact("Maximum age",item.maximum_age===null||item.maximum_age===undefined?null:String(item.maximum_age))}
+        {fact("IELTS",item.ielts_requirement)}
+        {fact("TOEFL",item.toefl_requirement)}
+        {fact("Alternative English proof",item.alternative_english_proof)}
+        {fact("Entrance exam",item.entrance_exam)}
+      </div>{item.eligibility_rules&&<pre className="rahgo-detail-json">{JSON.stringify(item.eligibility_rules,null,2)}</pre>}</section>}
+      {item.benefits?.length ? <section><h3>Benefits</h3><ul>{item.benefits.map((benefit,index)=><li key={index}>{benefit}</li>)}</ul></section>:null}
+      {item.required_documents?.length ? <section><h3>Required documents</h3><ul>{item.required_documents.map((doc,index)=><li key={index}>{doc}</li>)}</ul></section>:null}
+      <section><h3>Source and verification</h3><div className="rahgo-detail-grid">
+        {fact("Verification status",item.verification_status)}
+        {fact("Last checked",prettyDate(item.last_checked_at))}
+        {fact("Last verified",prettyDate(item.last_verified_at))}
+      </div><div className="rahgo-live-card-links"><a href={item.original_source_url} target="_blank" rel="noopener noreferrer">Original source <ExternalLink size={13}/></a><a href={item.official_url} target="_blank" rel="noopener noreferrer">Official provider page <ExternalLink size={13}/></a></div></section>
+      {item.application_url&&<section className="rahgo-detail-apply"><div><strong>Continue with the official provider</strong><p>RAHGO does not submit applications on your behalf.</p></div><a href={item.application_url} target="_blank" rel="noopener noreferrer">Open application <ExternalLink size={14}/></a></section>}
+    </article>
+  );
+}
