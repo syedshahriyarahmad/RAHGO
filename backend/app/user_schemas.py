@@ -6,6 +6,8 @@ from pydantic import BaseModel, Field
 ApplicationStatus = Literal["interested","planning_to_apply","preparing_documents","applied","under_review","interview","accepted","rejected","withdrawn"]
 
 class UserProfileUpdate(BaseModel):
+    country_code: str | None = Field(default=None, min_length=2, max_length=2)
+    preferred_language: str | None = Field(default=None, min_length=2, max_length=10)
     nationality_code: str | None = Field(default=None, min_length=2, max_length=2)
     education_level: str | None = Field(default=None, max_length=90)
     institution_name: str | None = Field(default=None, max_length=240)
