@@ -127,3 +127,33 @@ export function ProgrammeFeed({ endpoint="/api/v1/programmes" }: { endpoint?: st
   if(!items?.length)return <div className="rahgo-feed-message"><GraduationCap size={18}/><div><strong>No published admission programmes yet.</strong><p>Programme fees, deadlines and entry requirements will appear only when supported by official university evidence.</p></div></div>;
   return <div className="rahgo-live-feed">{items.map(p=><article className="rahgo-live-card" key={p.id}><div className="rahgo-live-card-icon"><GraduationCap size={20}/></div><div className="rahgo-live-card-body"><div className="rahgo-live-card-meta"><span>{p.degree_level}</span></div><h3>{p.name}</h3><div className="rahgo-live-facts">{p.field_of_study&&<span>{p.field_of_study}</span>}{p.annual_tuition&&<span>Tuition: {p.annual_tuition} {p.tuition_currency||""}</span>}{p.application_fee&&<span>Application fee: {p.application_fee} {p.application_fee_currency||""}</span>}{p.deadline&&<span><CalendarDays size={13}/>Deadline: {prettyDate(p.deadline)}</span>}</div><div className="rahgo-live-card-links">{p.official_application_url&&<a href={p.official_application_url} target="_blank" rel="noopener noreferrer">Official application <ExternalLink size={13}/></a>}</div></div></article>)}</div>;
 }
+
+
+export function UniversityDetailFeed({ slug }: { slug: string }) {
+  const [university,setUniversity]=useState<University|null>(null);
+  const [programmes,setProgrammes]=useState<Programme[]>([]);
+  const [state,setState]=useState<"loading"|"missing"|"ready"|"error">("loading");
+  useEffect(()=>{
+    const base=(process.env.NEXT_PUBLIC_RAHGO_API_URL||"").replace(/\/$/,"");
+    if(!base){setState("missing");return;}
+    const controller=new AbortController();
+    fetch(base+"/api/v1/universities/"+encodeURIComponent(slug),{signal:controller.signal,cache:"no-store"})
+      .then(async r=>{if(!r.ok)throw new Error("University record was not found.");return r.json();})
+      .then(async value=>{
+        setUniversity(value);
+        const programmeResponse=await fetch(base+"/api/v1/programmes?university_id="+encodeURIComponent(value.id),{signal:controller.signal,cache:"no-store"});
+        if(programmeResponse.ok){const result=await programmeResponse.json();setProgrammes(result.items||[]);}
+        setState("ready");
+      })
+      .catch(e=>{if(e.name!=="AbortError")setState("error");});
+    return ()=>controller.abort();
+  },[slug]);
+  if(state==="loading")return <div className="rahgo-feed-message"><RefreshCw size={17} className="rahgo-feed-spin"/> Loading university profile…</div>;
+  if(state==="missing")return <div className="rahgo-feed-message"><CircleAlert size={18}/><div><strong>University database is not connected.</strong><p>Profiles, programmes and admission links will appear after official university records have been added and reviewed.</p></div></div>;
+  if(state==="error"||!university)return <div className="rahgo-feed-message error"><CircleAlert size={18}/><div><strong>University profile unavailable.</strong><p>No verified university record was found for this address.</p></div></div>;
+  return <div className="rahgo-university-detail">
+    <div className="rahgo-university-profile"><span className="rahgo-university-mark"><Building2 size={26}/></span><div><h2>{university.name}</h2><p>{[university.city,university.country_code,university.university_type].filter(Boolean).join(" · ")}</p><div className="rahgo-live-card-links">{university.official_url&&<a href={university.official_url} target="_blank" rel="noopener noreferrer">Official website <ExternalLink size={13}/></a>}{university.admissions_url&&<a href={university.admissions_url} target="_blank" rel="noopener noreferrer">Admissions portal <ExternalLink size={13}/></a>}</div></div></div>
+    <h3>Published study programmes</h3>
+    {!programmes.length?<p className="rahgo-feed-no-programmes">No published programme records are linked to this university yet.</p>:programmes.map(programme=><article className="rahgo-live-card" key={programme.id}><div className="rahgo-live-card-icon"><GraduationCap size={20}/></div><div className="rahgo-live-card-body"><div className="rahgo-live-card-meta"><span>{programme.degree_level}</span></div><h3>{programme.name}</h3><div className="rahgo-live-facts">{programme.field_of_study&&<span>{programme.field_of_study}</span>}{programme.annual_tuition&&<span>Annual tuition: {programme.annual_tuition} {programme.tuition_currency||""}</span>}{programme.application_fee&&<span>Application fee: {programme.application_fee} {programme.application_fee_currency||""}</span>}{programme.deadline&&<span><CalendarDays size={13}/>Deadline: {prettyDate(programme.deadline)}</span>}</div>{programme.official_application_url&&<div className="rahgo-live-card-links"><a href={programme.official_application_url} target="_blank" rel="noopener noreferrer">Official application <ExternalLink size={13}/></a></div>}</div></article>)}
+  </div>;
+}
