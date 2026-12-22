@@ -308,8 +308,7 @@ export default function App() {
     const result=await run(()=>api<{items:Record<string,unknown>[]}>("/api/v1/compare?"+query,{},false));
     if(result){setComparison(result.items);setNotice("Comparison loaded.");}
   };
-  const [compareIds,setCompareIds]=useState<string[]>([]);
-
+  
   const addCalendarEvent=async(item:Application)=>{
     const due=item.personal_deadline||item.opportunity.deadline;
     if(!due){setError("This opportunity has no published deadline.");return;}
