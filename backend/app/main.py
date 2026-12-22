@@ -41,12 +41,12 @@ def health() -> dict[str, object]:
             connected = False
     return {
         "application":"RAHGO API",
-        "status":"healthy" if not configured or connected else "degraded",
+        "status":"healthy" if configured and connected else "degraded",
         "database_configured":configured,
         "database_connected":connected,
         "tinyfish_configured":bool(os.getenv("TINYFISH_API_KEY")),
         "admin_auth_configured":bool(os.getenv("RAHGO_ADMIN_JWT_SECRET")),
         "ai_execution_enabled":False,
         "public_opportunities_api":True,
-        "reason":"AI execution remains locked until admin RBAC, persistent agent run logs, a durable worker queue and source approval are deployed."
+        "reason":("Database connection is ready." if connected else "DATABASE_URL is missing or PostgreSQL is unreachable. Public data and account operations are unavailable until the database is connected.")
     }
