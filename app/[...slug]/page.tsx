@@ -215,7 +215,7 @@ export default async function RoutedPage({
   searchParams
 }: {
   params: Promise<{ slug: string[] }>;
-  searchParams?: Promise<{ q?: string | string[]; country?: string | string[]; level?: string | string[]; funding?: string | string[]; deadline?: string | string[]; sort?: string | string[] }>;
+  searchParams?: Promise<{ q?: string | string[]; country?: string | string[]; level?: string | string[]; funding?: string | string[]; deadline?: string | string[]; paid?: string | string[]; visa_sponsorship?: string | string[]; free_application?: string | string[]; closing_soon_days?: string | string[]; sort?: string | string[] }>;
 }) {
   const { slug } = await params;
   const path = slug.join("/");
@@ -230,10 +230,10 @@ export default async function RoutedPage({
     level: readParam(queryValues.level),
     funding: readParam(queryValues.funding),
     deadline: readParam(queryValues.deadline),
-    paid: readParam((queryValues as Record<string, string | string[] | undefined>).paid),
-    visa: readParam((queryValues as Record<string, string | string[] | undefined>).visa_sponsorship),
-    freeApplication: readParam((queryValues as Record<string, string | string[] | undefined>).free_application),
-    closingSoon: readParam((queryValues as Record<string, string | string[] | undefined>).closing_soon_days),
+    paid: readParam(queryValues.paid),
+    visa: readParam(queryValues.visa_sponsorship),
+    freeApplication: readParam(queryValues.free_application),
+    closingSoon: readParam(queryValues.closing_soon_days),
     sort: readParam(queryValues.sort) || "relevance"
   };
   const hasActiveFilters = Boolean(filters.country || filters.level || filters.funding || filters.deadline || filters.paid || filters.visa || filters.freeApplication || filters.closingSoon || query);
@@ -250,6 +250,8 @@ export default async function RoutedPage({
   if (filters.paid) opportunityParams.set("paid", filters.paid === "yes" ? "true" : "false");
   if (filters.visa) opportunityParams.set("visa_sponsorship", filters.visa === "yes" ? "true" : "false");
   if (filters.freeApplication) opportunityParams.set("free_application", "true");
+  if (filters.deadline === "open") opportunityParams.set("open_now", "true");
+  if (filters.deadline === "closing-soon") opportunityParams.set("closing_soon_days", "30");
   if (filters.closingSoon) opportunityParams.set("closing_soon_days", filters.closingSoon);
   const feedEndpoint = "/api/v1/opportunities?" + opportunityParams.toString();
   const categoryCards: Card[] = Object.entries(categoryNames).filter(([key]) => key !== "events").map(([key, name]) => ({
@@ -316,7 +318,7 @@ export default async function RoutedPage({
 
           {path === "countries" && (
             <section className="route-section">
-              <div className="route-section-head"><h2>Browse study destinations</h2><p>{studyDestinations.length.toString(){"}"} country reference entries are available in this starter directory. Active universities and opportunities will be loaded from the database after source review and approval.</p></div>
+              <div className="route-section-head"><h2>Browse study destinations</h2><p>{studyDestinations.length} country reference entries are available in this starter directory. Active universities and opportunities will be loaded from the database after source review and approval.</p></div>
               <div className="country-region-grid">
                 {["Europe","Asia","North America","South America","Africa","Oceania"].map((region) => (
                   <article className="country-region-card" key={region}>
@@ -371,7 +373,10 @@ export default async function RoutedPage({
                       </label>
                       <label className="filter-field">
                         <span>Country</span>
-                        <input name="country" defaultValue={filters.country} placeholder="Any country" />
+                        <select name="country" defaultValue={filters.country}>
+                          <option value="">Any country</option>
+                          {studyDestinations.map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}
+                        </select>
                       </label>
                       <label className="filter-field">
                         <span>Education level</span>
@@ -403,6 +408,18 @@ export default async function RoutedPage({
                           <option value="closing-soon">Closing soon</option>
                           <option value="rolling">Rolling applications</option>
                         </select>
+                      </label>
+                      <label className="filter-field">
+                        <span>Paid opportunity</span>
+                        <select name="paid" defaultValue={filters.paid}><option value="">Any</option><option value="yes">Paid</option><option value="no">Unpaid</option></select>
+                      </label>
+                      <label className="filter-field">
+                        <span>Visa sponsorship</span>
+                        <select name="visa_sponsorship" defaultValue={filters.visa}><option value="">Any</option><option value="yes">Confirmed yes</option><option value="no">Confirmed no</option></select>
+                      </label>
+                      <label className="filter-field">
+                        <span>Application fee</span>
+                        <select name="free_application" defaultValue={filters.freeApplication}><option value="">Any</option><option value="true">Free application</option></select>
                       </label>
                       <label className="filter-field">
                         <span>Sort by</span>
