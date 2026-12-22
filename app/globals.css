@@ -1511,3 +1511,29 @@ img, svg { max-width: 100%; }
 .rahgo-country-facts strong { margin-top:4px;color:#294b73;font-size:11px; }
 .rahgo-country-facts span { margin-top:3px;color:#8190a4;font-size:9px; }
 .rahgo-country-data-note { margin:12px 0 0;color:#78899e;font-size:10px;line-height:1.7; }
+
+
+/* Guarded, API-connected user authentication */
+.rahgo-auth-client { display:grid;gap:15px; }
+.rahgo-auth-client-heading { display:flex;align-items:flex-start;gap:11px; }
+.rahgo-auth-client-heading > span { display:grid;place-items:center;width:37px;height:37px;flex:0 0 37px;border-radius:11px;background:#e8f3ff;color:#1c65c4; }
+.rahgo-auth-client-heading h2 { margin:0;color:#15355f;font-size:22px;font-weight:850;letter-spacing:-.035em; }
+.rahgo-auth-client-heading p { margin:5px 0 0;color:#74869d;font-size:10px;line-height:1.65; }
+.rahgo-auth-security-note { display:flex;align-items:center;gap:7px;padding:10px 12px;border:1px solid #cae9d8;border-radius:9px;background:#f1fbf5;color:#337d59;font-size:9px;line-height:1.55; }
+.rahgo-auth-error,.rahgo-auth-success { display:flex;align-items:flex-start;gap:8px;padding:11px 12px;border-radius:9px;font-size:10px;line-height:1.6; }
+.rahgo-auth-error { border:1px solid #f0d3ce;background:#fff7f5;color:#a94d3e; }
+.rahgo-auth-success { border:1px solid #c7e8d5;background:#f1fbf5;color:#26734c; }
+.rahgo-auth-error svg,.rahgo-auth-success svg { flex:0 0 auto;margin-top:1px; }
+.rahgo-auth-active-form { margin-top:2px; }
+.rahgo-auth-active-form .auth-field input:disabled,.rahgo-auth-active-form .auth-field select:disabled { background:#f4f6f9;color:#9aa6b5;cursor:not-allowed; }
+.rahgo-auth-active-form .auth-field input:not(:disabled):focus,.rahgo-auth-active-form .auth-field select:not(:disabled):focus { border-color:#78a9e7;outline:3px solid rgba(37,99,235,.1); }
+.rahgo-auth-active-form .auth-submit:disabled { opacity:.58;cursor:not-allowed;transform:none;box-shadow:none; }
+.rahgo-auth-resend { width:fit-content;padding:8px 10px;border:1px solid #d5e3f5;border-radius:8px;background:#f8fbff;color:#1e5db1;font-size:9px;font-weight:800; }
+.rahgo-auth-resend:hover:not(:disabled) { border-color:#90b8e8;background:#eef6ff; }
+.rahgo-auth-resend:disabled { opacity:.5;cursor:not-allowed; }
+.rahgo-auth-switches { display:flex;align-items:center;flex-wrap:wrap;gap:9px 16px;color:#75869c;font-size:9px; }
+.rahgo-auth-switches a { color:#1b62bd;font-weight:850; }
+.rahgo-auth-switches a:hover { text-decoration:underline; }
+@media(max-width:680px) {
+  .rahgo-auth-client-heading h2 { font-size:19px; }
+}
