@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { SiteFooter, SiteHeader } from "@/components/site-shell";
 import { ArrowRight, ShieldCheck, Search, Building2, ClipboardCheck, FileSearch } from "lucide-react";
 import { OpportunityFeed, ProgrammeFeed, UniversityDirectoryFeed, UniversityDetailFeed, OpportunityDetailFeed, CountryInfoFeed } from "@/components/opportunity-feed";
+import { AuthForms } from "@/components/auth-forms";
 import { studyDestinations, opportunityModules } from "@/config/platform-catalog";
 
 type Card = { title: string; description: string; href?: string; status?: string };
@@ -67,10 +68,11 @@ const staticPages: Record<string, RouteInfo> = {
   "verification-policy": { title: "Verification policy", kicker: "Trust and evidence", description: "RAHGO is designed to record the source and evidence behind individual checks. Verification does not guarantee selection or an outcome.", section: "content" },
   "advertising-policy": { title: "Advertising policy", kicker: "Sponsored content", description: "Sponsored placements must be clearly labeled and must never change an opportunity's eligibility, verification or publication status.", section: "content" },
   search: { title: "Search opportunities", kicker: "Find your next step", description: "Search is designed to support keywords, filters, eligibility, funding, deadlines and semantic relevance.", section: "category" },
-  register: { title: "Create your RAHGO account", kicker: "Join RAHGO", description: "Account registration will include email verification, secure sessions and optional profile onboarding.", section: "auth", notice: "Registration is not connected to a live authentication backend yet. This page does not create an account or collect credentials." },
-  login: { title: "Sign in to RAHGO", kicker: "Welcome back", description: "Secure sign-in is planned with verified email, password recovery, rate limits and optional multi-factor authentication.", section: "auth", notice: "Authentication is not connected to a live backend yet. Sign-in is disabled in this preview." },
-  "forgot-password": { title: "Reset your password", kicker: "Account recovery", description: "Password recovery will use time-limited email verification links.", section: "auth", notice: "Password recovery is not connected to email delivery yet." },
-  "verify-email": { title: "Verify your email", kicker: "Account security", description: "Email verification will activate an account only after the verification token is validated.", section: "auth", notice: "Email verification is not connected to a live mail service yet." },
+  register: { title: "Create your RAHGO account", kicker: "Join RAHGO", description: "Create a verified account to save opportunities, manage applications and receive alerts.", section: "auth" },
+  login: { title: "Sign in to RAHGO", kicker: "Welcome back", description: "Sign in to access your saved opportunities and personal workspace.", section: "auth" },
+  "forgot-password": { title: "Reset your password", kicker: "Account recovery", description: "Request a secure, time-limited password reset link.", section: "auth" },
+  "verify-email": { title: "Verify your email", kicker: "Account security", description: "Use your one-time email verification link to activate your RAHGO account.", section: "auth" },
+  "reset-password": { title: "Choose a new password", kicker: "Account recovery", description: "Reset your password using the one-time link sent to your email address.", section: "auth" },
   dashboard: { title: "Your dashboard", kicker: "Personal workspace", description: "The user workspace is designed to bring recommendations, saved opportunities, applications, reminders and documents together.", section: "account" },
   profile: { title: "Your profile", kicker: "Personal workspace", description: "Manage profile, education, skills, languages and opportunity preferences.", section: "account" },
   saved: { title: "Saved opportunities", kicker: "Personal workspace", description: "Keep a private list of opportunities you want to review later.", section: "account" },
@@ -218,7 +220,7 @@ export default async function RoutedPage({
   searchParams
 }: {
   params: Promise<{ slug: string[] }>;
-  searchParams?: Promise<{ q?: string | string[]; country?: string | string[]; level?: string | string[]; funding?: string | string[]; deadline?: string | string[]; paid?: string | string[]; visa_sponsorship?: string | string[]; free_application?: string | string[]; paid_application?: string | string[]; no_ielts?: string | string[]; no_entrance_exam?: string | string[]; english_taught?: string | string[]; tuition_free?: string | string[]; low_tuition_max?: string | string[]; low_tuition_currency?: string | string[]; closing_soon_days?: string | string[]; sort?: string | string[] }>;
+  searchParams?: Promise<{ token?: string | string[]; q?: string | string[]; country?: string | string[]; level?: string | string[]; funding?: string | string[]; deadline?: string | string[]; paid?: string | string[]; visa_sponsorship?: string | string[]; free_application?: string | string[]; paid_application?: string | string[]; no_ielts?: string | string[]; no_entrance_exam?: string | string[]; english_taught?: string | string[]; tuition_free?: string | string[]; low_tuition_max?: string | string[]; low_tuition_currency?: string | string[]; closing_soon_days?: string | string[]; sort?: string | string[] }>;
 }) {
   const { slug } = await params;
   const path = slug.join("/");
@@ -568,46 +570,15 @@ export default async function RoutedPage({
             <section className="route-section">
               <div className="auth-layout">
                 <div className="auth-form-card">
-                  <div className="route-section-head">
-                    <h2>{slug[0] === "register" ? "Create your account" : slug[0] === "forgot-password" ? "Recover your account" : slug[0] === "verify-email" ? "Verify your email" : "Sign in to your account"}</h2>
-                    <p>{slug[0] === "register" ? "Registration will let you save opportunities, create alerts and track applications." : slug[0] === "forgot-password" ? "Enter the email address linked to your account when recovery is enabled." : slug[0] === "verify-email" ? "A verification link will be sent after registration is connected." : "Sign in to access saved opportunities, alerts and your application workspace."}</p>
-                  </div>
-                  <div className="auth-preview-warning" role="status">
-                    <strong>Account service is not connected yet.</strong>
-                    <span>These are preview fields only. They are disabled intentionally; do not enter a real password. Registration and login will work after the secure backend and email service are deployed.</span>
-                  </div>
-                  <form className="auth-form" aria-label="Account form preview">
-                    {slug[0] === "register" && (
-                      <>
-                        <label className="auth-field"><span>Full name</span><input type="text" placeholder="Your full name" autoComplete="name" disabled /></label>
-                        <label className="auth-field"><span>Email address</span><input type="email" placeholder="you@example.com" autoComplete="email" disabled /></label>
-                        <label className="auth-field"><span>Password</span><input type="password" placeholder="Create a strong password" autoComplete="new-password" disabled /></label>
-                        <label className="auth-field"><span>Confirm password</span><input type="password" placeholder="Enter password again" autoComplete="new-password" disabled /></label>
-                        <div className="auth-two-column">
-                          <label className="auth-field"><span>Country (optional)</span><input type="text" placeholder="Select country" disabled /></label>
-                          <label className="auth-field"><span>Preferred language (optional)</span><select disabled defaultValue=""><option value="">English</option><option>Urdu</option><option>Arabic</option></select></label>
-                        </div>
-                        <label className="auth-consent"><input type="checkbox" disabled /> <span>I accept the <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.</span></label>
-                      </>
-                    )}
-                    {slug[0] === "login" && (
-                      <>
-                        <label className="auth-field"><span>Email address</span><input type="email" placeholder="you@example.com" autoComplete="email" disabled /></label>
-                        <label className="auth-field"><span>Password</span><input type="password" placeholder="Your password" autoComplete="current-password" disabled /></label>
-                        <div className="auth-form-meta"><Link href="/forgot-password">Forgot password?</Link></div>
-                      </>
-                    )}
-                    {slug[0] === "forgot-password" && <label className="auth-field"><span>Email address</span><input type="email" placeholder="you@example.com" autoComplete="email" disabled /></label>}
-                    {slug[0] === "verify-email" && <label className="auth-field"><span>Verification code</span><input type="text" placeholder="Verification code from email" disabled /></label>}
-                    <button className="primary-button auth-submit" type="button" disabled>{slug[0] === "register" ? "Create account" : slug[0] === "forgot-password" ? "Send recovery link" : slug[0] === "verify-email" ? "Verify email" : "Log in"} <ArrowRight size={16} /></button>
-                  </form>
-                  {slug[0] === "register" && <p className="auth-switch">Already registered? <Link href="/login">Log in</Link></p>}
-                  {slug[0] === "login" && <p className="auth-switch">New to RAHGO? <Link href="/register">Create an account</Link></p>}
+                  <AuthForms
+                    mode={slug[0] as "register" | "login" | "forgot-password" | "verify-email" | "reset-password"}
+                    verificationToken={readParam(queryValues.token)}
+                  />
                 </div>
                 <aside className="auth-info-card">
-                  <h3>What your RAHGO account will provide</h3>
+                  <h3>What your RAHGO account provides</h3>
                   <ul className="route-list">{cards.map((card) => <li key={card.title}><strong>{card.title}:</strong> {card.description}</li>)}</ul>
-                  <p className="auth-privacy-note">Your profile, application records and uploaded documents must remain private and accessible only to the signed-in account.</p>
+                  <p className="auth-privacy-note">Your profile, application records and uploaded documents must remain private and accessible only to your signed-in account. RAHGO never submits applications on your behalf.</p>
                 </aside>
               </div>
             </section>
