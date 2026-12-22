@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteFooter, SiteHeader } from "@/components/site-shell";
 import { ArrowRight, ShieldCheck, Search, Building2, ClipboardCheck, FileSearch } from "lucide-react";
-import { OpportunityFeed, ProgrammeFeed, UniversityDirectoryFeed } from "@/components/opportunity-feed";
+import { OpportunityFeed, ProgrammeFeed, UniversityDirectoryFeed, UniversityDetailFeed } from "@/components/opportunity-feed";
 import { studyDestinations, opportunityModules } from "@/config/platform-catalog";
 
 type Card = { title: string; description: string; href?: string; status?: string };
@@ -140,7 +140,7 @@ function resolveRoute(slug: string[]): RouteInfo | null {
   }
   if (slug[0] === "countries" && slug[1]) {
     const country = titleCase(slug[1]);
-    return { title: country + " opportunities", kicker: "Country discovery", description: "Explore opportunities associated with " + country + ", including nationality eligibility and provider-specific conditions.", notice: "No connected country or opportunity records are available yet.", section: "category" };
+    return { title: country + " opportunities and study destinations", kicker: "Country discovery", description: "Explore official university profiles, admissions, scholarships and jobs for " + country + ". Records appear only after provider evidence and review.", section: "category" };
   }
   if (slug[0] === "fields" && slug[1]) {
     const field = titleCase(slug[1]);
@@ -148,6 +148,9 @@ function resolveRoute(slug: string[]): RouteInfo | null {
   }
   if (slug[0] === "opportunity" && slug[1]) {
     return { title: "Opportunity details", kicker: "Opportunity record", description: "A full opportunity page will show provider, eligibility, benefits, deadlines, documents, evidence and official application links.", notice: "No approved opportunity record is attached to this URL. RAHGO will not invent provider, deadline, funding or eligibility details." };
+  }
+  if (slug[0] === "universities" && slug[1]) {
+    return { title: titleCase(slug[1]) + " university profile", kicker: "University directory", description: "Review the official university website, admissions portal and published study programmes. Tuition and admission requirements are shown only when verified from an official source.", section: "category" };
   }
   if (slug[0] === "organizations" && slug[1]) {
     return { title: titleCase(slug[1]), kicker: "Organization profile", description: "Organization profiles will display provider information and approved public opportunities.", notice: "No verified organization record is connected to this URL yet.", section: "organization" };
