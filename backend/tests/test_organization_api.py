@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
+from uuid import UUID
 from sqlalchemy.pool import StaticPool
 
 from app.auth_api import get_current_user
@@ -68,7 +69,7 @@ def test_organization_listing_enters_private_review_queue():
         assert submitted.status_code==202
         body=submitted.json()
         assert body["publication_status"]=="pending_review"
-        opportunity=db.scalar(select(Opportunity).where(Opportunity.id==body["opportunity_id"]))
+        opportunity=db.scalar(select(Opportunity).where(Opportunity.id==UUID(body["opportunity_id"])))
         assert opportunity.publication_status=="pending_review"
         assert opportunity.verification_status=="unverified"
         assert db.scalar(select(Source).where(Source.id==opportunity.source_id)).approval_status=="pending_review"
