@@ -1413,3 +1413,57 @@ img, svg { max-width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   .admin-ai-page *, .admin-ai-page *::before, .admin-ai-page *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+
+/* Live data feeds, university profiles and country directory */
+.rahgo-feed-message {
+  display:flex;align-items:flex-start;gap:12px;padding:18px 19px;border:1px solid #d8e5f4;
+  border-radius:13px;background:#f7faff;color:#52708f;font-size:12px;line-height:1.65;
+}
+.rahgo-feed-message > svg { flex:0 0 auto; margin-top:2px; color:#2870ce; }
+.rahgo-feed-message strong { display:block;color:#1c3b67;font-size:12px; }
+.rahgo-feed-message p { margin:4px 0 0;color:#6c809b;font-size:11px; }
+.rahgo-feed-message.error { border-color:#f0d5cf;background:#fff8f6;color:#a44a3b; }
+.rahgo-feed-message.error > svg { color:#c35b48; }
+.rahgo-feed-spin { animation:rahgo-feed-spin 1.4s linear infinite; }
+@keyframes rahgo-feed-spin { to { transform:rotate(360deg); } }
+.rahgo-live-feed { display:grid;gap:12px; }
+.rahgo-feed-count { color:#8090a6;font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase; }
+.rahgo-live-card { display:flex;align-items:flex-start;gap:14px;padding:18px;border:1px solid #e0e8f3;border-radius:14px;background:#fff;box-shadow:0 6px 18px rgba(20,45,85,.035);transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease; }
+.rahgo-live-card:hover { transform:translateY(-2px);border-color:#bfd5f2;box-shadow:0 12px 24px rgba(20,45,85,.07); }
+.rahgo-live-card-icon { display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border-radius:12px;background:#edf4ff;color:#1464c7; }
+.rahgo-live-card-body { min-width:0;flex:1; }
+.rahgo-live-card-meta { display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:#0b8e89;font-size:9px;font-weight:850;letter-spacing:.06em;text-transform:uppercase; }
+.rahgo-live-verified { padding:4px 7px;border-radius:999px;background:#e9f8ef;color:#16824f;letter-spacing:0;text-transform:none; }
+.rahgo-live-card h3 { margin:6px 0 7px;color:#18365f;font-size:14px;line-height:1.4; }
+.rahgo-live-card h3 a { color:inherit; }
+.rahgo-live-card h3 a:hover { color:#145fc0; }
+.rahgo-live-card-body > p { margin:8px 0;color:#74849a;font-size:10px;line-height:1.7; }
+.rahgo-live-facts { display:flex;align-items:center;flex-wrap:wrap;gap:7px 14px;color:#71849f;font-size:9px; }
+.rahgo-live-facts span { display:inline-flex;align-items:center;gap:5px; }
+.rahgo-live-facts svg { color:#7491b6; }
+.rahgo-live-card-links { display:flex;align-items:center;flex-wrap:wrap;gap:13px;margin-top:11px; }
+.rahgo-live-card-links a { display:inline-flex;align-items:center;gap:5px;color:#1a64c1;font-size:9px;font-weight:850; }
+.rahgo-live-card-links a:hover { color:#0b8c84; }
+.rahgo-university-detail { display:grid;gap:15px; }
+.rahgo-university-profile { display:flex;align-items:center;gap:15px;padding:20px;border:1px solid #dfe8f4;border-radius:15px;background:linear-gradient(120deg,#f3f8ff,#f4fbfa); }
+.rahgo-university-mark { display:grid;place-items:center;width:58px;height:58px;flex:0 0 58px;border-radius:16px;background:#e2eeff;color:#1c67c8; }
+.rahgo-university-profile h2 { margin:0;color:#17365f;font-size:20px; }
+.rahgo-university-profile p { margin:5px 0;color:#71839a;font-size:11px; }
+.rahgo-university-profile .rahgo-live-card-links { margin-top:8px; }
+.rahgo-university-detail > h3 { margin:12px 0 0;color:#17365f;font-size:17px; }
+.rahgo-feed-no-programmes { margin:0;padding:17px;border:1px dashed #cddbea;border-radius:12px;color:#77879c;background:#fbfdff;font-size:11px; }
+.country-region-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px; }
+.country-region-card { padding:17px;border:1px solid #e0e8f3;border-radius:14px;background:#fff;box-shadow:0 6px 16px rgba(20,45,85,.03); }
+.country-region-card h3 { margin:0 0 11px;color:#1a3b69;font-size:14px; }
+.country-region-links { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px; }
+.country-region-links a { display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;border-radius:7px;color:#536a88;font-size:10px;transition:background .16s ease,color .16s ease; }
+.country-region-links a:hover { background:#eef5ff;color:#155fbd; }
+.country-region-links a span { color:#9aa8ba;font-size:8px;font-weight:850; }
+@media(max-width:640px) {
+  .rahgo-live-card { padding:14px;gap:10px; }
+  .rahgo-live-card-icon { width:36px;height:36px;flex-basis:36px; }
+  .country-region-grid { grid-template-columns:1fr; }
+  .country-region-links { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .rahgo-university-profile { align-items:flex-start;padding:15px; }
+}
