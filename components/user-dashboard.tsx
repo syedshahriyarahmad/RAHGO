@@ -101,7 +101,7 @@ export function UserDashboard(){
   const saveProfile=async(event:React.FormEvent<HTMLFormElement>)=>{
     event.preventDefault();setBusy(true);setError("");setNotice("");
     const payload={
-      nationality_code:country||null,education_level:education||null,institution_name:institution||null,
+      country_code:country||null,preferred_language:language,nationality_code:profile?.nationality_code||null,education_level:education||null,institution_name:institution||null,
       graduation_year:graduation?Number(graduation):null,field_of_study:field||null,
       experience_years:experience?Number(experience):null,
       skills:skills.split(",").map(v=>v.trim()).filter(Boolean),
