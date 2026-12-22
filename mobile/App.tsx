@@ -257,6 +257,15 @@ export default function App() {
     if(result)setNotice("Opportunity added to your application tracker.");
   };
 
+  const unsaveOpportunity=async(item:Opportunity)=>{
+    const result=await run(()=>api("/api/v1/users/me/saved/"+item.id,{method:"DELETE"}));
+    if(result){
+      await removeSavedItemFromCache(item.id);
+      await loadTab("Saved");
+      setNotice("Opportunity removed from your saved list.");
+    }
+  };
+
   const updateApplication=async(item:Application,nextStatus:string)=>{
     const result=await run(()=>api("/api/v1/applications/"+item.id,{
       method:"PATCH",body:JSON.stringify({status:nextStatus}),
