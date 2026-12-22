@@ -18,10 +18,13 @@ import {
   ClipboardCheck,
   Compass,
   Sparkles,
-  FileSearch
+  FileSearch,
+  BookOpen,
+  Microscope
 } from "lucide-react";
 import { SiteFooter, SiteHeader } from "@/components/site-shell";
 import { HeroArtwork } from "@/components/hero-artwork";
+import { OpportunityFeed } from "@/components/opportunity-feed";
 
 type Category = {
   name: string;
@@ -32,11 +35,11 @@ type Category = {
 
 const categories: Category[] = [
   { name: "Scholarships", href: "/scholarships", icon: GraduationCap, tone: "blue" },
-  { name: "Jobs", href: "/jobs", icon: BriefcaseBusiness, tone: "teal" },
-  { name: "Internships", href: "/internships", icon: Laptop, tone: "violet" },
-  { name: "Fellowships", href: "/fellowships", icon: Users, tone: "gold" },
-  { name: "Grants", href: "/grants", icon: HandCoins, tone: "teal" },
-  { name: "Remote Opportunities", href: "/remote-jobs", icon: Globe2, tone: "blue" }
+  { name: "Admissions", href: "/university-admissions", icon: BookOpen, tone: "teal" },
+  { name: "Jobs", href: "/jobs", icon: BriefcaseBusiness, tone: "violet" },
+  { name: "Internships", href: "/internships", icon: Laptop, tone: "gold" },
+  { name: "Research", href: "/research", icon: Microscope, tone: "teal" },
+  { name: "Fellowships & Grants", href: "/fellowships", icon: HandCoins, tone: "blue" }
 ];
 
 const popularSearches = [
@@ -245,13 +248,8 @@ export default function HomePage() {
               </div>
               <Link className="rahgo-section-link" href="/explore">Explore all opportunities <ArrowRight size={16}/></Link>
             </div>
-            <div className="rahgo-opportunities-empty">
-              <span className="rahgo-empty-icon"><FileSearch size={24}/></span>
-              <div>
-                <strong>Opportunity listings are being connected.</strong>
-                <p>New listings will appear here after their source, details and deadline have been reviewed. We do not publish sample or invented opportunities.</p>
-              </div>
-              <Link href="/explore" className="rahgo-outline-button">Browse categories <ArrowRight size={15}/></Link>
+            <div className="rahgo-home-live-opportunities">
+              <OpportunityFeed endpoint="/api/v1/opportunities?page_size=4" label="latest opportunities" />
             </div>
           </div>
         </section>
