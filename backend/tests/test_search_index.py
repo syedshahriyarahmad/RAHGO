@@ -25,6 +25,7 @@ def test_meili_document_contains_only_public_fields():
         field_of_study=["Engineering"], required_skills=[], funding_type="Fully Funded",
         employment_type=None, work_arrangement=None, visa_sponsorship=None,
         application_fee_status="unknown", compensation_status="unknown",
+        ielts_not_required=None, entrance_exam_required=None, english_taught=None, tuition_status="unknown",
         deadline=None, created_at=datetime.now(timezone.utc), status="open",
         password_hash="must-not-be-indexed",
     )
