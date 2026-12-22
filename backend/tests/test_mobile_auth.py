@@ -58,7 +58,7 @@ def test_mobile_bearer_token_auth_and_device_registration():
         assert row.user_id==user.id
         assert row.is_active is True
 
-        removed=client.delete("/api/v1/devices/push-token",headers=headers,json={
+        removed=client.request("DELETE","/api/v1/devices/push-token",headers=headers,json={
             "expo_push_token":row.expo_push_token,"platform":"android",
         })
         assert removed.status_code==200,removed.json()
