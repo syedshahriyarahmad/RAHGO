@@ -1717,3 +1717,42 @@ img, svg { max-width: 100%; }
   .rahgo-user-alert-form { grid-template-columns:1fr 1fr; }
   .rahgo-user-alert-form input { grid-column:1/-1; }
 }
+
+/* Public opportunity actions and comparison */
+.rahgo-live-provider { margin:0 0 8px;color:#75889f;font-size:9px; }
+.rahgo-feed-toolbar { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap; }
+.rahgo-compare-selection { display:flex;align-items:center;gap:10px;color:#617894;font-size:9px;font-weight:850; }
+.rahgo-compare-selection a { display:inline-flex;align-items:center;gap:5px;padding:7px 10px;border-radius:8px;background:#eaf3ff;color:#1d61b8; }
+.rahgo-compare-check { display:inline-flex;align-items:center;gap:6px;margin:12px 0 0;color:#798ba2;font-size:8px;font-weight:800; }
+.rahgo-compare-check input { accent-color:#1c67c4; }
+.rahgo-opportunity-actions { display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:10px; }
+.rahgo-opportunity-actions button { display:inline-flex;align-items:center;gap:5px;padding:7px 8px;border:1px solid #dce7f4;border-radius:7px;background:#f9fbff;color:#34628f;font-size:8px;font-weight:850; }
+.rahgo-opportunity-actions button:hover { border-color:#a9c6e8;background:#f0f6ff;color:#145db8; }
+.rahgo-opportunity-actions button:disabled { opacity:.5;cursor:not-allowed; }
+.rahgo-opportunity-action-message { flex-basis:100%;color:#68819d;font-size:8px;line-height:1.5; }
+.rahgo-opportunity-action-message a { margin-left:5px;color:#1c61b9;font-weight:850; }
+.rahgo-compare-page { max-width:1280px;margin:0 auto;padding:36px 20px 60px; }
+.rahgo-compare-back { display:inline-flex;align-items:center;gap:6px;color:#587799;font-size:10px;font-weight:800; }
+.rahgo-compare-page header { margin:23px 0 19px; }
+.rahgo-compare-page header > span { color:#159195;font-size:9px;font-weight:900;letter-spacing:.15em; }
+.rahgo-compare-page header h1 { margin:6px 0;color:#17375f;font-size:30px;letter-spacing:-.04em; }
+.rahgo-compare-page header p { margin:0;color:#7b8da3;font-size:10px; }
+.rahgo-compare-table-wrap { overflow:auto;border:1px solid #e0e8f2;border-radius:13px;background:#fff; }
+.rahgo-compare-table { width:100%;min-width:740px;border-collapse:collapse; }
+.rahgo-compare-table th,.rahgo-compare-table td { min-width:170px;padding:12px 13px;border-bottom:1px solid #edf1f6;border-right:1px solid #edf1f6;color:#667e99;text-align:left;font-size:9px;vertical-align:top; }
+.rahgo-compare-table thead th { background:#f5f9fe;color:#1d3e67; }
+.rahgo-compare-table thead th:first-child { min-width:135px; }
+.rahgo-compare-table thead th strong,.rahgo-compare-table thead th small,.rahgo-compare-table thead th a { display:block; }
+.rahgo-compare-table thead th strong { color:#1b3c66;font-size:11px;line-height:1.45; }
+.rahgo-compare-table thead th small { margin-top:4px;color:#8192a8;font-size:8px; }
+.rahgo-compare-table thead th a { margin-top:7px;color:#1a64bb;font-size:8px;font-weight:850; }
+.rahgo-compare-table tbody th { background:#fafcff;color:#536f8e;font-weight:850; }
+.rahgo-compare-table tbody tr:last-child th,.rahgo-compare-table tbody tr:last-child td { border-bottom:0; }
+.rahgo-compare-table td { overflow-wrap:anywhere;line-height:1.55; }
+.rahgo-admin-source-review-form .rahgo-admin-robot-confirm { display:flex;align-items:center;gap:6px;color:#697f99;font-size:8px;font-weight:750; }
+.rahgo-admin-robot-confirm input { width:auto;accent-color:#2168c3; }
+@media(max-width:640px) {
+  .rahgo-compare-page { padding:28px 12px 45px; }
+  .rahgo-compare-page header h1 { font-size:25px; }
+  .rahgo-opportunity-actions button { font-size:7px; }
+}
