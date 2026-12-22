@@ -189,7 +189,7 @@ function resolveRoute(slug: string[]): RouteInfo | null {
   }
   if (categoryNames[path]) {
     const name = categoryNames[path];
-    return { title: name, kicker: "Opportunity category", description: "Browse " + name.toLowerCase() + " from original providers. Public listings appear only after source checks and administrator approval.", notice: "No approved public listings are connected to this category yet.", section: "category" };
+    return { title: name, kicker: "Opportunity category", description: "Browse " + name.toLowerCase() + " from original providers. Public listings appear only after source checks and administrator approval.", section: "category" };
   }
   return staticPages[path] || null;
 }
