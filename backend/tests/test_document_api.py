@@ -21,7 +21,9 @@ def setup_client():
     owner=User(full_name="Document Owner",email="owner-doc@example.test",password_hash="hash",account_status="active",email_verified_at=datetime.now(timezone.utc))
     other=User(full_name="Other User",email="other-doc@example.test",password_hash="hash",account_status="active",email_verified_at=datetime.now(timezone.utc))
     db.add_all([owner,other]);db.commit()
-    app.dependency_overrides[get_db]=lambda: iter([db])
+    def override_db():
+        yield db
+    app.dependency_overrides[get_db]=override_db
     app.dependency_overrides[get_current_user]=lambda: owner
     return TestClient(app),db,owner,other
 
@@ -56,7 +58,8 @@ def test_upload_url_creates_owner_scoped_pending_document(monkeypatch):
         assert body["document"]["upload_status"]=="pending_upload"
         assert body["document"]["scan_status"]=="pending_scan"
         assert body["expires_in_seconds"]==300
-        row=db.get(ApplicationDocument,body["document"]["id"])
+        from uuid import UUID
+        row=db.get(ApplicationDocument,UUID(body["document"]["id"]))
         assert row.user_id==owner.id
     finally:
         teardown(client,db)
