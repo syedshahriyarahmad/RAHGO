@@ -53,7 +53,7 @@ def setup_draft(db: Session, *, source_approved=True):
     db.add(source)
     db.flush()
     opportunity = Opportunity(
-        title="Test research position", slug="test-research-position",
+        title="Test research position", provider_name="Official provider", slug="test-research-position",
         kind="research", country_code="PK",
         official_url="https://provider.example.org/opportunities/1",
         original_source_url="https://provider.example.org/opportunities/1",
