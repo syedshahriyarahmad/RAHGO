@@ -1,0 +1,30 @@
+{
+  "name": "rahgo-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "main": "node_modules/expo/AppEntry.js",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "export:android": "expo export --platform android",
+    "export:ios": "expo export --platform ios",
+    "doctor": "expo-doctor"
+  },
+  "dependencies": {
+    "@expo/metro-runtime": "~59.0.0",
+    "expo": "^59.0.0",
+    "expo-calendar": "~59.0.0",
+    "expo-constants": "~59.0.0",
+    "expo-document-picker": "~59.0.0",
+    "expo-notifications": "~59.0.3",
+    "expo-secure-store": "~59.0.1",
+    "expo-status-bar": "~3.0.0",
+    "react": "19.3.0",
+    "react-native": "0.89.0"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "typescript": "~5.9.2"
+  }
+}
