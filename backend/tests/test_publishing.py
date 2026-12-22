@@ -61,12 +61,17 @@ def setup_draft(db: Session, *, source_approved=True):
     )
     db.add(opportunity)
     db.flush()
-    for field in ("title", "provider", "official_url"):
+    values = {
+        "title": opportunity.title,
+        "provider": opportunity.provider_name,
+        "official_url": opportunity.official_url,
+    }
+    for field, value in values.items():
         db.add(VerificationRecord(
             opportunity_id=opportunity.id,
             source_id=source.id,
             field_name=field,
-            checked_value="Confirmed from source",
+            checked_value=value,
             evidence_url="https://provider.example.org/opportunities/1",
             result="confirmed",
         ))
