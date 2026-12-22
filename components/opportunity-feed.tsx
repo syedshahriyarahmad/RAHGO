@@ -7,7 +7,7 @@ import { ArrowUpRight, Building2, CalendarDays, CircleAlert, ExternalLink, Gradu
 type Opportunity = {
   id: string; title: string; slug: string; kind: string; subcategory?: string | null;
   country_code?: string | null; city?: string | null; description?: string | null;
-  degree_level?: string | null; funding_type?: string | null; stipend_amount?: number | string | null;
+  degree_level?: string | null; funding_type?: string | null; compensation_status?: string | null; application_fee_status?: string | null; application_fee_amount?: number | string | null; application_fee_currency?: string | null; stipend_amount?: number | string | null;
   stipend_currency?: string | null; salary_amount?: number | string | null; salary_currency?: string | null;
   deadline?: string | null; deadline_timezone?: string | null; official_url: string;
   application_url?: string | null; original_source_url: string; verification_status: string;
@@ -70,6 +70,14 @@ export function OpportunityFeed({ endpoint, label = "opportunities" }: { endpoin
             <div className="rahgo-live-facts">
               {(item.city || item.country_code) && <span><MapPin size={13}/>{[item.city,item.country_code].filter(Boolean).join(", ")}</span>}
               {item.degree_level && <span><Building2 size={13}/>{item.degree_level}</span>}
+              {item.funding_type && <span>{item.funding_type}</span>}
+              {item.compensation_status === "paid" && <span>Paid / stipend</span>}
+              {item.compensation_status === "unpaid" && <span>Unpaid (source-confirmed)</span>}
+              {item.application_fee_status === "free" && <span>Free application (source-confirmed)</span>}
+              {item.application_fee_status === "paid" && item.application_fee_amount !== null && item.application_fee_amount !== undefined && <span>Application fee: {item.application_fee_amount} {item.application_fee_currency || ""}</span>}
+              {(item.salary_amount !== null && item.salary_amount !== undefined) && <span>Salary: {item.salary_amount} {item.salary_currency || ""}</span>}
+              {(item.stipend_amount !== null && item.stipend_amount !== undefined) && <span>Stipend: {item.stipend_amount} {item.stipend_currency || ""}</span>}
+              {item.visa_sponsorship === true && <span>Visa sponsorship confirmed</span>}
               {item.deadline && <span><CalendarDays size={13}/>Deadline: {prettyDate(item.deadline,item.deadline_timezone)}</span>}
             </div>
             {item.description && <p>{item.description.slice(0,230)}{item.description.length > 230 ? "…" : ""}</p>}
@@ -125,7 +133,7 @@ export function ProgrammeFeed({ endpoint="/api/v1/programmes" }: { endpoint?: st
   if(state==="missing")return <div className="rahgo-feed-message"><CircleAlert size={18}/><div><strong>Admissions database is not connected.</strong><p>Programme records will appear when official university admission data is stored and reviewed. No fabricated tuition fees, application fees or entry requirements are displayed.</p></div></div>;
   if(state==="error")return <div className="rahgo-feed-message error"><CircleAlert size={18}/> Admission programmes could not be loaded.</div>;
   if(!items?.length)return <div className="rahgo-feed-message"><GraduationCap size={18}/><div><strong>No published admission programmes yet.</strong><p>Programme fees, deadlines and entry requirements will appear only when supported by official university evidence.</p></div></div>;
-  return <div className="rahgo-live-feed">{items.map(p=><article className="rahgo-live-card" key={p.id}><div className="rahgo-live-card-icon"><GraduationCap size={20}/></div><div className="rahgo-live-card-body"><div className="rahgo-live-card-meta"><span>{p.degree_level}</span></div><h3>{p.name}</h3><div className="rahgo-live-facts">{p.field_of_study&&<span>{p.field_of_study}</span>}{p.annual_tuition&&<span>Tuition: {p.annual_tuition} {p.tuition_currency||""}</span>}{p.application_fee&&<span>Application fee: {p.application_fee} {p.application_fee_currency||""}</span>}{p.deadline&&<span><CalendarDays size={13}/>Deadline: {prettyDate(p.deadline)}</span>}</div><div className="rahgo-live-card-links">{p.official_application_url&&<a href={p.official_application_url} target="_blank" rel="noopener noreferrer">Official application <ExternalLink size={13}/></a>}</div></div></article>)}</div>;
+  return <div className="rahgo-live-feed">{items.map(p=><article className="rahgo-live-card" key={p.id}><div className="rahgo-live-card-icon"><GraduationCap size={20}/></div><div className="rahgo-live-card-body"><div className="rahgo-live-card-meta"><span>{p.degree_level}</span></div><h3>{p.name}</h3><div className="rahgo-live-facts">{p.field_of_study&&<span>{p.field_of_study}</span>}{p.annual_tuition&&<span>Tuition: {p.annual_tuition} {p.tuition_currency||""}</span>}{p.application_fee !== null && p.application_fee !== undefined && <span>Application fee: {p.application_fee === "0" || p.application_fee === 0 ? "Free" : p.application_fee + " " + (p.application_fee_currency || "")}</span>}{p.deadline&&<span><CalendarDays size={13}/>Deadline: {prettyDate(p.deadline)}</span>}</div><div className="rahgo-live-card-links">{p.official_application_url&&<a href={p.official_application_url} target="_blank" rel="noopener noreferrer">Official application <ExternalLink size={13}/></a>}</div></div></article>)}</div>;
 }
 
 
