@@ -1,0 +1,165 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { BellRing, Bookmark, CalendarClock, CheckCircle2, CircleAlert, FileText, LoaderCircle, LogOut, RefreshCw, Search, Settings2, UserRound } from "lucide-react";
+import { studyDestinations, launchLanguages } from "@/config/platform-catalog";
+
+type Me={id:string;full_name:string;email:string;country_code?:string|null;preferred_language:string};
+type Overview={saved_opportunities:number;applications:number;reminders:number;active_alerts:number;upcoming_deadlines:number};
+type Opportunity={id:string;title:string;slug:string;kind:string;country_code?:string|null;deadline?:string|null;official_url:string};
+type Saved={saved_at:string;opportunity:Opportunity};
+type Application={id:string;opportunity_id:string;status:string;personal_deadline?:string|null;applied_at?:string|null;notes?:string|null;opportunity:Opportunity};
+type Alert={id:string;query_payload:Record<string,unknown>;frequency:string;is_active:boolean;created_at:string};
+type Profile={user_id:string;nationality_code?:string|null;education_level?:string|null;institution_name?:string|null;graduation_year?:number|null;field_of_study?:string|null;experience_years?:number|null;skills?:string[];languages?:string[];preferred_countries?:string[];discovery_preferences?:Record<string,unknown>};
+
+const statuses=["interested","planning_to_apply","preparing_documents","applied","under_review","interview","accepted","rejected","withdrawn"];
+const statusLabel=(value:string)=>value.replaceAll("_"," ").replace(/\b\w/g,letter=>letter.toUpperCase());
+
+export function UserDashboard(){
+  const router=useRouter();
+  const api=(process.env.NEXT_PUBLIC_RAHGO_API_URL||"").replace(/\/$/,"");
+  const [user,setUser]=useState<Me|null>(null);
+  const [overview,setOverview]=useState<Overview|null>(null);
+  const [tab,setTab]=useState<"Overview"|"Saved"|"Applications"|"Profile"|"Alerts">("Overview");
+  const [saved,setSaved]=useState<Saved[]>([]);
+  const [applications,setApplications]=useState<Application[]>([]);
+  const [alerts,setAlerts]=useState<Alert[]>([]);
+  const [profile,setProfile]=useState<Profile|null>(null);
+  const [name,setName]=useState("");
+  const [country,setCountry]=useState("");
+  const [language,setLanguage]=useState("en");
+  const [education,setEducation]=useState("");
+  const [institution,setInstitution]=useState("");
+  const [graduation,setGraduation]=useState("");
+  const [field,setField]=useState("");
+  const [experience,setExperience]=useState("");
+  const [skills,setSkills]=useState("");
+  const [preferredCountries,setPreferredCountries]=useState<string[]>([]);
+  const [alertQuery,setAlertQuery]=useState("");
+  const [alertFrequency,setAlertFrequency]=useState("daily");
+  const [loading,setLoading]=useState(true);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [notice,setNotice]=useState("");
+
+  const request=useCallback(async(path:string,options:RequestInit={})=>{
+    if(!api)throw new Error("RAHGO API is not configured.");
+    const response=await fetch(api+path,{...options,credentials:"include",headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})}});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(typeof data.detail==="string"?data.detail:"Request failed with HTTP "+response.status+".");
+    return data;
+  },[api]);
+
+  const load=useCallback(async()=>{
+    setLoading(true);setError("");
+    try{
+      const [me,stats]=await Promise.all([request("/api/v1/auth/me"),request("/api/v1/dashboard/overview")]);
+      setUser(me);setOverview(stats);setName(me.full_name);setCountry(me.country_code||"");setLanguage(me.preferred_language||"en");
+    }catch(e){
+      const message=e instanceof Error?e.message:"Could not load your account.";
+      if(message.toLowerCase().includes("authentication")||message.includes("401"))router.replace("/login");
+      else setError(message);
+    }finally{setLoading(false);}
+  },[request,router]);
+
+  const loadTab=useCallback(async(selected:typeof tab)=>{
+    setBusy(true);setError("");
+    try{
+      if(selected==="Saved"){const v=await request("/api/v1/users/me/saved");setSaved(v.items||[]);}
+      if(selected==="Applications"){setApplications(await request("/api/v1/applications"));}
+      if(selected==="Profile"){
+        const v=await request("/api/v1/users/me/profile");
+        setProfile(v);
+        if(v){
+          setEducation(v.education_level||"");setInstitution(v.institution_name||"");setGraduation(v.graduation_year?String(v.graduation_year):"");
+          setField(v.field_of_study||"");setExperience(v.experience_years===null||v.experience_years===undefined?"":String(v.experience_years));
+          setSkills((v.skills||[]).join(", "));setPreferredCountries(v.preferred_countries||[]);
+        }
+      }
+      if(selected==="Alerts"){const v=await request("/api/v1/users/me/alerts");setAlerts(v.items||[]);}
+    }catch(e){setError(e instanceof Error?e.message:"Could not load dashboard data.");}
+    finally{setBusy(false);}
+  },[request]);
+
+  useEffect(()=>{void load();},[load]);
+  useEffect(()=>{if(user&&tab!=="Overview")void loadTab(tab);},[user,tab,loadTab]);
+
+  const changeStatus=async(id:string,status:string)=>{
+    setBusy(true);setError("");setNotice("");
+    try{await request("/api/v1/applications/"+id,{method:"PATCH",body:JSON.stringify({status})});setNotice("Application status updated.");await loadTab("Applications");await load();}
+    catch(e){setError(e instanceof Error?e.message:"Could not update application.");}
+    finally{setBusy(false);}
+  };
+  const removeSaved=async(id:string)=>{
+    setBusy(true);setError("");
+    try{await request("/api/v1/users/me/saved/"+id,{method:"DELETE"});setNotice("Saved opportunity removed.");await loadTab("Saved");await load();}
+    catch(e){setError(e instanceof Error?e.message:"Could not remove saved opportunity.");}
+    finally{setBusy(false);}
+  };
+  const saveProfile=async(event:React.FormEvent<HTMLFormElement>)=>{
+    event.preventDefault();setBusy(true);setError("");setNotice("");
+    const payload={
+      nationality_code:country||null,education_level:education||null,institution_name:institution||null,
+      graduation_year:graduation?Number(graduation):null,field_of_study:field||null,
+      experience_years:experience?Number(experience):null,
+      skills:skills.split(",").map(v=>v.trim()).filter(Boolean),
+      preferred_countries:preferredCountries,
+    };
+    try{await request("/api/v1/users/me/profile",{method:"PATCH",body:JSON.stringify(payload)});setNotice("Profile saved.");await loadTab("Profile");}
+    catch(e){setError(e instanceof Error?e.message:"Could not save profile.");}
+    finally{setBusy(false);}
+  };
+  const createAlert=async(event:React.FormEvent<HTMLFormElement>)=>{
+    event.preventDefault();if(!alertQuery.trim()){setError("Enter a keyword or topic for this alert.");return;}
+    setBusy(true);setError("");
+    try{await request("/api/v1/users/me/alerts",{method:"POST",body:JSON.stringify({query_payload:{q:alertQuery.trim()},frequency:alertFrequency})});setAlertQuery("");setNotice("Search alert created.");await loadTab("Alerts");await load();}
+    catch(e){setError(e instanceof Error?e.message:"Could not create alert.");}
+    finally{setBusy(false);}
+  };
+  const deleteAlert=async(id:string)=>{
+    setBusy(true);
+    try{await request("/api/v1/users/me/alerts/"+id,{method:"DELETE"});setNotice("Alert deleted.");await loadTab("Alerts");await load();}
+    catch(e){setError(e instanceof Error?e.message:"Could not delete alert.");}
+    finally{setBusy(false);}
+  };
+  const logout=async()=>{
+    try{await request("/api/v1/auth/logout",{method:"POST"});}catch{}
+    router.replace("/login");
+  };
+  const deadline=(value?:string|null)=>value?new Date(value).toLocaleString():"Not provided";
+
+  if(!api)return <div className="rahgo-user-dashboard-state"><CircleAlert size={20}/><strong>Account service is not connected.</strong><p>Configure NEXT_PUBLIC_RAHGO_API_URL and deploy PostgreSQL plus the FastAPI service before using this dashboard.</p></div>;
+  if(loading)return <div className="rahgo-user-dashboard-state"><RefreshCw size={18} className="rahgo-feed-spin"/> Loading your workspace…</div>;
+  if(!user)return <div className="rahgo-user-dashboard-state"><CircleAlert size={18}/><strong>Sign in required</strong><p>{error||"Your account could not be loaded."}</p><Link href="/login">Go to login</Link></div>;
+
+  return <main className="rahgo-user-dashboard">
+    <header className="rahgo-user-dashboard-head"><div><span>YOUR RAHGO WORKSPACE</span><h1>Welcome, {user.full_name.split(" ")[0]}</h1><p>Manage opportunities, application progress and discovery preferences.</p></div><button onClick={logout}><LogOut size={14}/> Sign out</button></header>
+    <nav className="rahgo-user-tabs">{(["Overview","Saved","Applications","Profile","Alerts"] as const).map(item=><button key={item} className={tab===item?"active":""} onClick={()=>setTab(item)}>{item}</button>)}</nav>
+    {error&&<div className="rahgo-user-alert error"><CircleAlert size={15}/>{error}</div>}
+    {notice&&<div className="rahgo-user-alert success"><CheckCircle2 size={15}/>{notice}</div>}
+    {tab==="Overview"&&overview&&<section className="rahgo-user-stats">
+      {Object.entries({"Saved opportunities":overview.saved_opportunities,"Applications":overview.applications,"Upcoming deadlines":overview.upcoming_deadlines,"Open reminders":overview.reminders,"Active alerts":overview.active_alerts}).map(([label,value])=><article key={label}><span>{label}</span><strong>{value}</strong></article>)}
+      <div className="rahgo-user-quick-links"><Link href="/explore"><Search size={15}/> Explore opportunities</Link><button onClick={()=>setTab("Profile")}><Settings2 size={15}/> Complete your profile</button><button onClick={()=>setTab("Applications")}><CalendarClock size={15}/> Update application tracker</button></div>
+    </section>}
+    {tab==="Saved"&&<section className="rahgo-user-data-card"><h2>Saved opportunities</h2>{busy?<p>Loading…</p>:saved.length===0?<p>No saved opportunities yet. Browse published listings and save ones you may apply for.</p>:saved.map(item=><article className="rahgo-user-item" key={item.opportunity.id}><div><strong>{item.opportunity.title}</strong><small>{item.opportunity.kind} · {item.opportunity.country_code||"Country not specified"} · Deadline: {deadline(item.opportunity.deadline)}</small><Link href={"/opportunity/"+item.opportunity.slug}>View opportunity</Link></div><button onClick={()=>void removeSaved(item.opportunity.id)} disabled={busy}>Remove saved</button></article>)}</section>}
+    {tab==="Applications"&&<section className="rahgo-user-data-card"><h2>Application tracker</h2>{busy?<p>Loading…</p>:applications.length===0?<p>You have no application records yet. Open a saved listing and add it to your tracker.</p>:applications.map(item=><article className="rahgo-user-item" key={item.id}><div><strong>{item.opportunity.title}</strong><small>{item.opportunity.kind} · Personal deadline: {deadline(item.personal_deadline)}</small><Link href={"/opportunity/"+item.opportunity.slug}>Open listing</Link>{item.notes&&<small>{item.notes}</small>}</div><label>Status<select value={item.status} onChange={e=>void changeStatus(item.id,e.target.value)} disabled={busy}>{statuses.map(v=><option key={v} value={v}>{statusLabel(v)}</option>)}</select></label></article>)}</section>}
+    {tab==="Profile"&&<section className="rahgo-user-data-card"><div className="rahgo-user-section-heading"><UserRound size={18}/><div><h2>Profile and discovery preferences</h2><p>Optional information helps personalize opportunity discovery.</p></div></div><form className="rahgo-user-profile-form" onSubmit={saveProfile}>
+      <label>Full name<input value={name} onChange={e=>setName(e.target.value)} disabled/></label>
+      <label>Email<input value={user.email} disabled/></label>
+      <label>Country of residence<select value={country} onChange={e=>setCountry(e.target.value)}><option value="">Select country</option>{studyDestinations.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
+      <label>Preferred language<select value={language} onChange={e=>setLanguage(e.target.value)}>{launchLanguages.map(l=><option key={l.code} value={l.code}>{l.name}</option>)}</select></label>
+      <label>Education level<input value={education} onChange={e=>setEducation(e.target.value)} placeholder="e.g. Bachelor's"/></label>
+      <label>Institution<input value={institution} onChange={e=>setInstitution(e.target.value)} placeholder="University or college"/></label>
+      <label>Graduation year<input type="number" min="1950" max="2100" value={graduation} onChange={e=>setGraduation(e.target.value)}/></label>
+      <label>Field of study<input value={field} onChange={e=>setField(e.target.value)} placeholder="e.g. Cybersecurity"/></label>
+      <label>Experience in years<input type="number" min="0" max="80" step="0.5" value={experience} onChange={e=>setExperience(e.target.value)}/></label>
+      <label className="wide">Skills (comma separated)<textarea value={skills} onChange={e=>setSkills(e.target.value)} rows={3} placeholder="Python, networking, research"/></label>
+      <label className="wide">Preferred study/work countries</label>
+      <div className="rahgo-user-country-picks">{studyDestinations.map(c=><label key={c.code}><input type="checkbox" checked={preferredCountries.includes(c.code)} onChange={e=>setPreferredCountries(current=>e.target.checked?[...current,c.code]:current.filter(v=>v!==c.code))}/>{c.name}</label>)}</div>
+      <button type="submit" disabled={busy}>{busy?<LoaderCircle size={15} className="rahgo-feed-spin"/>:"Save profile"}</button>
+    </form></section>}
+    {tab==="Alerts"&&<section className="rahgo-user-data-card"><div className="rahgo-user-section-heading"><BellRing size={18}/><div><h2>Opportunity alerts</h2><p>Create alerts for keywords or opportunity topics.</p></div></div><form className="rahgo-user-alert-form" onSubmit={createAlert}><input value={alertQuery} onChange={e=>setAlertQuery(e.target.value)} placeholder="e.g. fully funded cybersecurity scholarships"/><select value={alertFrequency} onChange={e=>setAlertFrequency(e.target.value)}><option value="instant">Instant</option><option value="daily">Daily</option><option value="weekly">Weekly</option></select><button disabled={busy}>Create alert</button></form>{alerts.length===0?<p>No alerts have been created.</p>:alerts.map(alert=><article className="rahgo-user-item" key={alert.id}><div><strong>{String(alert.query_payload.q||"Custom alert")}</strong><small>{alert.frequency} · {alert.is_active?"Active":"Paused"}</small></div><button onClick={()=>void deleteAlert(alert.id)} disabled={busy}>Delete</button></article>)}</section>}
+  </main>;
+}
