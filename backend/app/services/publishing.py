@@ -89,12 +89,12 @@ def approve_and_publish(
         for row in evidence
         if row.evidence_url.startswith("https://") and row.checked_value is not None
     }
-    provider_name = None
-    if opportunity.provider_organization_id:
+    provider_name = opportunity.provider_name
+    if not provider_name and opportunity.provider_organization_id:
         from app.models import Organization
         provider = db.get(Organization, opportunity.provider_organization_id)
         provider_name = provider.name if provider else None
-    elif opportunity.university_id:
+    elif not provider_name and opportunity.university_id:
         from app.models import University
         university = db.get(University, opportunity.university_id)
         provider_name = university.name if university else None
