@@ -36,9 +36,11 @@ export function SiteHeader() {
         <nav className="nav-links" aria-label="Main navigation">
           <Link href="/">Home</Link>
           <Link href="/explore">Explore</Link>
-          <Link href="/#categories">Categories</Link>
-          <Link href="/how-it-works">How it works</Link>
-          <Link href="/organizations">For organizations</Link>
+          <Link href="/study-abroad">Study Abroad</Link>
+          <Link href="/jobs">Jobs</Link>
+          <Link href="/internships">Internships</Link>
+          <Link href="/countries">Countries</Link>
+          <Link href="/organizations">Organizations</Link>
         </nav>
 
         <div className="nav-actions">
@@ -68,9 +70,23 @@ export function SiteFooter() {
           <h2>Explore</h2>
           <Link href="/explore">All categories</Link>
           <Link href="/scholarships">Scholarships</Link>
-          <Link href="/jobs">Jobs</Link>
-          <Link href="/internships">Internships</Link>
+          <Link href="/university-admissions">University admissions</Link>
+          <Link href="/universities">Universities</Link>
+          <Link href="/countries">Countries</Link>
+          <Link href="/pakistan-jobs">Pakistan jobs</Link>
+          <Link href="/international-jobs">International jobs</Link>
+          <Link href="/pakistan-internships">Pakistan internships</Link>
+          <Link href="/international-internships">International internships</Link>
+          <Link href="/remote-internships">Remote internships</Link>
           <Link href="/remote-jobs">Remote opportunities</Link>
+          <Link href="/fellowships">Fellowships</Link>
+          <Link href="/grants">Grants</Link>
+          <Link href="/research">Research</Link>
+          <Link href="/competitions">Competitions</Link>
+          <Link href="/conferences">Conferences</Link>
+          <Link href="/volunteering">Volunteering</Link>
+          <Link href="/courses">Courses</Link>
+          <Link href="/exchange-programmes">Exchange programmes</Link>
         </div>
 
         <div className="rahgo-footer-column">
