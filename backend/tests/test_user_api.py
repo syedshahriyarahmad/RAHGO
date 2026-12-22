@@ -147,6 +147,8 @@ def test_profile_and_dashboard_are_account_scoped():
         app.dependency_overrides[get_current_user] = lambda: other
         empty_profile = client.get("/api/v1/users/me/profile")
         assert empty_profile.status_code == 200
-        assert empty_profile.json() is None
+        assert empty_profile.json()["user_id"] == str(other.id)
+        assert empty_profile.json()["country_code"] is None
+        assert empty_profile.json()["preferred_language"] == "en"
     finally:
         teardown_client(client, session)
