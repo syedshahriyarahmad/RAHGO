@@ -139,6 +139,7 @@ export function AuthForms({ mode, verificationToken = "" }: { mode: AuthMode; ve
         </>}
         {mode==="forgot-password"&&<label className="auth-field"><span>Email address</span><input required type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" disabled={disabled}/></label>}
         {mode==="verify-email"&&<>
+          <label className="auth-field"><span>Email address (for resending)</span><input type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" disabled={disabled}/></label>
           <label className="auth-field"><span>Verification token</span><input required value={token} onChange={e=>setToken(e.target.value)} placeholder="Paste the token from your email link" disabled={disabled}/></label>
           <button type="button" className="rahgo-auth-resend" onClick={resend} disabled={disabled}>Resend verification email</button>
         </>}
