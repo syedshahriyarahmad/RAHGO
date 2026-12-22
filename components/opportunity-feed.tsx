@@ -86,10 +86,61 @@ function prettyDate(value?: string | null, zone?: string | null) {
   return zone ? formatted + " (" + zone + ")" : formatted;
 }
 
+
+export function OpportunityActions({ item }: { item: Opportunity }) {
+  const [message,setMessage]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [needsLogin,setNeedsLogin]=useState(false);
+  const base=(process.env.NEXT_PUBLIC_RAHGO_API_URL||"").replace(/\/$/,"");
+
+  const send=async(path:string,body?:Record<string,unknown>)=>{
+    if(!base){setMessage("Account service is not connected.");return;}
+    setBusy(true);setMessage("");setNeedsLogin(false);
+    try{
+      const response=await fetch(base+path,{
+        method:"POST",credentials:"include",
+        headers:{"Content-Type":"application/json","Accept":"application/json"},
+        ...(body?{body:JSON.stringify(body)}:{}),
+      });
+      const data=await response.json().catch(()=>({}));
+      if(response.status===401){setNeedsLogin(true);throw new Error("Sign in to use this feature.");}
+      if(!response.ok)throw new Error(typeof data.detail==="string"?data.detail:"The action could not be completed.");
+      setMessage(typeof data.message==="string"?data.message:"Saved.");
+    }catch(error){setMessage(error instanceof Error?error.message:"Network error.");}
+    finally{setBusy(false);}
+  };
+
+  const share=async()=>{
+    const url=typeof window!=="undefined"?window.location.origin+"/opportunity/"+item.slug:"";
+    try{
+      if(navigator.share)await navigator.share({title:item.title,url});
+      else{await navigator.clipboard.writeText(url);setMessage("Opportunity link copied.");}
+    }catch(error){if(error instanceof Error&&error.name!=="AbortError")setMessage("Could not share this link.");}
+  };
+  const report=async()=>{
+    const description=window.prompt("Describe the incorrect information or issue (at least 10 characters):");
+    if(!description)return;
+    const reportType=window.prompt("Issue type: incorrect_information, expired_deadline, broken_application_link, eligibility_error, duplicate, fraud_or_scam, other","incorrect_information");
+    if(!reportType)return;
+    const allowed=["incorrect_information","expired_deadline","broken_application_link","eligibility_error","duplicate","fraud_or_scam","other"];
+    if(!allowed.includes(reportType)){setMessage("Choose one of the listed report types.");return;}
+    await send("/api/v1/opportunities/"+item.id+"/report",{report_type:reportType,description});
+  };
+
+  return <div className="rahgo-opportunity-actions">
+    <button onClick={()=>void send("/api/v1/users/me/saved/"+item.id)} disabled={busy}><Bookmark size={13}/> Save</button>
+    <button onClick={()=>void send("/api/v1/applications",{opportunity_id:item.id,status:"interested"})} disabled={busy}><CalendarDays size={13}/> Track application</button>
+    <button onClick={share}><ExternalLink size={13}/> Share</button>
+    <button onClick={report}><CircleAlert size={13}/> Report</button>
+    {message&&<span className="rahgo-opportunity-action-message">{message}{needsLogin&&<> <Link href="/login">Log in</Link></>}</span>}
+  </div>;
+}
+
 export function OpportunityFeed({ endpoint, label = "opportunities" }: { endpoint: string; label?: string }) {
   const [data, setData] = useState<PageResponse<Opportunity> | null>(null);
   const [state, setState] = useState<"checking" | "missing-config" | "loading" | "ready" | "error">("checking");
   const [error, setError] = useState("");
+  const [selectedIds,setSelectedIds]=useState<string[]>([]);
 
   const url = useMemo(() => apiUrl(endpoint), [endpoint]);
 
@@ -118,7 +169,7 @@ export function OpportunityFeed({ endpoint, label = "opportunities" }: { endpoin
 
   return (
     <div className="rahgo-live-feed" aria-live="polite">
-      <div className="rahgo-feed-count">{data.total.toLocaleString()} published record{data.total === 1 ? "" : "s"}</div>
+      <div className="rahgo-feed-toolbar"><div className="rahgo-feed-count">{data.total.toLocaleString()} published record{data.total === 1 ? "" : "s"}</div>{selectedIds.length>0&&<div className="rahgo-compare-selection"><span>{selectedIds.length} selected</span>{selectedIds.length>=2&&<Link href={"/compare?"+selectedIds.slice(0,3).map(id=>"ids="+encodeURIComponent(id)).join("&")}>Compare selected <ArrowUpRight size={13}/></Link>}</div>}</div>
       {data.items.map(item => (
         <article className="rahgo-live-card" key={item.id}>
           <div className="rahgo-live-card-icon"><GraduationCap size={20}/></div>
@@ -140,6 +191,8 @@ export function OpportunityFeed({ endpoint, label = "opportunities" }: { endpoin
               {item.deadline && <span><CalendarDays size={13}/>Deadline: {prettyDate(item.deadline,item.deadline_timezone)}</span>}
             </div>
             {item.description && <p>{item.description.slice(0,230)}{item.description.length > 230 ? "…" : ""}</p>}
+            <label className="rahgo-compare-check"><input type="checkbox" checked={selectedIds.includes(item.id)} onChange={e=>setSelectedIds(current=>e.target.checked?(current.length<3?[...current,item.id]:current):current.filter(id=>id!==item.id))} disabled={!selectedIds.includes(item.id)&&selectedIds.length>=3}/> Compare</label>
+            <OpportunityActions item={item}/>
             <div className="rahgo-live-card-links">
               <Link href={"/opportunity/" + item.slug}>View details <ArrowUpRight size={14}/></Link>
               <a href={item.original_source_url} target="_blank" rel="noopener noreferrer">Original source <ExternalLink size={13}/></a>
@@ -344,7 +397,8 @@ export function OpportunityDetailFeed({ slug }: { slug: string }) {
         {fact("Verification status",item.verification_status)}
         {fact("Last checked",item.last_checked_at?prettyDate(item.last_checked_at):null)}
         {fact("Last verified",item.last_verified_at?prettyDate(item.last_verified_at):null)}
-      </div><div className="rahgo-live-card-links"><a href={item.original_source_url} target="_blank" rel="noopener noreferrer">Original source <ExternalLink size={13}/></a><a href={item.official_url} target="_blank" rel="noopener noreferrer">Official provider page <ExternalLink size={13}/></a></div></section>
+      </div><OpportunityActions item={item}/>
+      <div className="rahgo-live-card-links"><a href={item.original_source_url} target="_blank" rel="noopener noreferrer">Original source <ExternalLink size={13}/></a><a href={item.official_url} target="_blank" rel="noopener noreferrer">Official provider page <ExternalLink size={13}/></a></div></section>
       {item.application_url&&<section className="rahgo-detail-apply"><div><strong>Continue with the official provider</strong><p>RAHGO does not submit applications on your behalf.</p></div><a href={item.application_url} target="_blank" rel="noopener noreferrer">Open application <ExternalLink size={14}/></a></section>}
     </article>
   );
