@@ -177,3 +177,15 @@ Accordingly, distinguish:
 4. Accepted — end-to-end behavior has been tested, including security and failure cases.
 
 No feature should be labelled complete until its required level is proven. Do not insert fake opportunity or university records to make the interface look populated.
+
+
+## 22 December 2026 — homepage and public-flow update from supplied Complete Website Flow
+
+- Replaced the six homepage category cards with the requested core set: Scholarships, Admissions, Jobs, Internships, Research, and Fellowships & Grants.
+- The homepage latest-opportunities area now mounts the existing API-backed OpportunityFeed and requests up to four published records. It shows actual source-backed records only when the FastAPI API is configured; without the API URL it displays the existing explicit connection warning. No sample records or invented deadlines were added.
+- Updated the desktop header to keep Home, Explore, Study Abroad, Jobs and Internships prominent, with secondary discovery routes grouped under More.
+- Added a dedicated mobile hamburger menu with public navigation links; CSS keeps the existing reduced-motion and responsive behavior.
+- Added route aliases for /admissions, /jobs/pakistan, /jobs/international, /internships/pakistan and /internships/international in the catch-all public category route. The canonical detailed route names remain available.
+- The homepage retains the concise hero, 3D globe artwork, popular searches, how-it-works steps, AI discovery explanation, CTA and footer.
+- This is a frontend route and presentation integration. The production API and database remain unconfigured in Vercel, so the homepage cannot display live records until NEXT_PUBLIC_RAHGO_API_URL points to a deployed FastAPI service with published, reviewed database records.
+- Student account, documents, admin and organization functionality must continue to be evaluated against backend connection and authorization; UI visibility is not evidence of production connectivity.
