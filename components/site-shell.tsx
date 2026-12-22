@@ -39,8 +39,17 @@ export function SiteHeader() {
           <Link href="/study-abroad">Study Abroad</Link>
           <Link href="/jobs">Jobs</Link>
           <Link href="/internships">Internships</Link>
-          <Link href="/countries">Countries</Link>
-          <Link href="/organizations">Organizations</Link>
+          <details className="rahgo-nav-more">
+            <summary>More</summary>
+            <div className="rahgo-nav-more-menu">
+              <Link href="/scholarships">Scholarships</Link>
+              <Link href="/universities">Universities</Link>
+              <Link href="/research">Research</Link>
+              <Link href="/fellowships">Fellowships &amp; grants</Link>
+              <Link href="/countries">Countries</Link>
+              <Link href="/organizations">Organizations</Link>
+            </div>
+          </details>
         </nav>
 
         <div className="nav-actions">
