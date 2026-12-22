@@ -1537,3 +1537,127 @@ img, svg { max-width: 100%; }
 @media(max-width:680px) {
   .rahgo-auth-client-heading h2 { font-size:19px; }
 }
+
+
+/* Dedicated Super Admin console */
+.rahgo-admin-login-page { min-height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:24px;padding:34px 18px;background:radial-gradient(circle at 15% 10%,rgba(26,103,200,.09),transparent 35%),linear-gradient(145deg,#f6f9fe,#eef4fa); }
+.rahgo-admin-back { align-self:flex-start;max-width:460px;width:100%;margin:0 auto;color:#57718f;font-size:11px;font-weight:750; }
+.rahgo-admin-login { width:min(100%,460px);display:grid;gap:17px;padding:30px;border:1px solid #dce6f2;border-radius:18px;background:#fff;box-shadow:0 24px 70px rgba(23,55,99,.09); }
+.rahgo-admin-login-badge { display:grid;place-items:center;width:50px;height:50px;border-radius:15px;background:#e8f2ff;color:#2167bf; }
+.rahgo-admin-overline { color:#268f94;font-size:9px;font-weight:900;letter-spacing:.15em; }
+.rahgo-admin-login h1 { margin:6px 0;color:#17375f;font-size:26px;letter-spacing:-.04em; }
+.rahgo-admin-login p { margin:0;color:#71839a;font-size:11px;line-height:1.65; }
+.rahgo-admin-login form { display:grid;gap:13px; }
+.rahgo-admin-login form label { display:grid;gap:6px;color:#425b7b;font-size:10px;font-weight:800; }
+.rahgo-admin-login input { width:100%;height:42px;padding:0 12px;border:1px solid #d9e3ef;border-radius:9px;background:#fbfdff;color:#243f64;font-size:12px;outline:none; }
+.rahgo-admin-login input:focus { border-color:#8ab1e3;box-shadow:0 0 0 3px rgba(40,108,197,.1); }
+.rahgo-admin-login input:disabled { background:#f1f4f8;color:#a0acbb;cursor:not-allowed; }
+.rahgo-admin-login form button { display:flex;align-items:center;justify-content:center;gap:8px;height:44px;border:0;border-radius:10px;background:#185eb8;color:white;font-size:11px;font-weight:850; }
+.rahgo-admin-login form button:hover:not(:disabled) { background:#114b96; }
+.rahgo-admin-login form button:disabled { opacity:.55;cursor:not-allowed; }
+.rahgo-admin-login > small { color:#8a9aae;font-size:9px;text-align:center; }
+.rahgo-admin-login-page footer { color:#94a2b3;font-size:9px; }
+.rahgo-admin-config-warning,.rahgo-admin-error { display:flex;align-items:flex-start;gap:9px;padding:11px 12px;border:1px solid #efdbb5;border-radius:9px;background:#fff9ee;color:#8a6934;font-size:10px;line-height:1.6; }
+.rahgo-admin-error { border-color:#f0d0ca;background:#fff6f4;color:#a44d40; }
+.rahgo-admin-spin { animation:rahgo-feed-spin 1.3s linear infinite; }
+.rahgo-admin-app { min-height:100vh;display:grid;grid-template-columns:236px minmax(0,1fr);background:#f4f7fb;color:#263f60; }
+.rahgo-admin-sidebar { position:sticky;top:0;display:flex;flex-direction:column;min-height:100vh;padding:20px 14px;background:#102a4d;color:#e9f1fb; }
+.rahgo-admin-brand { display:flex;align-items:center;gap:10px;padding:2px 9px 25px;color:#fff; }
+.rahgo-admin-brand > span { display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:linear-gradient(140deg,#1c70d1,#19a8a0);font-size:20px;font-weight:950; }
+.rahgo-admin-brand strong,.rahgo-admin-brand small { display:block; }
+.rahgo-admin-brand strong { font-size:14px;letter-spacing:.08em; }
+.rahgo-admin-brand small { margin-top:2px;color:#8aa7ca;font-size:8px;font-weight:850;letter-spacing:.13em; }
+.rahgo-admin-sidebar-label { padding:0 10px 9px;color:#7895b8;font-size:8px;font-weight:900;letter-spacing:.14em; }
+.rahgo-admin-sidebar > button { display:flex;align-items:center;gap:10px;width:100%;padding:10px;border:0;border-radius:8px;background:transparent;color:#afc2db;text-align:left;font-size:10px;font-weight:750; }
+.rahgo-admin-sidebar > button:hover,.rahgo-admin-sidebar > button.active { background:#1c416d;color:#fff; }
+.rahgo-admin-sidebar > button.active { box-shadow:inset 3px 0 #2cc0b5; }
+.rahgo-admin-sidebar-bottom { display:grid;gap:5px;margin-top:auto;padding:14px 10px 2px;border-top:1px solid rgba(205,223,244,.13); }
+.rahgo-admin-sidebar-bottom small { overflow-wrap:anywhere;color:#a8bdd7;font-size:9px; }
+.rahgo-admin-sidebar-bottom button { display:flex;align-items:center;gap:7px;margin-top:7px;padding:8px 0;border:0;background:transparent;color:#fff;text-align:left;font-size:10px; }
+.rahgo-admin-main { min-width:0;padding:26px clamp(18px,3vw,38px) 42px; }
+.rahgo-admin-topbar { display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px;padding-bottom:18px;border-bottom:1px solid #e0e8f1; }
+.rahgo-admin-topbar > div:first-child > span { color:#7c91aa;font-size:8px;font-weight:900;letter-spacing:.14em; }
+.rahgo-admin-topbar h1 { margin:5px 0 0;color:#19385f;font-size:24px;letter-spacing:-.04em; }
+.rahgo-admin-top-actions { display:flex;align-items:center;gap:10px; }
+.rahgo-admin-top-actions button { display:flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid #dce5ef;border-radius:8px;background:#fff;color:#546f8f;font-size:9px;font-weight:800; }
+.rahgo-admin-mfa { padding:6px 9px;border-radius:999px;background:#fff3e3;color:#9a6a2b;font-size:8px;font-weight:900; }
+.rahgo-admin-mfa.on { background:#e9f8ef;color:#247a50; }
+.rahgo-admin-mfa-banner { display:flex;align-items:center;gap:12px;margin-bottom:18px;padding:13px 15px;border:1px solid #ead7ad;border-radius:11px;background:#fffbf2;color:#896932; }
+.rahgo-admin-mfa-banner > svg { flex:0 0 auto; }
+.rahgo-admin-mfa-banner div { flex:1; }
+.rahgo-admin-mfa-banner strong { display:block;font-size:10px; }
+.rahgo-admin-mfa-banner p { margin:3px 0 0;font-size:9px; }
+.rahgo-admin-mfa-banner button,.rahgo-admin-mfa-setup button { padding:8px 11px;border:0;border-radius:8px;background:#185eb8;color:#fff;font-size:9px;font-weight:850; }
+.rahgo-admin-mfa-setup { display:grid;gap:9px;margin-bottom:18px;padding:16px;border:1px solid #cbdcf0;border-radius:11px;background:#fff; }
+.rahgo-admin-mfa-setup strong { color:#183c67;font-size:11px; }
+.rahgo-admin-mfa-setup code { overflow-wrap:anywhere;padding:10px;border-radius:7px;background:#f0f5fb;color:#1857a7;font-size:12px; }
+.rahgo-admin-mfa-setup label { display:grid;gap:5px;color:#607894;font-size:9px;font-weight:800; }
+.rahgo-admin-mfa-setup input { max-width:220px;padding:8px;border:1px solid #d8e3f0;border-radius:7px; }
+.rahgo-admin-alert { display:flex;align-items:flex-start;gap:8px;margin-bottom:12px;padding:10px 12px;border-radius:8px;font-size:10px;line-height:1.5; }
+.rahgo-admin-alert.error { background:#fff2ef;color:#a4483c; }
+.rahgo-admin-alert.success { background:#edf9f2;color:#237749; }
+.rahgo-admin-stats { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px; }
+.rahgo-admin-stats article { display:grid;gap:8px;min-height:85px;padding:16px;border:1px solid #e1e9f2;border-radius:12px;background:#fff; }
+.rahgo-admin-stats span { color:#8494a8;font-size:9px;font-weight:800; }
+.rahgo-admin-stats strong { color:#1a3d68;font-size:24px;font-variant-numeric:tabular-nums;letter-spacing:-.04em; }
+.rahgo-admin-card { min-width:0;padding:18px;border:1px solid #e0e8f2;border-radius:13px;background:#fff; }
+.rahgo-admin-card-head { display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px; }
+.rahgo-admin-card-head h2 { margin:0;color:#1b3c67;font-size:14px; }
+.rahgo-admin-card-head span { color:#8b9bae;font-size:9px; }
+.rahgo-admin-queue-layout { display:grid;grid-template-columns:minmax(260px,.8fr) minmax(0,1.2fr);gap:14px;align-items:start; }
+.rahgo-admin-queue-row { display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:11px 9px;border:0;border-top:1px solid #edf1f6;background:#fff;text-align:left; }
+.rahgo-admin-queue-row:hover,.rahgo-admin-queue-row.selected { background:#f5f9ff; }
+.rahgo-admin-queue-row span:first-child { display:grid;gap:4px;min-width:0; }
+.rahgo-admin-queue-row strong { overflow:hidden;color:#27486f;font-size:10px;text-overflow:ellipsis;white-space:nowrap; }
+.rahgo-admin-queue-row small { color:#8b9cb1;font-size:8px; }
+.rahgo-admin-pending-label { flex:0 0 auto;padding:4px 6px;border-radius:999px;background:#fff4e5;color:#9c742e;font-size:7px;font-weight:900; }
+.rahgo-admin-empty-review,.rahgo-admin-panel-state { display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;min-height:230px;color:#8091a7;text-align:center;font-size:10px; }
+.rahgo-admin-empty-review strong,.rahgo-admin-panel-state strong { color:#27486f;font-size:12px; }
+.rahgo-admin-empty-review p,.rahgo-admin-panel-state p { max-width:420px;margin:0;color:#8292a7;font-size:10px;line-height:1.65; }
+.rahgo-admin-panel-state a { color:#1e66c0;font-weight:850; }
+.rahgo-admin-source-links { display:flex;flex-wrap:wrap;gap:13px;margin:12px 0 18px; }
+.rahgo-admin-source-links a,.rahgo-admin-data-row a { display:inline-flex;align-items:center;gap:5px;color:#1f65bc;font-size:9px;font-weight:800; }
+.rahgo-admin-card > p { color:#6f8198;font-size:10px;line-height:1.7; }
+.rahgo-admin-card > h3 { margin:18px 0 8px;color:#24456e;font-size:11px; }
+.rahgo-admin-evidence-row { display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid #edf1f6; }
+.rahgo-admin-evidence-row > span:first-child { display:grid;gap:3px; }
+.rahgo-admin-evidence-row strong { color:#385777;font-size:9px; }
+.rahgo-admin-evidence-row small { color:#8a99ac;font-size:8px; }
+.rahgo-admin-evidence-row > span:nth-child(2) { font-size:8px;font-weight:900;text-transform:uppercase; }
+.evidence-confirmed { color:#17824f; }.evidence-pending,.evidence-needs_review { color:#98712f; }.evidence-failed { color:#b14e42; }
+.rahgo-admin-evidence-form { display:grid;gap:9px;margin-top:17px;padding:13px;border:1px solid #e5edf5;border-radius:10px;background:#f9fbfe; }
+.rahgo-admin-evidence-form > strong { color:#26486f;font-size:10px; }
+.rahgo-admin-form-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px; }
+.rahgo-admin-form-grid label { display:grid;gap:4px;color:#71849d;font-size:8px;font-weight:800; }
+.rahgo-admin-form-grid input,.rahgo-admin-form-grid select,.rahgo-admin-source-review-form input { min-width:0;width:100%;height:34px;padding:0 9px;border:1px solid #dce5ef;border-radius:7px;background:#fff;color:#314f72;font-size:9px; }
+.rahgo-admin-evidence-form button,.rahgo-admin-source-review-form button { width:fit-content;padding:8px 10px;border:0;border-radius:7px;background:#edf4fd;color:#1c5daf;font-size:9px;font-weight:850; }
+.rahgo-admin-review-actions,.rahgo-admin-inline-actions { display:flex;flex-wrap:wrap;gap:8px;margin-top:14px; }
+.rahgo-admin-review-actions button,.rahgo-admin-inline-actions button { display:inline-flex;align-items:center;gap:6px;padding:8px 10px;border:0;border-radius:7px;background:#edf5ff;color:#195cae;font-size:9px;font-weight:850; }
+.rahgo-admin-review-actions button.primary { background:#185eb8;color:#fff; }
+.rahgo-admin-review-actions button.danger,.rahgo-admin-inline-actions button.danger { background:#fff0ed;color:#ac4b3f; }
+.rahgo-admin-review-actions button:disabled,.rahgo-admin-inline-actions button:disabled { opacity:.5;cursor:not-allowed; }
+.rahgo-admin-data-row { display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 0;border-top:1px solid #edf1f6; }
+.rahgo-admin-data-row > div:first-child { display:grid;gap:5px;min-width:0; }
+.rahgo-admin-data-row strong { color:#28496f;font-size:10px; }
+.rahgo-admin-data-row small { color:#8797aa;font-size:8px; }
+.rahgo-admin-source-review-form { display:grid;grid-template-columns:minmax(160px,1fr) minmax(160px,1fr) auto;gap:7px;max-width:640px;width:100%; }
+.rahgo-admin-source-review-form button { white-space:nowrap; }
+@media(max-width:1020px) {
+  .rahgo-admin-app { grid-template-columns:205px minmax(0,1fr); }
+  .rahgo-admin-stats { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .rahgo-admin-queue-layout { grid-template-columns:1fr; }
+}
+@media(max-width:700px) {
+  .rahgo-admin-app { grid-template-columns:1fr; }
+  .rahgo-admin-sidebar { position:relative;min-height:auto;padding:12px; }
+  .rahgo-admin-brand { padding-bottom:12px; }
+  .rahgo-admin-sidebar-label,.rahgo-admin-sidebar-bottom { display:none; }
+  .rahgo-admin-sidebar > button { display:inline-flex;width:auto;margin:3px;padding:8px; }
+  .rahgo-admin-sidebar { flex-direction:row;align-items:center;flex-wrap:wrap; }
+  .rahgo-admin-main { padding:18px 13px 30px; }
+  .rahgo-admin-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .rahgo-admin-topbar { align-items:flex-start;flex-direction:column; }
+  .rahgo-admin-source-review-form { grid-template-columns:1fr; }
+  .rahgo-admin-data-row { align-items:flex-start;flex-direction:column; }
+  .rahgo-admin-form-grid { grid-template-columns:1fr; }
+}
