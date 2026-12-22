@@ -7,6 +7,7 @@ from pydantic import AnyHttpUrl, BaseModel, Field
 
 class AdminOpportunityCreate(BaseModel):
     title: str = Field(min_length=4, max_length=320)
+    provider_name: str = Field(min_length=2, max_length=240)
     slug: str = Field(min_length=4, max_length=360, pattern="^[a-z0-9]+(?:-[a-z0-9]+)*$")
     kind: str = Field(pattern="^(scholarship|admission|job|internship|fellowship|grant|research|competition|conference|volunteering|course|exchange|other)$")
     source_id: UUID
