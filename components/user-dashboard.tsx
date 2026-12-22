@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ChangeEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BellRing, Bookmark, CalendarClock, CheckCircle2, CircleAlert, FileText, LoaderCircle, LogOut, RefreshCw, Search, Settings2, UserRound, Download, Trash2, ShieldCheck } from "lucide-react";
@@ -105,7 +105,7 @@ export function UserDashboard(){
     catch(e){setError(e instanceof Error?e.message:"Could not remove saved opportunity.");}
     finally{setBusy(false);}
   };
-  const saveProfile=async(event:React.FormEvent<HTMLFormElement>)=>{
+  const saveProfile=async(event:FormEvent<HTMLFormElement>)=>{
     event.preventDefault();setBusy(true);setError("");setNotice("");
     const payload={
       country_code:country||null,preferred_language:language,nationality_code:profile?.nationality_code||null,education_level:education||null,institution_name:institution||null,
@@ -132,7 +132,7 @@ export function UserDashboard(){
     finally{setBusy(false);}
   };
 
-  const uploadDocument=async(event:React.ChangeEvent<HTMLInputElement>)=>{
+  const uploadDocument=async(event:ChangeEvent<HTMLInputElement>)=>{
     const file=event.target.files?.[0];
     event.target.value="";
     if(!file)return;
