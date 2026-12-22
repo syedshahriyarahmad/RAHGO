@@ -24,7 +24,7 @@ export function UserDashboard(){
   const api=(process.env.NEXT_PUBLIC_RAHGO_API_URL||"").replace(/\/$/,"");
   const [user,setUser]=useState<Me|null>(null);
   const [overview,setOverview]=useState<Overview|null>(null);
-  const [tab,setTab]=useState<"Overview"|"Saved"|"Applications"|"Profile"|"Alerts">("Overview");
+  const [tab,setTab]=useState<"Overview"|"Saved"|"Applications"|"Documents"|"Profile"|"Alerts"|"Notifications">("Overview");
   const [saved,setSaved]=useState<Saved[]>([]);
   const [applications,setApplications]=useState<Application[]>([]);
   const [alerts,setAlerts]=useState<Alert[]>([]);
