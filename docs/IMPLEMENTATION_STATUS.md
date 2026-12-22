@@ -112,3 +112,8 @@ Phase 2 design acceptance and Phase 3 deployment/CI foundation should be complet
 - Registration/login and backend services remain outside this homepage-only revision. They are still previews; do not enter real credentials.
 - The homepage search sends query/category parameters to `/search`, but live filtering is not connected yet.
 - The deployment must be built and route-tested before the new homepage is marked production-ready.
+
+- Professional homepage design revision deployment: `dpl_DbapydtqPcHyqrENuTqwQsB4ZMQi`, state READY, production alias `https://rahgo.vercel.app`. Vercel build compiled and completed deployment.
+- Production smoke checks returned HTTP 200 for `/`, `/search?q=Remote%20Jobs&category=remote-jobs`, `/explore`, `/scholarships`, `/jobs`, `/internships`, `/fellowships`, `/grants`, `/remote-jobs`, `/how-it-works`, `/organizations`, `/register` and `/login`; an unknown route returned HTTP 404.
+- Homepage checks confirmed the requested brand headline, all ten sections, exactly six category cards, the search keyword input and category selector, and the honest no-records state.
+- The production install continues to report 2 dependency vulnerabilities (1 moderate, 1 high). Package/advisory identifiers still need a detailed npm audit; they are not marked fixed.
