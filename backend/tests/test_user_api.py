@@ -1,0 +1,152 @@
+from __future__ import annotations
+
+import uuid
+
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
+
+from app.auth_api import get_current_user
+from app.database import get_db
+from app.main import app
+from app.models import Base, Opportunity, User
+
+
+def build_client():
+    engine = create_engine(
+        "sqlite+pysqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    session = Session(engine)
+    user = User(
+        full_name="Workspace User",
+        email="workspace@example.test",
+        password_hash="argon2-test-hash",
+        account_status="active",
+    )
+    other_user = User(
+        full_name="Other User",
+        email="other@example.test",
+        password_hash="argon2-test-hash",
+        account_status="active",
+    )
+    session.add_all([user, other_user])
+    session.flush()
+    published = Opportunity(
+        title="Verified opportunity",
+        slug="verified-opportunity",
+        kind="scholarship",
+        official_url="https://provider.example.org/opportunity",
+        original_source_url="https://provider.example.org/opportunity",
+        publication_status="published",
+        verification_status="verified",
+        application_fee_status="unknown",
+        compensation_status="unknown",
+    )
+    draft = Opportunity(
+        title="Private draft",
+        slug="private-draft",
+        kind="job",
+        official_url="https://provider.example.org/draft",
+        original_source_url="https://provider.example.org/draft",
+        publication_status="pending_review",
+        verification_status="unverified",
+        application_fee_status="unknown",
+        compensation_status="unknown",
+    )
+    session.add_all([published, draft])
+    session.commit()
+
+    def override_db():
+        yield session
+
+    def override_user():
+        return user
+
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = override_user
+    return TestClient(app), session, user, other_user, published, draft
+
+
+def teardown_client(client, session):
+    client.close()
+    session.close()
+    app.dependency_overrides.clear()
+
+
+def test_user_can_save_only_published_opportunities():
+    client, session, user, other, published, draft = build_client()
+    try:
+        ok = client.post(f"/api/v1/users/me/saved/{published.id}")
+        assert ok.status_code == 201
+        blocked = client.post(f"/api/v1/users/me/saved/{draft.id}")
+        assert blocked.status_code == 404
+        listing = client.get("/api/v1/users/me/saved")
+        assert listing.status_code == 200
+        assert listing.json()["total"] == 1
+        assert listing.json()["items"][0]["opportunity"]["slug"] == "verified-opportunity"
+    finally:
+        teardown_client(client, session)
+
+
+def test_application_tracker_requires_published_record_and_scopes_owner():
+    client, session, user, other, published, draft = build_client()
+    try:
+        blocked = client.post("/api/v1/applications", json={"opportunity_id": str(draft.id)})
+        assert blocked.status_code == 404
+
+        created = client.post("/api/v1/applications", json={"opportunity_id": str(published.id), "status": "planning_to_apply"})
+        assert created.status_code == 201
+        application_id = created.json()["id"]
+        assert created.json()["status"] == "planning_to_apply"
+
+        # A different signed-in account cannot read or update this application.
+        app.dependency_overrides[get_current_user] = lambda: other
+        hidden = client.patch(f"/api/v1/applications/{application_id}", json={"status": "accepted"})
+        assert hidden.status_code == 404
+        listed = client.get("/api/v1/applications")
+        assert listed.status_code == 200
+        assert listed.json() == []
+    finally:
+        teardown_client(client, session)
+
+
+def test_profile_and_dashboard_are_account_scoped():
+    client, session, user, other, published, draft = build_client()
+    try:
+        updated = client.patch("/api/v1/users/me/profile", json={
+            "nationality_code": "PK",
+            "education_level": "Bachelor",
+            "field_of_study": "Computer Science",
+            "skills": ["Python", "Security"],
+        })
+        # Country code validation means the reference row must exist first.
+        assert updated.status_code == 422
+
+        from app.models import Country
+        session.add(Country(country_code="PK", name="Pakistan", region="Asia"))
+        session.commit()
+        updated = client.patch("/api/v1/users/me/profile", json={
+            "nationality_code": "PK",
+            "education_level": "Bachelor",
+            "field_of_study": "Computer Science",
+            "skills": ["Python", "Security"],
+        })
+        assert updated.status_code == 200
+        assert updated.json()["user_id"] == str(user.id)
+
+        saved = client.post(f"/api/v1/users/me/saved/{published.id}")
+        assert saved.status_code == 201
+        overview = client.get("/api/v1/dashboard/overview")
+        assert overview.status_code == 200
+        assert overview.json()["saved_opportunities"] == 1
+
+        app.dependency_overrides[get_current_user] = lambda: other
+        empty_profile = client.get("/api/v1/users/me/profile")
+        assert empty_profile.status_code == 200
+        assert empty_profile.json() is None
+    finally:
+        teardown_client(client, session)
