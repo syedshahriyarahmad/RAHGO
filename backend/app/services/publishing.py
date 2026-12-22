@@ -89,6 +89,31 @@ def approve_and_publish(
         for row in evidence
         if row.evidence_url.startswith("https://") and row.checked_value is not None
     }
+    provider_name = None
+    if opportunity.provider_organization_id:
+        from app.models import Organization
+        provider = db.get(Organization, opportunity.provider_organization_id)
+        provider_name = provider.name if provider else None
+    elif opportunity.university_id:
+        from app.models import University
+        university = db.get(University, opportunity.university_id)
+        provider_name = university.name if university else None
+    actual_required_values = {
+        "title": opportunity.title,
+        "provider": provider_name,
+        "official_url": opportunity.official_url,
+    }
+    for field_name, actual_value in actual_required_values.items():
+        matching = [
+            row for row in evidence
+            if row.field_name == field_name
+            and row.evidence_url.startswith("https://")
+            and row.checked_value is not None
+            and actual_value is not None
+            and row.checked_value.strip() == str(actual_value).strip()
+        ]
+        if not matching:
+            confirmed_fields.discard(field_name)
     required_fields = {"title", "provider", "official_url"}
     if not required_fields.issubset(confirmed_fields):
         missing = sorted(required_fields - confirmed_fields)
@@ -106,8 +131,20 @@ def approve_and_publish(
         "visa_sponsorship": opportunity.visa_sponsorship is not None,
     }
     for field_name, populated in conditional_fields.items():
-        if populated and field_name not in confirmed_fields:
-            raise PublishingRejected(f"Populated field '{field_name}' has no confirmed source evidence.")
+        if populated:
+            actual_value = getattr(opportunity, field_name, None)
+            if isinstance(actual_value, list):
+                actual_value = ", ".join(str(value) for value in actual_value)
+            matching = [
+                row for row in evidence
+                if row.field_name == field_name
+                and row.evidence_url.startswith("https://")
+                and row.result == "confirmed"
+                and row.checked_value is not None
+                and str(row.checked_value).strip() == str(actual_value).strip()
+            ]
+            if not matching:
+                raise PublishingRejected(f"Populated field '{field_name}' does not have matching confirmed source evidence.")
 
     now = datetime.now(timezone.utc)
     opportunity.publication_status = "published"
