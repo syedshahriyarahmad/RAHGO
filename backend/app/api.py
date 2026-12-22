@@ -5,10 +5,53 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import String, and_, cast, func, or_, select
 from sqlalchemy.orm import Session
 from .database import get_db
+from .integrations.search_index import MeiliSearchAdapter, SearchIndexError, SearchIndexNotConfigured, hydrate_public_results
 from .models import Country, Opportunity, StudyProgramme, University
 from .schemas import CountryPage, OpportunityPage, ProgrammePage, PublicCountry, PublicOpportunity, PublicProgramme, PublicUniversity, SearchFilters, UniversityPage
 
 router = APIRouter(prefix="/api/v1", tags=["public-data"])
+
+
+
+def _meili_page(db: Session, filters: SearchFilters, page: int, page_size: int):
+    """Use the public search index when configured; always hydrate from PostgreSQL."""
+    adapter = MeiliSearchAdapter()
+    if not adapter.configured:
+        return None
+
+    def quoted(value: str) -> str:
+        safe = value.replace("\\\\", "\\\\\\\\").replace('"', '\\"')
+        return '"' + safe + '"'
+
+    clauses: list[str] = []
+    if filters.kind: clauses.append("kind = " + quoted(filters.kind))
+    if filters.country: clauses.append("country_code = " + quoted(filters.country.upper()))
+    if filters.city: clauses.append("city = " + quoted(filters.city))
+    if filters.degree_level: clauses.append("degree_level = " + quoted(filters.degree_level))
+    if filters.funding_type: clauses.append("funding_type = " + quoted(filters.funding_type))
+    if filters.employment_type: clauses.append("employment_type = " + quoted(filters.employment_type))
+    if filters.work_arrangement: clauses.append("work_arrangement = " + quoted(filters.work_arrangement))
+    if filters.visa_sponsorship is not None: clauses.append("visa_sponsorship = " + str(filters.visa_sponsorship).lower())
+    if filters.paid is not None: clauses.append("compensation_status = " + quoted("paid" if filters.paid else "unpaid"))
+    if filters.free_application: clauses.append('application_fee_status = "free"')
+    if filters.paid_application: clauses.append('application_fee_status = "paid"')
+    if filters.no_ielts: clauses.append("ielts_not_required = true")
+    if filters.no_entrance_exam: clauses.append("entrance_exam_required = false")
+    if filters.english_taught: clauses.append("english_taught = true")
+    if filters.tuition_free: clauses.append('tuition_status = "free"')
+    if filters.exclude_country: clauses.append("country_code != " + quoted(filters.exclude_country.upper()))
+    try:
+        result = adapter.search_public(filters.q or "", filters=clauses, page=page, page_size=page_size)
+    except (SearchIndexError, SearchIndexNotConfigured):
+        return None
+    records = hydrate_public_results(db, result["ids"])
+    return OpportunityPage(
+        items=[PublicOpportunity.model_validate(row) for row in records],
+        page=page,
+        page_size=page_size,
+        total=result["total"],
+    )
+
 
 def _public_opportunities(db: Session, filters: SearchFilters):
     query = select(Opportunity).where(Opportunity.publication_status == "published", Opportunity.archived_at.is_(None))
@@ -120,4 +163,5 @@ def list_countries(region: str | None = None, code: str | None = Query(default=N
 @router.get("/search", response_model=OpportunityPage)
 def universal_search(q: str = Query(min_length=1,max_length=180), kind: str | None = None, country: str | None = None, funding_type: str | None = None, page: int = Query(default=1,ge=1), page_size: int = Query(default=20,ge=1,le=100), db: Session = Depends(get_db)):
     filters = SearchFilters(q=q,kind=kind,country=country,funding_type=funding_type)
-    return _page_opportunities(db,filters,page,page_size)
+    indexed = _meili_page(db,filters,page,page_size)
+    return indexed if indexed is not None else _page_opportunities(db,filters,page,page_size)
