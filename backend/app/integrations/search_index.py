@@ -22,7 +22,7 @@ class SearchIndexError(RuntimeError):
 INDEX_UID = "rahgo_opportunities"
 FILTERABLE = [
     "publication_status", "status", "kind", "subcategory", "country_code",
-    "city", "degree_level", "funding_type", "employment_type",
+    "city", "degree_level", "field_of_study", "funding_type", "employment_type",
     "work_arrangement", "visa_sponsorship", "application_fee_status",
     "compensation_status", "deadline",
 ]
@@ -54,7 +54,8 @@ class MeiliSearchAdapter:
                 headers={"Authorization": "Bearer " + self.api_key, "Content-Type": "application/json"},
                 timeout=self.timeout,
             )
-            response.raise_for_status()
+            if response.status_code >= 400:
+                raise SearchIndexError(f"Meilisearch returned HTTP {response.status_code}.")
             return response.json() if response.content else {}
         except httpx.HTTPError as exc:
             raise SearchIndexError("Meilisearch request failed.") from exc
