@@ -94,3 +94,21 @@ Phase 2 design acceptance and Phase 3 deployment/CI foundation should be complet
 - Homepage refresh production deployment: `dpl_82We6sWXBkebK6RcVCdGkByEErqd`, READY, alias `https://rahgo.vercel.app`.
 - The deployment compiled successfully, passed TypeScript validation and generated all static pages. Production smoke tests: `/`, `/explore`, `/scholarships`, `/jobs`, `/internships`, `/search?period=7-days`, `/register`, `/login`, `/admin`, and `/organization/register` returned HTTP 200; a deliberately unknown route returned HTTP 404.
 - The same production install still reported 2 dependency vulnerabilities (1 moderate, 1 high). The current tool output did not provide package names or advisory IDs; a local package audit could not complete because dependency installation stalled. Do not claim these vulnerabilities are resolved or blindly run a force upgrade.
+
+
+## 22 December 2026 — homepage aligned to Professional Homepage Design Roadmap
+
+- Replaced the previous longer homepage with the requested ten-section sequence: compact header, hero/search, popular searches, six opportunity categories, latest opportunities, Why RAHGO, three-step How It Works, AI discovery visual, final CTA and compact footer.
+- Hero headline now uses the requested brand line: “One Search. A World of Opportunities.” Supporting text is concise and the search control includes a keyword field, category selector and submit action.
+- Popular search pills navigate to the search route with the selected query. The search interface is URL-wired but still does not query a live database.
+- Homepage displays exactly six category cards; additional opportunity types remain linked through Explore.
+- Latest opportunities uses an explicit empty state because no live published opportunity database is connected. No fake jobs, scholarships, providers, funding amounts or deadlines were inserted.
+- “Why RAHGO” uses a separate abstract connected-world vector illustration and four concise benefits.
+- “How it works” uses the requested Discover, Explore and Apply sequence.
+- AI discovery uses a distinct CSS-rendered animated orb. Copy explicitly identifies AI-assisted discovery as a planned capability; it does not claim the agents are live.
+- Final CTA uses an independent abstract glass object, not a repeated globe image. The footer and header are shorter and match the supplied design guide.
+- Added intersection-observer fade-up reveals, subtle 3D movement, floating elements and responsive layouts. All new motion honours `prefers-reduced-motion`.
+- The language selector currently offers English only; Urdu and Arabic remain visibly unavailable until translations are implemented.
+- Registration/login and backend services remain outside this homepage-only revision. They are still previews; do not enter real credentials.
+- The homepage search sends query/category parameters to `/search`, but live filtering is not connected yet.
+- The deployment must be built and route-tested before the new homepage is marked production-ready.
