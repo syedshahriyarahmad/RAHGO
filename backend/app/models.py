@@ -170,6 +170,7 @@ class Opportunity(TimestampMixin, Base):
     slug: Mapped[str] = mapped_column(String(360), unique=True, nullable=False)
     kind: Mapped[str] = mapped_column(String(50), nullable=False)
     subcategory: Mapped[str | None] = mapped_column(String(140))
+    provider_name: Mapped[str | None] = mapped_column(String(240))
     provider_organization_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("organizations.id", ondelete="SET NULL"))
     university_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("universities.id", ondelete="SET NULL"))
     country_code: Mapped[str | None] = mapped_column(ForeignKey("countries.country_code"))
