@@ -214,3 +214,11 @@ No feature should be labelled complete until its required level is proven. Do no
 - Official-source discovery found current candidates including the Stipendium Hungaricum 2027/28 programme (official deadline 15 January 2027, 14:00 CET) and several UNESCO / UN internship notices with deadlines in late December 2026 or early January 2027. These are source discoveries only; none has been inserted into PostgreSQL or approved for public publication.
 - Remaining hard blockers: a durable production PostgreSQL plan (the no-cost Render database option is time-limited and unsuitable as a permanent production data store), a deployed FastAPI service, server-side TinyFish API key, email delivery credentials, and production environment variables. Do not publish discovered records until source/eligibility/deadline fields have been checked and an administrator approves them.
 - No paid resources were created and no automatic wallet reload was enabled.
+
+## 22 December 2026 — category feed routing correction
+
+- Updated `app/[...slug]/page.tsx` so category routes pass the matching opportunity `kind` to the public API instead of requesting an unfiltered list for every category.
+- Added country scoping for Pakistan jobs/internships, exclusion of Pakistan for international jobs/internships, and remote work-arrangement filtering for remote jobs/internships.
+- Made both `/university-admissions` and `/admissions` use the university programme feed.
+- This is a frontend query-routing correction only. It does not connect a production API or database, create opportunity records, approve sources, or publish unverified listings.
+- GitHub commit: `8e976235603dda2cf910884aee87efbed8dc37bb`.
