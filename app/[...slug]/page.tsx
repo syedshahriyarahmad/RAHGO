@@ -241,13 +241,17 @@ export default async function RoutedPage({
   };
   const hasActiveFilters = Boolean(filters.country || filters.level || filters.funding || filters.deadline || filters.paid || filters.visa || filters.freeApplication || filters.closingSoon || query);
   const moduleConfig = opportunityModules.find((module) => module.slug === path);
-  const moduleKind = moduleConfig?.kind || (path === "jobs" || path === "remote-jobs" ? "job" : path === "internships" ? "internship" : path);
+  const simpleKinds: Record<string, string> = { jobs: "job", "remote-jobs": "job", internships: "internship" };
+  const moduleKind = moduleConfig?.kind || simpleKinds[path];
+  const slugify = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const selectedCountry = slug[0] === "countries" && slug[1] ? studyDestinations.find((country) => slugify(country.name) === slug[1]) : undefined;
   const opportunityParams = new URLSearchParams();
   if (query) opportunityParams.set("q", query);
   if (moduleKind && path !== "universities" && path !== "university-admissions" && path !== "countries") opportunityParams.set("kind", moduleKind);
   if (path === "pakistan-jobs" || path === "pakistan-internships") opportunityParams.set("country", "PK");
   if (path === "remote-jobs" || path === "remote-internships") opportunityParams.set("work_arrangement", "remote");
-  if (filters.country && /^[A-Za-z]{2}$/.test(filters.country)) opportunityParams.set("country", filters.country.toUpperCase());
+  if (selectedCountry) opportunityParams.set("country", selectedCountry.code);
+  else if (filters.country && /^[A-Za-z]{2}$/.test(filters.country)) opportunityParams.set("country", filters.country.toUpperCase());
   if (filters.level) opportunityParams.set("degree_level", filters.level);
   if (filters.funding) opportunityParams.set("funding_type", filters.funding);
   if (filters.paid) opportunityParams.set("paid", filters.paid === "yes" ? "true" : "false");
@@ -256,7 +260,18 @@ export default async function RoutedPage({
   if (filters.deadline === "open") opportunityParams.set("open_now", "true");
   if (filters.deadline === "closing-soon") opportunityParams.set("closing_soon_days", "30");
   if (filters.closingSoon) opportunityParams.set("closing_soon_days", filters.closingSoon);
+  if (slug[0] === "fields" && slug[1]) opportunityParams.set("field", slug[1].replace(/-/g, " "));
   const feedEndpoint = "/api/v1/opportunities?" + opportunityParams.toString();
+  const directoryParams = new URLSearchParams();
+  if (filters.country && /^[A-Za-z]{2}$/.test(filters.country)) directoryParams.set("country", filters.country.toUpperCase());
+  if (query) directoryParams.set("q", query);
+  const universityEndpoint = "/api/v1/universities" + (directoryParams.size ? "?" + directoryParams.toString() : "");
+  const programmeParams = new URLSearchParams();
+  if (query) programmeParams.set("q", query);
+  if (selectedCountry) programmeParams.set("country", selectedCountry.code);
+  else if (filters.country && /^[A-Za-z]{2}$/.test(filters.country)) programmeParams.set("country", filters.country.toUpperCase());
+  if (filters.level) programmeParams.set("degree_level", filters.level);
+  const programmeEndpoint = "/api/v1/programmes" + (programmeParams.size ? "?" + programmeParams.toString() : "");
   const categoryCards: Card[] = Object.entries(categoryNames).filter(([key]) => key !== "events").map(([key, name]) => ({
     title: name, description: "Browse the " + name.toLowerCase() + " category.", href: "/" + key
   }));
@@ -336,6 +351,22 @@ export default async function RoutedPage({
                   </article>
                 ))}
               </div>
+            </section>
+          )}
+
+
+          {slug[0] === "universities" && slug[1] && (
+            <section className="route-section">
+              <UniversityDetailFeed slug={slug[1]} />
+            </section>
+          )}
+
+          {slug[0] === "countries" && slug[1] && selectedCountry && (
+            <section className="route-section">
+              <div className="route-section-head"><h2>Universities in {selectedCountry.name}</h2><p>University profiles are loaded from the central directory. Only records entered with official provider evidence can appear.</p></div>
+              <UniversityDirectoryFeed endpoint={"/api/v1/universities?country=" + selectedCountry.code} />
+              <div className="route-section-head"><h2>Published opportunities in {selectedCountry.name}</h2><p>Scholarships, admissions, jobs and other published records linked to this destination.</p></div>
+              <OpportunityFeed endpoint={"/api/v1/opportunities?country=" + selectedCountry.code} label={selectedCountry.name.toLowerCase() + " opportunities"} />
             </section>
           )}
 
@@ -439,9 +470,9 @@ export default async function RoutedPage({
                     </div>
                   </form>
                   {path === "universities" ? (
-                    <UniversityDirectoryFeed />
+                    <UniversityDirectoryFeed endpoint={universityEndpoint} />
                   ) : path === "university-admissions" ? (
-                    <ProgrammeFeed endpoint={"/api/v1/programmes" + (query ? "?q=" + encodeURIComponent(query) : "")} />
+                    <ProgrammeFeed endpoint={programmeEndpoint} />
                   ) : (
                     <OpportunityFeed endpoint={feedEndpoint} label={info.title.toLowerCase()} />
                   )}
