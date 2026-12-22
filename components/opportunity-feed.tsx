@@ -1,0 +1,129 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowUpRight, Building2, CalendarDays, CircleAlert, ExternalLink, GraduationCap, MapPin, RefreshCw, Search } from "lucide-react";
+
+type Opportunity = {
+  id: string; title: string; slug: string; kind: string; subcategory?: string | null;
+  country_code?: string | null; city?: string | null; description?: string | null;
+  degree_level?: string | null; funding_type?: string | null; stipend_amount?: number | string | null;
+  stipend_currency?: string | null; salary_amount?: number | string | null; salary_currency?: string | null;
+  deadline?: string | null; deadline_timezone?: string | null; official_url: string;
+  application_url?: string | null; original_source_url: string; verification_status: string;
+};
+
+type PageResponse<T> = { items: T[]; total: number; page: number; page_size: number };
+
+function apiUrl(path: string) {
+  const base = (process.env.NEXT_PUBLIC_RAHGO_API_URL || "").replace(/\/$/, "");
+  return base ? base + path : "";
+}
+
+function prettyDate(value?: string | null, zone?: string | null) {
+  if (!value) return "No deadline published";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const formatted = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", ...(zone ? { timeZone: zone } : {}) }).format(date);
+  return zone ? formatted + " (" + zone + ")" : formatted;
+}
+
+export function OpportunityFeed({ endpoint, label = "opportunities" }: { endpoint: string; label?: string }) {
+  const [data, setData] = useState<PageResponse<Opportunity> | null>(null);
+  const [state, setState] = useState<"checking" | "missing-config" | "loading" | "ready" | "error">("checking");
+  const [error, setError] = useState("");
+
+  const url = useMemo(() => apiUrl(endpoint), [endpoint]);
+
+  useEffect(() => {
+    if (!url) { setState("missing-config"); return; }
+    const controller = new AbortController();
+    setState("loading");
+    fetch(url, { headers: { Accept: "application/json" }, signal: controller.signal, cache: "no-store" })
+      .then(async response => {
+        if (!response.ok) throw new Error(response.status === 503 ? "The RAHGO database is not connected." : "The opportunity service returned HTTP " + response.status + ".");
+        return response.json() as Promise<PageResponse<Opportunity>>;
+      })
+      .then(result => { setData(result); setState("ready"); setError(""); })
+      .catch((reason: unknown) => {
+        if (reason instanceof Error && reason.name === "AbortError") return;
+        setError(reason instanceof Error ? reason.message : "Could not load records.");
+        setState("error");
+      });
+    return () => controller.abort();
+  }, [url]);
+
+  if (state === "checking" || state === "loading") return <div className="rahgo-feed-message"><RefreshCw size={17} className="rahgo-feed-spin"/> Connecting to the RAHGO opportunity database…</div>;
+  if (state === "missing-config") return <div className="rahgo-feed-message"><CircleAlert size={18}/><div><strong>Live data service is not connected.</strong><p>Real {label} will appear here after the FastAPI service and PostgreSQL database are deployed and configured. No sample listings are displayed.</p></div></div>;
+  if (state === "error") return <div className="rahgo-feed-message error"><CircleAlert size={18}/><div><strong>Could not load {label}.</strong><p>{error}</p></div></div>;
+  if (!data?.items.length) return <div className="rahgo-feed-message"><Search size={18}/><div><strong>No published {label} yet.</strong><p>Records will appear only after official source checks and administrator approval. No invented listings are used.</p></div></div>;
+
+  return (
+    <div className="rahgo-live-feed" aria-live="polite">
+      <div className="rahgo-feed-count">{data.total.toLocaleString()} published record{data.total === 1 ? "" : "s"}</div>
+      {data.items.map(item => (
+        <article className="rahgo-live-card" key={item.id}>
+          <div className="rahgo-live-card-icon"><GraduationCap size={20}/></div>
+          <div className="rahgo-live-card-body">
+            <div className="rahgo-live-card-meta"><span>{item.subcategory || item.kind}</span>{item.verification_status === "verified" && <span className="rahgo-live-verified">Evidence checked</span>}</div>
+            <h3><Link href={"/opportunity/" + item.slug}>{item.title}</Link></h3>
+            <div className="rahgo-live-facts">
+              {(item.city || item.country_code) && <span><MapPin size={13}/>{[item.city,item.country_code].filter(Boolean).join(", ")}</span>}
+              {item.degree_level && <span><Building2 size={13}/>{item.degree_level}</span>}
+              {item.deadline && <span><CalendarDays size={13}/>Deadline: {prettyDate(item.deadline,item.deadline_timezone)}</span>}
+            </div>
+            {item.description && <p>{item.description.slice(0,230)}{item.description.length > 230 ? "…" : ""}</p>}
+            <div className="rahgo-live-card-links">
+              <Link href={"/opportunity/" + item.slug}>View details <ArrowUpRight size={14}/></Link>
+              <a href={item.original_source_url} target="_blank" rel="noopener noreferrer">Original source <ExternalLink size={13}/></a>
+              {item.application_url && <a href={item.application_url} target="_blank" rel="noopener noreferrer">Apply at provider <ExternalLink size={13}/></a>}
+            </div>
+          </div>
+        </article>
+      ))}
+    </div>
+  );
+}
+
+type University = { id:string; name:string; slug:string; country_code:string; city?:string|null; university_type?:string|null; official_url?:string|null; admissions_url?:string|null; verified_status:string };
+type Programme = { id:string; university_id:string; name:string; degree_level:string; field_of_study?:string|null; tuition_currency?:string|null; annual_tuition?:string|null; application_fee?:string|null; application_fee_currency?:string|null; deadline?:string|null; official_application_url?:string|null; status:string };
+
+export function UniversityDirectoryFeed({ endpoint="/api/v1/universities" }: { endpoint?: string }) {
+  const [items,setItems]=useState<University[]|null>(null);
+  const [state,setState]=useState<"loading"|"missing"|"ready"|"error">("loading");
+  useEffect(()=>{
+    const url=apiUrl(endpoint);
+    if(!url){setState("missing");return;}
+    const controller=new AbortController();
+    fetch(url,{signal:controller.signal,cache:"no-store"})
+      .then(async r=>{if(!r.ok)throw new Error("University directory service is unavailable.");return r.json();})
+      .then(v=>{setItems(v.items||[]);setState("ready");})
+      .catch(e=>{if(e.name!=="AbortError")setState("error");});
+    return ()=>controller.abort();
+  },[endpoint]);
+  if(state==="loading")return <div className="rahgo-feed-message"><RefreshCw size={17} className="rahgo-feed-spin"/> Loading university directory…</div>;
+  if(state==="missing")return <div className="rahgo-feed-message"><CircleAlert size={18}/><div><strong>University database is not connected.</strong><p>University profiles will be shown after PostgreSQL is deployed and verified university records are added. No fictional universities are displayed.</p></div></div>;
+  if(state==="error")return <div className="rahgo-feed-message error"><CircleAlert size={18}/> University records could not be loaded.</div>;
+  if(!items?.length)return <div className="rahgo-feed-message"><Building2 size={18}/><div><strong>No university profiles have been published yet.</strong><p>University records must have official source evidence and administrator review before appearing here.</p></div></div>;
+  return <div className="rahgo-live-feed">{items.map(u=><article className="rahgo-live-card" key={u.id}><div className="rahgo-live-card-icon"><Building2 size={20}/></div><div className="rahgo-live-card-body"><h3>{u.name}</h3><div className="rahgo-live-facts"><span><MapPin size={13}/>{[u.city,u.country_code].filter(Boolean).join(", ")}</span>{u.university_type&&<span>{u.university_type}</span>}</div><div className="rahgo-live-card-links">{u.official_url&&<a href={u.official_url} target="_blank" rel="noopener noreferrer">Official website <ExternalLink size={13}/></a>}{u.admissions_url&&<a href={u.admissions_url} target="_blank" rel="noopener noreferrer">Admissions <ExternalLink size={13}/></a>}</div></div></article>)}</div>;
+}
+
+export function ProgrammeFeed({ endpoint="/api/v1/programmes" }: { endpoint?: string }) {
+  const [items,setItems]=useState<Programme[]|null>(null);
+  const [state,setState]=useState<"loading"|"missing"|"ready"|"error">("loading");
+  useEffect(()=>{
+    const url=apiUrl(endpoint);
+    if(!url){setState("missing");return;}
+    const controller=new AbortController();
+    fetch(url,{signal:controller.signal,cache:"no-store"})
+      .then(async r=>{if(!r.ok)throw new Error("Programme service unavailable.");return r.json();})
+      .then(v=>{setItems(v.items||[]);setState("ready");})
+      .catch(e=>{if(e.name!=="AbortError")setState("error");});
+    return ()=>controller.abort();
+  },[endpoint]);
+  if(state==="loading")return <div className="rahgo-feed-message"><RefreshCw size={17} className="rahgo-feed-spin"/> Loading study programmes…</div>;
+  if(state==="missing")return <div className="rahgo-feed-message"><CircleAlert size={18}/><div><strong>Admissions database is not connected.</strong><p>Programme records will appear when official university admission data is stored and reviewed. No fabricated tuition fees, application fees or entry requirements are displayed.</p></div></div>;
+  if(state==="error")return <div className="rahgo-feed-message error"><CircleAlert size={18}/> Admission programmes could not be loaded.</div>;
+  if(!items?.length)return <div className="rahgo-feed-message"><GraduationCap size={18}/><div><strong>No published admission programmes yet.</strong><p>Programme fees, deadlines and entry requirements will appear only when supported by official university evidence.</p></div></div>;
+  return <div className="rahgo-live-feed">{items.map(p=><article className="rahgo-live-card" key={p.id}><div className="rahgo-live-card-icon"><GraduationCap size={20}/></div><div className="rahgo-live-card-body"><div className="rahgo-live-card-meta"><span>{p.degree_level}</span></div><h3>{p.name}</h3><div className="rahgo-live-facts">{p.field_of_study&&<span>{p.field_of_study}</span>}{p.annual_tuition&&<span>Tuition: {p.annual_tuition} {p.tuition_currency||""}</span>}{p.application_fee&&<span>Application fee: {p.application_fee} {p.application_fee_currency||""}</span>}{p.deadline&&<span><CalendarDays size={13}/>Deadline: {prettyDate(p.deadline)}</span>}</div><div className="rahgo-live-card-links">{p.official_application_url&&<a href={p.official_application_url} target="_blank" rel="noopener noreferrer">Official application <ExternalLink size={13}/></a>}</div></div></article>)}</div>;
+}
