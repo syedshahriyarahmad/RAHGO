@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from .admin_auth_api import current_admin, require_permission
 from .database import get_db
 from .models import (
-    AdminUser, AuditLog, Country, Opportunity, Organization,
+    AdminUser, AuditLog, Country, Opportunity, Organization, University,
     OrganizationVerification, PublishingReview, Source, User,
     VerificationRecord,
 )
@@ -279,7 +279,23 @@ def review_opportunity_field_evidence(
             result=payload.result,
         )
         db.add(record)
-    record.checked_value = payload.checked_value
+    actual_value = None
+    if field_name == "provider":
+        if opportunity.provider_organization_id:
+            organization = db.get(Organization, opportunity.provider_organization_id)
+            actual_value = organization.name if organization else None
+        elif opportunity.university_id:
+            university = db.get(University, opportunity.university_id)
+            actual_value = university.name if university else None
+    else:
+        actual_value = getattr(opportunity, field_name, None)
+    if isinstance(actual_value, list):
+        actual_value = ", ".join(str(value) for value in actual_value)
+    normalized_value = str(actual_value).strip() if actual_value is not None else None
+    submitted_value = payload.checked_value.strip()
+    if payload.result == "confirmed" and normalized_value != submitted_value:
+        raise HTTPException(status_code=409, detail="The checked value does not match the current opportunity field. Update the draft first, then verify it.")
+    record.checked_value = submitted_value
     record.result = payload.result
     record.reviewer_id = admin.user_id
     record.review_notes = payload.review_notes
