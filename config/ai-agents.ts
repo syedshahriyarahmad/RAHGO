@@ -32,3 +32,22 @@ export const aiPipelineStages = [
   "Admin review",
   "Publish"
 ];
+
+
+export const domainDiscoveryAgents: AgentDefinition[] = [
+  { id: "scholarship-discovery", name: "Scholarship Discovery Agent", responsibility: "Discover government, university and international scholarships; preserve separate coverage, eligibility, fee and deadline evidence.", output: "Scholarship draft with field-level evidence", phase: "Scholarships" },
+  { id: "university-admission", name: "University Admission Agent", responsibility: "Discover degree programmes, intakes, tuition and application fees from official university admissions pages.", output: "Programme and admission draft", phase: "University admissions" },
+  { id: "university-directory", name: "University Directory Agent", responsibility: "Propose university profiles, campuses, official domains, faculties and accreditation evidence.", output: "University profile proposal", phase: "University directory" },
+  { id: "pakistan-jobs", name: "Pakistan Jobs Agent", responsibility: "Discover public and private sector vacancies in Pakistan from official portals and employers.", output: "Pakistan job draft", phase: "Pakistan jobs" },
+  { id: "international-jobs", name: "International Jobs Agent", responsibility: "Discover international vacancies and capture visa sponsorship only when explicitly stated by the employer.", output: "International job draft with sponsorship evidence", phase: "International jobs" },
+  { id: "internship-discovery", name: "Internship Discovery Agent", responsibility: "Discover Pakistan, international and remote internships with paid status, stipend, hours and duration separated.", output: "Internship draft", phase: "Internships" },
+  { id: "fellowship-discovery", name: "Fellowship Agent", responsibility: "Discover academic, research, leadership, medical and youth fellowships.", output: "Fellowship draft", phase: "Fellowships" },
+  { id: "grant-discovery", name: "Grants Agent", responsibility: "Discover research, student, startup, government and community funding opportunities.", output: "Grant draft with amount and currency evidence", phase: "Grants" },
+  { id: "research-discovery", name: "Research Opportunity Agent", responsibility: "Discover research assistant, associate, PhD, postdoctoral and visiting researcher roles.", output: "Research position draft", phase: "Research" },
+  { id: "competition-discovery", name: "Competition Agent", responsibility: "Discover coding, hackathon, AI, cybersecurity, essay, design and startup competitions.", output: "Competition draft", phase: "Competitions" },
+  { id: "conference-discovery", name: "Conference Agent", responsibility: "Discover conferences, summits and forums with event dates, travel funding and registration links.", output: "Conference/event draft", phase: "Conferences" },
+  { id: "course-discovery", name: "Course Agent", responsibility: "Discover free/paid courses and certifications; distinguish price, certificate availability and provider.", output: "Course draft", phase: "Courses" },
+  { id: "deadline-monitoring", name: "Deadline Monitoring Agent", responsibility: "Recheck official closing dates, opening dates and intake status, then submit changes for review.", output: "Deadline-change proposal", phase: "Monitoring" },
+  { id: "duplicate-detection", name: "Duplicate Detection Agent", responsibility: "Compare title, official URL, provider, dates, country and normalized content before queueing a new record.", output: "Duplicate or related-record report", phase: "Quality checks" },
+  { id: "information-verification", name: "Information Verification Agent", responsibility: "Verify individual facts with official evidence and record unknown or conflicting fields without guessing.", output: "Field-level verification matrix", phase: "Verification" }
+];
