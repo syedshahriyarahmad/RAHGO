@@ -1,0 +1,340 @@
+"""Secure public account operations for RAHGO.
+
+Passwords use Argon2id. Sessions and one-time links are random bearer secrets
+stored only as SHA-256 hashes. Account creation is pending until email is
+verified. SMTP and rate-limit secrets are mandatory for account operations.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import os
+import secrets
+import smtplib
+from datetime import datetime, timedelta, timezone
+from email.message import EmailMessage
+from urllib.parse import quote
+from uuid import UUID
+
+from argon2 import PasswordHasher, Type
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.models import (
+    AuthAttempt,
+    EmailVerificationToken,
+    PasswordResetToken,
+    User,
+    UserSession,
+)
+
+PASSWORD_HASHER = PasswordHasher(type=Type.ID)
+SESSION_COOKIE = "rahgo_session"
+SESSION_TTL = timedelta(days=14)
+VERIFY_TTL = timedelta(hours=24)
+RESET_TTL = timedelta(minutes=30)
+RATE_WINDOW = timedelta(minutes=15)
+RATE_LIMIT = 5
+
+
+class AuthError(RuntimeError):
+    def __init__(self, message: str, status_code: int = 400):
+        super().__init__(message)
+        self.status_code = status_code
+
+
+def now_utc() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def normalize_email(email: str) -> str:
+    return email.strip().lower()
+
+
+def hash_secret(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def _rate_key(value: str, secret: str) -> str:
+    return hmac.new(secret.encode("utf-8"), value.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def _rate_secret() -> str:
+    secret = os.getenv("RAHGO_RATE_LIMIT_SECRET", "").strip()
+    if len(secret) < 32:
+        raise AuthError("Account services are not configured securely yet.", 503)
+    return secret
+
+
+def _check_rate_limit(db: Session, action: str, ip: str, email: str | None) -> tuple[str, str | None]:
+    secret = _rate_secret()
+    ip_hash = _rate_key(ip or "unknown", secret)
+    subject_hash = _rate_key(normalize_email(email), secret) if email else None
+    cutoff = now_utc() - RATE_WINDOW
+
+    ip_count = db.scalar(
+        select(func.count()).select_from(AuthAttempt).where(
+            AuthAttempt.action == action,
+            AuthAttempt.ip_hash == ip_hash,
+            AuthAttempt.created_at >= cutoff,
+        )
+    ) or 0
+    subject_count = 0
+    if subject_hash:
+        subject_count = db.scalar(
+            select(func.count()).select_from(AuthAttempt).where(
+                AuthAttempt.action == action,
+                AuthAttempt.subject_hash == subject_hash,
+                AuthAttempt.created_at >= cutoff,
+            )
+        ) or 0
+    if ip_count >= RATE_LIMIT or subject_count >= RATE_LIMIT:
+        raise AuthError("Too many attempts. Please try again later.", 429)
+    return ip_hash, subject_hash
+
+
+def _record_attempt(
+    db: Session,
+    action: str,
+    ip_hash: str,
+    subject_hash: str | None,
+    succeeded: bool,
+) -> None:
+    db.add(AuthAttempt(
+        action=action,
+        ip_hash=ip_hash,
+        subject_hash=subject_hash,
+        succeeded=succeeded,
+    ))
+
+
+def _smtp_config() -> dict[str, str | int | bool]:
+    host = os.getenv("SMTP_HOST", "").strip()
+    sender = os.getenv("SMTP_FROM", "").strip()
+    app_url = os.getenv("RAHGO_PUBLIC_APP_URL", "").strip().rstrip("/")
+    if not host or not sender or not app_url.startswith("https://"):
+        raise AuthError("Email verification service is not configured.", 503)
+    return {
+        "host": host,
+        "port": int(os.getenv("SMTP_PORT", "587")),
+        "username": os.getenv("SMTP_USERNAME", ""),
+        "password": os.getenv("SMTP_PASSWORD", ""),
+        "sender": sender,
+        "app_url": app_url,
+        "use_ssl": os.getenv("SMTP_USE_SSL", "false").lower() == "true",
+    }
+
+
+def _send_email(recipient: str, subject: str, text_body: str) -> None:
+    config = _smtp_config()
+    message = EmailMessage()
+    message["From"] = str(config["sender"])
+    message["To"] = recipient
+    message["Subject"] = subject
+    message.set_content(text_body)
+
+    if bool(config["use_ssl"]):
+        with smtplib.SMTP_SSL(str(config["host"]), int(config["port"]), timeout=15) as smtp:
+            if config["username"]:
+                smtp.login(str(config["username"]), str(config["password"]))
+            smtp.send_message(message)
+    else:
+        with smtplib.SMTP(str(config["host"]), int(config["port"]), timeout=15) as smtp:
+            smtp.ehlo()
+            smtp.starttls()
+            smtp.ehlo()
+            if config["username"]:
+                smtp.login(str(config["username"]), str(config["password"]))
+            smtp.send_message(message)
+
+
+def _make_link(path: str, token: str) -> str:
+    config = _smtp_config()
+    return f'{config["app_url"]}{path}?token={quote(token)}'
+
+
+def _check_password(password: str) -> None:
+    if len(password) < 12 or len(password) > 128:
+        raise AuthError("Password must be between 12 and 128 characters.")
+    if not any(ch.islower() for ch in password) or not any(ch.isupper() for ch in password) or not any(ch.isdigit() for ch in password):
+        raise AuthError("Password must include upper-case, lower-case and numeric characters.")
+
+
+def register_user(
+    db: Session,
+    *,
+    full_name: str,
+    email: str,
+    password: str,
+    password_confirmation: str,
+    terms_accepted: bool,
+    privacy_accepted: bool,
+    ip_address: str,
+    country_code: str | None = None,
+    preferred_language: str = "en",
+) -> None:
+    normalized_email = normalize_email(email)
+    ip_hash, subject_hash = _check_rate_limit(db, "register", ip_address, normalized_email)
+    if not terms_accepted or not privacy_accepted:
+        raise AuthError("You must accept the Terms and Privacy Policy.")
+    if password != password_confirmation:
+        raise AuthError("Password confirmation does not match.")
+    _check_password(password)
+    config = _smtp_config()
+
+    existing = db.scalar(select(User).where(User.email == normalized_email))
+    if existing is not None:
+        # Do not disclose whether an address is already registered.
+        _record_attempt(db, "register", ip_hash, subject_hash, True)
+        db.commit()
+        return
+
+    raw_token = secrets.token_urlsafe(32)
+    user = User(
+        full_name=full_name.strip(),
+        email=normalized_email,
+        password_hash=PASSWORD_HASHER.hash(password),
+        account_status="pending_email",
+        country_code=country_code.upper() if country_code else None,
+        preferred_language=preferred_language,
+    )
+    db.add(user)
+    db.flush()
+    db.add(EmailVerificationToken(
+        user_id=user.id,
+        token_hash=hash_secret(raw_token),
+        expires_at=now_utc() + VERIFY_TTL,
+    ))
+    _record_attempt(db, "register", ip_hash, subject_hash, True)
+
+    verification_url = f'{config["app_url"]}/verify-email?token={quote(raw_token)}'
+    _send_email(
+        normalized_email,
+        "Verify your RAHGO account",
+        "Welcome to RAHGO. Verify your email address using this one-time link:\n\n"
+        f"{verification_url}\n\nThis link expires in 24 hours. If you did not create this account, ignore this message.",
+    )
+    db.commit()
+
+
+def verify_email(db: Session, *, token: str) -> None:
+    token_hash = hash_secret(token)
+    record = db.scalar(
+        select(EmailVerificationToken).where(EmailVerificationToken.token_hash == token_hash)
+    )
+    if record is None or record.consumed_at is not None or record.expires_at <= now_utc():
+        raise AuthError("This verification link is invalid or expired.")
+    user = db.get(User, record.user_id)
+    if user is None:
+        raise AuthError("This verification link is invalid or expired.")
+    user.email_verified_at = now_utc()
+    user.account_status = "active"
+    record.consumed_at = now_utc()
+    db.commit()
+
+
+def login_user(db: Session, *, email: str, password: str, ip_address: str) -> tuple[User, str]:
+    normalized_email = normalize_email(email)
+    ip_hash, subject_hash = _check_rate_limit(db, "login", ip_address, normalized_email)
+    user = db.scalar(select(User).where(User.email == normalized_email))
+    verified = False
+    if user is not None:
+        try:
+            verified = PASSWORD_HASHER.verify(user.password_hash, password)
+        except (VerifyMismatchError, VerificationError, InvalidHashError):
+            verified = False
+    if not verified or user is None or user.account_status != "active" or user.email_verified_at is None:
+        _record_attempt(db, "login", ip_hash, subject_hash, False)
+        db.commit()
+        raise AuthError("Email or password is incorrect, or the account is not active.", 401)
+
+    # Rehash with current Argon2 parameters when they have changed.
+    if PASSWORD_HASHER.check_needs_rehash(user.password_hash):
+        user.password_hash = PASSWORD_HASHER.hash(password)
+
+    raw_session = secrets.token_urlsafe(48)
+    db.add(UserSession(
+        user_id=user.id,
+        session_token_hash=hash_secret(raw_session),
+        expires_at=now_utc() + SESSION_TTL,
+        ip_address=ip_address[:45] if ip_address else None,
+    ))
+    _record_attempt(db, "login", ip_hash, subject_hash, True)
+    db.commit()
+    return user, raw_session
+
+
+def current_user_from_session(db: Session, raw_session: str | None) -> User | None:
+    if not raw_session:
+        return None
+    session = db.scalar(
+        select(UserSession).where(
+            UserSession.session_token_hash == hash_secret(raw_session),
+            UserSession.revoked_at.is_(None),
+            UserSession.expires_at > now_utc(),
+        )
+    )
+    if session is None:
+        return None
+    user = db.get(User, session.user_id)
+    if user is None or user.account_status != "active" or user.email_verified_at is None:
+        return None
+    return user
+
+
+def logout_user(db: Session, raw_session: str | None) -> None:
+    if not raw_session:
+        return
+    session = db.scalar(
+        select(UserSession).where(
+            UserSession.session_token_hash == hash_secret(raw_session),
+            UserSession.revoked_at.is_(None),
+        )
+    )
+    if session is not None:
+        session.revoked_at = now_utc()
+        db.commit()
+
+
+def request_password_reset(db: Session, *, email: str, ip_address: str) -> None:
+    normalized_email = normalize_email(email)
+    ip_hash, subject_hash = _check_rate_limit(db, "password_reset", ip_address, normalized_email)
+    # Always return the same API response, whether an account exists or not.
+    user = db.scalar(select(User).where(User.email == normalized_email, User.account_status == "active"))
+    if user is not None:
+        config = _smtp_config()
+        raw_token = secrets.token_urlsafe(32)
+        db.add(PasswordResetToken(
+            user_id=user.id,
+            token_hash=hash_secret(raw_token),
+            expires_at=now_utc() + RESET_TTL,
+        ))
+        reset_url = f'{config["app_url"]}/reset-password?token={quote(raw_token)}'
+        _send_email(
+            normalized_email,
+            "Reset your RAHGO password",
+            "Use this one-time link to reset your RAHGO password:\n\n"
+            f"{reset_url}\n\nThis link expires in 30 minutes. If you did not request a reset, ignore this message.",
+        )
+    _record_attempt(db, "password_reset", ip_hash, subject_hash, True)
+    db.commit()
+
+
+def reset_password(db: Session, *, token: str, new_password: str, confirmation: str) -> None:
+    if new_password != confirmation:
+        raise AuthError("Password confirmation does not match.")
+    _check_password(new_password)
+    record = db.scalar(select(PasswordResetToken).where(PasswordResetToken.token_hash == hash_secret(token)))
+    if record is None or record.consumed_at is not None or record.expires_at <= now_utc():
+        raise AuthError("This password reset link is invalid or expired.")
+    user = db.get(User, record.user_id)
+    if user is None or user.account_status != "active":
+        raise AuthError("This password reset link is invalid or expired.")
+    user.password_hash = PASSWORD_HASHER.hash(new_password)
+    record.consumed_at = now_utc()
+    # Revoke all existing sessions after a password reset.
+    sessions = db.scalars(select(UserSession).where(UserSession.user_id == user.id, UserSession.revoked_at.is_(None))).all()
+    for session in sessions:
+        session.revoked_at = now_utc()
+    db.commit()
