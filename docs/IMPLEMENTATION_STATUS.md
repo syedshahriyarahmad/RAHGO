@@ -133,3 +133,10 @@ Phase 2 design acceptance and Phase 3 deployment/CI foundation should be complet
 - The Python backend is in the repository but is not deployed by the current Vercel Next.js project. Only the health foundation and adapter prototype are present; there is no production admin or agent execution API, PostgreSQL run persistence, worker queue, schedule, or emergency-stop API yet.
 - Phase 9 (Source Manager) and Phase 10 (AI discovery) therefore move from “not started” to “partial foundation”; Phase 7 (Admin operations) remains “not started” for functional administration. Phase 11 monitoring remains “not started”.
 - See `docs/AI_AGENT_GAP_AUDIT.md` and `docs/TINYFISH_INTEGRATION.md` for the remaining acceptance work.
+
+
+- AI/source preview production deployment: `dpl_5dqAS2tTtZzi1GuyfsEKRdYTUF3c` (READY), serving `https://rahgo.vercel.app`.
+- The Next.js build compiled and generated two new static routes: `/admin/ai-agents` and `/admin/sources`. Production smoke tests returned HTTP 200 for those two routes plus `/`, `/admin`, `/explore`, `/scholarships`, `/jobs`, `/organization/register` and `/login`; an unknown route returned HTTP 404.
+- Rendered-page checks confirmed 12 agent cards, TinyFish integration information, the explicit human-review gate and the six candidate source records (including the paused DAAD source).
+- The production install still reports 2 npm dependency vulnerabilities (1 moderate, 1 high). They remain unresolved.
+- The current deployment includes the Next.js AI and Source Manager pages only. The Python FastAPI backend, TinyFish adapter, tests and environment template are committed to GitHub but are not deployed by the Vercel frontend project.
