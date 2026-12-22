@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from app.database import get_session_factory
 from app.integrations.source_connectors import PublicSourceConnector, SourceConnectorError
+from app.integrations.search_index import MeiliSearchAdapter, SearchIndexError
 from app.models import AgentRun, AgentTask, BackgroundJobLog, Opportunity, Source
 
 import os
@@ -31,6 +32,10 @@ celery.conf.update(
         "expire-due-published-opportunities-hourly": {
             "task": "rahgo.expire_due_opportunities",
             "schedule": 3600.0,
+        },
+        "sync-published-search-index-every-minute": {
+            "task": "rahgo.sync_published_search_index",
+            "schedule": 60.0,
         },
     },
 )
@@ -149,3 +154,54 @@ def expire_due_opportunities() -> dict:
         ))
         db.commit()
     return {"expired": expired_count}
+
+
+
+@celery.task(name="rahgo.sync_published_search_index")
+def sync_published_search_index() -> dict:
+    """Process index outbox tasks created by the human publishing service."""
+    factory = get_session_factory()
+    adapter = MeiliSearchAdapter()
+    summary = {"queued": 0, "indexed": 0, "failed": 0}
+    with factory() as db:
+        tasks = db.scalars(select(AgentTask).where(
+            AgentTask.agent_id == "search-indexer",
+            AgentTask.task_type == "meili_index",
+            AgentTask.status == "queued",
+        ).order_by(AgentTask.created_at.asc()).limit(100)).all()
+        summary["queued"] = len(tasks)
+        for task in tasks:
+            task.status = "running"
+            db.flush()
+            try:
+                opportunity_id = (task.input_payload or {}).get("opportunity_id")
+                opportunity = db.get(Opportunity, opportunity_id) if opportunity_id else None
+                if opportunity is None:
+                    raise ValueError("Opportunity record is missing.")
+                if opportunity.publication_status != "published" or opportunity.archived_at is not None:
+                    raise ValueError("Only published, non-archived records can enter search.")
+                adapter.upsert_published(opportunity)
+                task.status = "completed"
+                task.output_payload = {"indexed": True, "opportunity_id": str(opportunity.id)}
+                summary["indexed"] += 1
+            except Exception as exc:
+                task.status = "failed"
+                task.error_summary = str(exc)[:1000]
+                summary["failed"] += 1
+            db.add(AgentRun(
+                task_id=task.id,
+                agent_id="search-indexer",
+                provider="meilisearch",
+                status=task.status,
+                finished_at=datetime.now(timezone.utc),
+                result_summary=task.output_payload,
+                error_summary=task.error_summary,
+            ))
+        db.add(BackgroundJobLog(
+            queue_name="search-index",
+            job_name="sync_published_search_index",
+            status="completed" if summary["failed"] == 0 else "partial",
+            error_summary=f"{summary['failed']} index tasks failed" if summary["failed"] else None,
+        ))
+        db.commit()
+    return summary
