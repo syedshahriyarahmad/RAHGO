@@ -298,3 +298,61 @@ export function OpportunityDetailFeed({ slug }: { slug: string }) {
     </article>
   );
 }
+
+
+
+type CountryRecord = {
+  country_code:string;name:string;region?:string|null;
+  official_education_url?:string|null;official_jobs_url?:string|null;
+  study_visa_url?:string|null;financial_proof_url?:string|null;
+  living_cost_min?:number|string|null;living_cost_max?:number|string|null;
+  living_cost_currency?:string|null;living_cost_period?:string|null;
+  living_cost_source_url?:string|null;country_info_checked_at?:string|null;
+};
+
+export function CountryInfoFeed({ countryCode }: { countryCode:string }) {
+  const [country,setCountry]=useState<CountryRecord|null>(null);
+  const [state,setState]=useState<"loading"|"missing"|"ready"|"not-found"|"error">("loading");
+  useEffect(()=>{
+    const base=(process.env.NEXT_PUBLIC_RAHGO_API_URL||"").replace(/\/$/,"");
+    if(!base){setState("missing");return;}
+    const controller=new AbortController();
+    fetch(base+"/api/v1/countries?q="+encodeURIComponent(countryCode),{signal:controller.signal,cache:"no-store"})
+      .then(async response=>{
+        if(!response.ok)throw new Error("Country directory unavailable.");
+        return response.json();
+      })
+      .then((result:{items:CountryRecord[]})=>{
+        const matched=(result.items||[]).find(item=>item.country_code.toUpperCase()===countryCode.toUpperCase());
+        setCountry(matched||null);
+        setState(matched?"ready":"not-found");
+      })
+      .catch((error:unknown)=>{
+        if(error instanceof Error&&error.name==="AbortError")return;
+        setState("error");
+      });
+    return ()=>controller.abort();
+  },[countryCode]);
+  if(state==="loading")return <div className="rahgo-feed-message"><RefreshCw size={17} className="rahgo-feed-spin"/> Loading country information…</div>;
+  if(state==="missing")return <div className="rahgo-feed-message"><CircleAlert size={18}/><div><strong>Country information service is not connected.</strong><p>Official study, visa and living-cost information will appear after the country directory database is deployed.</p></div></div>;
+  if(state==="error")return <div className="rahgo-feed-message error"><CircleAlert size={18}/> Country information could not be loaded.</div>;
+  if(state==="not-found"||!country)return <div className="rahgo-feed-message"><CircleAlert size={18}/><div><strong>No country profile has been added yet.</strong><p>The country reference can be browsed, but no official country profile is published.</p></div></div>;
+  const hasCost=country.living_cost_min!==null&&country.living_cost_min!==undefined||country.living_cost_max!==null&&country.living_cost_max!==undefined;
+  return (
+    <section className="rahgo-country-profile">
+      <div className="rahgo-country-profile-heading"><span className="rahgo-country-code">{country.country_code}</span><div><h3>{country.name}</h3><p>{country.region||"Study destination"}</p></div></div>
+      <div className="rahgo-country-facts">
+        {hasCost&&<div><small>Living-cost range</small><strong>{country.living_cost_min??"—"} – {country.living_cost_max??"—"} {country.living_cost_currency||""}</strong><span>{country.living_cost_period||"Period not specified"}</span></div>}
+        {country.country_info_checked_at&&<div><small>Country information last checked</small><strong>{prettyDate(country.country_info_checked_at)}</strong></div>}
+      </div>
+      <div className="rahgo-live-card-links">
+        {country.official_education_url&&<a href={country.official_education_url} target="_blank" rel="noopener noreferrer">Official education portal <ExternalLink size={13}/></a>}
+        {country.official_jobs_url&&<a href={country.official_jobs_url} target="_blank" rel="noopener noreferrer">Official jobs portal <ExternalLink size={13}/></a>}
+        {country.study_visa_url&&<a href={country.study_visa_url} target="_blank" rel="noopener noreferrer">Study visa information <ExternalLink size={13}/></a>}
+        {country.financial_proof_url&&<a href={country.financial_proof_url} target="_blank" rel="noopener noreferrer">Financial proof requirements <ExternalLink size={13}/></a>}
+        {country.living_cost_source_url&&<a href={country.living_cost_source_url} target="_blank" rel="noopener noreferrer">Living-cost source <ExternalLink size={13}/></a>}
+      </div>
+      {!hasCost&&!country.study_visa_url&&!country.financial_proof_url&&<p className="rahgo-country-data-note">Living costs and visa requirements are not published in RAHGO for this country yet. Check the linked official government portal when available.</p>}
+    </section>
+  );
+}
