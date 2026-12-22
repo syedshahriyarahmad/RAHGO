@@ -71,6 +71,7 @@ class University(TimestampMixin, Base):
     international_student_url: Mapped[str | None] = mapped_column(Text)
     description: Mapped[str | None] = mapped_column(Text)
     verified_status: Mapped[str] = mapped_column(String(30), default="unverified", nullable=False)
+    publication_status: Mapped[str] = mapped_column(String(30), default="draft", nullable=False)
 
 
 class UniversityCampus(TimestampMixin, Base):
@@ -181,6 +182,8 @@ class Opportunity(TimestampMixin, Base):
     tuition_fee_currency: Mapped[str | None] = mapped_column(String(3))
     application_fee_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     application_fee_currency: Mapped[str | None] = mapped_column(String(3))
+    application_fee_status: Mapped[str] = mapped_column(String(20), default="unknown", nullable=False)
+    compensation_status: Mapped[str] = mapped_column(String(20), default="unknown", nullable=False)
     salary_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     salary_currency: Mapped[str | None] = mapped_column(String(3))
     stipend_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
@@ -231,6 +234,13 @@ class Source(TimestampMixin, Base):
     source_type: Mapped[str] = mapped_column(String(50), nullable=False)
     collection_method: Mapped[str] = mapped_column(String(50), default="manual", nullable=False)
     category_coverage: Mapped[list[str] | None] = mapped_column(JSON)
+    api_endpoint: Mapped[str | None] = mapped_column(Text)
+    rss_feed_url: Mapped[str | None] = mapped_column(Text)
+    structured_feed_url: Mapped[str | None] = mapped_column(Text)
+    allowed_paths: Mapped[list[str] | None] = mapped_column(JSON)
+    terms_url: Mapped[str | None] = mapped_column(Text)
+    legal_review_notes: Mapped[str | None] = mapped_column(Text)
+    last_http_status: Mapped[int | None] = mapped_column(Integer)
     terms_review_url: Mapped[str | None] = mapped_column(Text)
     robots_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     permission_status: Mapped[str] = mapped_column(String(40), default="not_reviewed", nullable=False)
