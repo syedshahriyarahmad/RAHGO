@@ -38,6 +38,18 @@ class AdminOpportunityCreate(BaseModel):
     deadline: datetime | None = None
     deadline_timezone: str | None = Field(default=None, max_length=80)
     visa_sponsorship: bool | None = None
+    ielts_requirement: str | None = None
+    ielts_not_required: bool | None = None
+    toefl_requirement: str | None = None
+    alternative_english_proof: str | None = None
+    entrance_exam: str | None = None
+    entrance_exam_required: bool | None = None
+    english_taught: bool | None = None
+    benefits: list[str] | None = None
+    required_documents: list[str] | None = None
+    maximum_age: int | None = Field(default=None, ge=1, le=120)
+    minimum_gpa: str | None = Field(default=None, max_length=60)
+    minimum_percentage: Decimal | None = Field(default=None, ge=0, le=100)
     evidence: dict[str, str] = Field(default_factory=dict)
 
 
@@ -77,3 +89,10 @@ class UserStatusRequest(BaseModel):
 class OrganizationReviewRequest(BaseModel):
     status: str = Field(pattern="^(verified|rejected|pending)$")
     notes: str = Field(min_length=5, max_length=2000)
+
+
+class FieldEvidenceReviewRequest(BaseModel):
+    evidence_url: AnyHttpUrl
+    checked_value: str = Field(min_length=1, max_length=5000)
+    result: str = Field(pattern="^(confirmed|failed|needs_review)$")
+    review_notes: str = Field(min_length=5, max_length=3000)
