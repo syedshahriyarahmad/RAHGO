@@ -6,7 +6,7 @@ import {
   LockKeyhole, Network, PauseCircle, ShieldCheck, Sparkles, Workflow
 } from "lucide-react";
 import { SiteFooter, SiteHeader } from "@/components/site-shell";
-import { rahgoAgents, aiPipelineStages } from "@/config/ai-agents";
+import { rahgoAgents, domainDiscoveryAgents, aiPipelineStages } from "@/config/ai-agents";
 
 export default function AIAgentControlCenterPage() {
   return (
@@ -33,7 +33,7 @@ export default function AIAgentControlCenterPage() {
           </div>
 
           <section className="admin-ai-status-grid" aria-label="Integration status">
-            <article><span className="admin-ai-status-icon blue"><Bot size={18}/></span><div><small>Agent registry</small><strong>12 agents defined</strong><em>Configuration added</em></div></article>
+            <article><span className="admin-ai-status-icon blue"><Bot size={18}/></span><div><small>Agent registry</small><strong>27 agent roles defined</strong><em>Configuration added</em></div></article>
             <article><span className="admin-ai-status-icon teal"><Activity size={18}/></span><div><small>TinyFish adapter</small><strong>Code scaffold added</strong><em>RAHGO API key not configured</em></div></article>
             <article><span className="admin-ai-status-icon amber"><Clock3 size={18}/></span><div><small>Run persistence</small><strong>Not connected</strong><em>PostgreSQL backend required</em></div></article>
             <article><span className="admin-ai-status-icon green"><ShieldCheck size={18}/></span><div><small>Publishing gate</small><strong>Human approval required</strong><em>Automatic publishing prohibited</em></div></article>
@@ -60,7 +60,7 @@ export default function AIAgentControlCenterPage() {
           </section>
 
           <section className="admin-ai-section">
-            <div className="admin-ai-section-heading"><div><span className="admin-ai-kicker">SPECIALIZED WORKERS</span><h2>RAHGO agent registry</h2><p>Separate agents have narrow responsibilities. None is enabled for unattended production execution.</p></div><span className="admin-ai-count">12 AGENTS</span></div>
+            <div className="admin-ai-section-heading"><div><span className="admin-ai-kicker">SPECIALIZED WORKERS</span><h2>RAHGO agent registry</h2><p>Separate agents have narrow responsibilities. None is enabled for unattended production execution.</p></div><span className="admin-ai-count">12 CORE AGENTS</span></div>
             <div className="admin-ai-agent-grid">
               {rahgoAgents.map((agent) => (
                 <article className="admin-ai-agent-card" key={agent.id}>
@@ -68,6 +68,20 @@ export default function AIAgentControlCenterPage() {
                   <small>{agent.phase}</small>
                   <h3>{agent.name}</h3>
                   <p>{agent.responsibility}</p>
+                  <div className="admin-ai-output"><span>Expected output</span><strong>{agent.output}</strong></div>
+                </article>
+              ))}
+            </div>
+          </section>
+
+
+          <section className="admin-ai-section">
+            <div className="admin-ai-section-heading"><div><span className="admin-ai-kicker">CATEGORY-SPECIFIC DISCOVERY</span><h2>15 domain discovery agents</h2><p>These specialists prepare category-specific drafts. They are configuration only and are not yet scheduled or active.</p></div><span className="admin-ai-count">15 SPECIALISTS</span></div>
+            <div className="admin-ai-agent-grid">
+              {domainDiscoveryAgents.map((agent) => (
+                <article className="admin-ai-agent-card" key={agent.id}>
+                  <div className="admin-ai-agent-top"><span className="admin-ai-agent-symbol"><Bot size={17}/></span><span className="admin-ai-agent-state"><PauseCircle size={13}/> Not enabled</span></div>
+                  <small>{agent.phase}</small><h3>{agent.name}</h3><p>{agent.responsibility}</p>
                   <div className="admin-ai-output"><span>Expected output</span><strong>{agent.output}</strong></div>
                 </article>
               ))}
