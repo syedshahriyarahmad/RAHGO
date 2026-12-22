@@ -36,6 +36,8 @@ class PublicOpportunity(BaseModel):
     tuition_fee_currency: str | None = None
     application_fee_amount: Decimal | None = None
     application_fee_currency: str | None = None
+    application_fee_status: str
+    compensation_status: str
     salary_amount: Decimal | None = None
     salary_currency: str | None = None
     stipend_amount: Decimal | None = None
@@ -155,5 +157,6 @@ class SearchFilters(BaseModel):
     visa_sponsorship: bool | None = None
     paid: bool | None = None
     free_application: bool | None = None
+    exclude_country: str | None = None
     open_now: bool | None = None
     closing_soon_days: int | None = Field(default=None, ge=1, le=90)
