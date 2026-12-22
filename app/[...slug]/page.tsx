@@ -218,7 +218,7 @@ export default async function RoutedPage({
   searchParams
 }: {
   params: Promise<{ slug: string[] }>;
-  searchParams?: Promise<{ q?: string | string[]; country?: string | string[]; level?: string | string[]; funding?: string | string[]; deadline?: string | string[]; paid?: string | string[]; visa_sponsorship?: string | string[]; free_application?: string | string[]; closing_soon_days?: string | string[]; sort?: string | string[] }>;
+  searchParams?: Promise<{ q?: string | string[]; country?: string | string[]; level?: string | string[]; funding?: string | string[]; deadline?: string | string[]; paid?: string | string[]; visa_sponsorship?: string | string[]; free_application?: string | string[]; paid_application?: string | string[]; no_ielts?: string | string[]; no_entrance_exam?: string | string[]; english_taught?: string | string[]; tuition_free?: string | string[]; low_tuition_max?: string | string[]; low_tuition_currency?: string | string[]; closing_soon_days?: string | string[]; sort?: string | string[] }>;
 }) {
   const { slug } = await params;
   const path = slug.join("/");
@@ -236,10 +236,17 @@ export default async function RoutedPage({
     paid: readParam(queryValues.paid),
     visa: readParam(queryValues.visa_sponsorship),
     freeApplication: readParam(queryValues.free_application),
+    paidApplication: readParam(queryValues.paid_application),
+    noIelts: readParam(queryValues.no_ielts),
+    noEntranceExam: readParam(queryValues.no_entrance_exam),
+    englishTaught: readParam(queryValues.english_taught),
+    tuitionFree: readParam(queryValues.tuition_free),
+    lowTuition: readParam(queryValues.low_tuition_max),
+    lowTuitionCurrency: readParam(queryValues.low_tuition_currency),
     closingSoon: readParam(queryValues.closing_soon_days),
     sort: readParam(queryValues.sort) || "relevance"
   };
-  const hasActiveFilters = Boolean(filters.country || filters.level || filters.funding || filters.deadline || filters.paid || filters.visa || filters.freeApplication || filters.closingSoon || query);
+  const hasActiveFilters = Boolean(filters.country || filters.level || filters.funding || filters.deadline || filters.paid || filters.visa || filters.freeApplication || filters.paidApplication || filters.noIelts || filters.noEntranceExam || filters.englishTaught || filters.tuitionFree || filters.lowTuition || filters.closingSoon || query);
   const moduleConfig = opportunityModules.find((module) => module.slug === path);
   const simpleKinds: Record<string, string> = { jobs: "job", "remote-jobs": "job", internships: "internship" };
   const moduleKind = moduleConfig?.kind || simpleKinds[path];
@@ -258,6 +265,11 @@ export default async function RoutedPage({
   if (filters.paid) opportunityParams.set("paid", filters.paid === "yes" ? "true" : "false");
   if (filters.visa) opportunityParams.set("visa_sponsorship", filters.visa === "yes" ? "true" : "false");
   if (filters.freeApplication) opportunityParams.set("free_application", "true");
+  if (filters.paidApplication) opportunityParams.set("paid_application", "true");
+  if (filters.noIelts) opportunityParams.set("no_ielts", "true");
+  if (filters.noEntranceExam) opportunityParams.set("no_entrance_exam", "true");
+  if (filters.englishTaught) opportunityParams.set("english_taught", "true");
+  if (filters.tuitionFree) opportunityParams.set("tuition_free", "true");
   if (filters.deadline === "open") opportunityParams.set("open_now", "true");
   if (filters.deadline === "closing-soon") opportunityParams.set("closing_soon_days", "30");
   if (filters.closingSoon) opportunityParams.set("closing_soon_days", filters.closingSoon);
@@ -272,6 +284,14 @@ export default async function RoutedPage({
   if (selectedCountry) programmeParams.set("country", selectedCountry.code);
   else if (filters.country && /^[A-Za-z]{2}$/.test(filters.country)) programmeParams.set("country", filters.country.toUpperCase());
   if (filters.level) programmeParams.set("degree_level", filters.level);
+  if (filters.freeApplication) programmeParams.set("free_application", "true");
+  if (filters.paidApplication) programmeParams.set("paid_application", "true");
+  if (filters.tuitionFree) programmeParams.set("tuition_free", "true");
+  if (filters.noIelts) programmeParams.set("no_ielts", "true");
+  if (filters.noEntranceExam) programmeParams.set("no_entrance_exam", "true");
+  if (filters.englishTaught) programmeParams.set("english_taught", "true");
+  if (filters.lowTuition) programmeParams.set("low_tuition_max", filters.lowTuition);
+  if (filters.lowTuitionCurrency) programmeParams.set("low_tuition_currency", filters.lowTuitionCurrency);
   const programmeEndpoint = "/api/v1/programmes" + (programmeParams.size ? "?" + programmeParams.toString() : "");
   const categoryCards: Card[] = Object.entries(categoryNames).filter(([key]) => key !== "events").map(([key, name]) => ({
     title: name, description: "Browse the " + name.toLowerCase() + " category.", href: "/" + key
@@ -462,7 +482,35 @@ export default async function RoutedPage({
                       </label>
                       <label className="filter-field">
                         <span>Application fee</span>
-                        <select name="free_application" defaultValue={filters.freeApplication}><option value="">Any</option><option value="true">Free application</option></select>
+                        <select name="free_application" defaultValue={filters.freeApplication}><option value="">Any</option><option value="true">Free application fee</option></select>
+                      </label>
+                      <label className="filter-field">
+                        <span>Paid application fee</span>
+                        <select name="paid_application" defaultValue={filters.paidApplication}><option value="">Any</option><option value="true">Paid application fee</option></select>
+                      </label>
+                      <label className="filter-field">
+                        <span>No IELTS</span>
+                        <select name="no_ielts" defaultValue={filters.noIelts}><option value="">Any</option><option value="true">No IELTS (officially confirmed)</option></select>
+                      </label>
+                      <label className="filter-field">
+                        <span>No entrance exam</span>
+                        <select name="no_entrance_exam" defaultValue={filters.noEntranceExam}><option value="">Any</option><option value="true">No exam (officially confirmed)</option></select>
+                      </label>
+                      <label className="filter-field">
+                        <span>English taught</span>
+                        <select name="english_taught" defaultValue={filters.englishTaught}><option value="">Any</option><option value="true">English-taught</option></select>
+                      </label>
+                      <label className="filter-field">
+                        <span>Tuition-free</span>
+                        <select name="tuition_free" defaultValue={filters.tuitionFree}><option value="">Any</option><option value="true">Tuition-free (confirmed)</option></select>
+                      </label>
+                      <label className="filter-field">
+                        <span>Maximum annual tuition</span>
+                        <input name="low_tuition_max" type="number" min="0" step="0.01" defaultValue={filters.lowTuition} placeholder="Any amount" />
+                      </label>
+                      <label className="filter-field">
+                        <span>Tuition currency</span>
+                        <input name="low_tuition_currency" maxLength={3} defaultValue={filters.lowTuitionCurrency} placeholder="e.g. EUR" />
                       </label>
                       <label className="filter-field">
                         <span>Sort by</span>
