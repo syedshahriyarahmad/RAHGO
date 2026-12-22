@@ -338,7 +338,7 @@ def reset_password(db: Session, *, token: str, new_password: str, confirmation: 
         raise AuthError("Password confirmation does not match.")
     _check_password(new_password)
     record = db.scalar(select(PasswordResetToken).where(PasswordResetToken.token_hash == hash_secret(token)))
-    if record is None or record.consumed_at is not None or record.expires_at <= now_utc():
+    if record is None or record.consumed_at is not None or _as_utc(record.expires_at) <= now_utc():
         raise AuthError("This password reset link is invalid or expired.")
     user = db.get(User, record.user_id)
     if user is None or user.account_status != "active":
