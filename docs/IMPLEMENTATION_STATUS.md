@@ -117,3 +117,19 @@ Phase 2 design acceptance and Phase 3 deployment/CI foundation should be complet
 - Production smoke checks returned HTTP 200 for `/`, `/search?q=Remote%20Jobs&category=remote-jobs`, `/explore`, `/scholarships`, `/jobs`, `/internships`, `/fellowships`, `/grants`, `/remote-jobs`, `/how-it-works`, `/organizations`, `/register` and `/login`; an unknown route returned HTTP 404.
 - Homepage checks confirmed the requested brand headline, all ten sections, exactly six category cards, the search keyword input and category selector, and the honest no-records state.
 - The production install continues to report 2 dependency vulnerabilities (1 moderate, 1 high). Package/advisory identifiers still need a detailed npm audit; they are not marked fixed.
+
+
+## 22 December 2026 — AI agent and TinyFish foundation
+
+- Added `/admin/ai-agents` as a read-only control-center preview. It shows all 12 specialized agent roles, the mandatory review pipeline and current integration blockers. This page is not protected by production admin authentication; no run controls are enabled.
+- Added `/admin/sources` as a read-only source-manager preview with six official-source candidates, last-check dates, methods, access notes and pending/paused statuses.
+- Added `config/ai-agents.ts` and `config/source-candidates.ts` as frontend registry definitions; these are not yet database-backed.
+- Added `backend/app/integrations/tinyfish.py`, a server-side read-only TinyFish Agent adapter prototype. It uses the official `/v1/automation/run-sse` endpoint, requires `TINYFISH_API_KEY`, accepts only a fixed server-side source ID, rejects arbitrary caller URLs, and marks the returned artifact `pending_human_review`. It has no publishing operation.
+- Added a minimal FastAPI health endpoint at `/api/v1/health`, backend requirements, a secret-name-only `.env.example`, and mock-based adapter/health tests.
+- Used the connected TinyFish workspace to perform a read-only public-access pilot of EURAXESS Jobs on 22 December 2026. Five sample detail URLs and displayed deadlines were returned. They were not imported into RAHGO or published.
+- Checked public pages for European Commission scholarships, Chevening, UN Careers and UN Volunteers. DAAD is marked paused based on its own incident notice following the 17 December 2026 cyber incident.
+- Important: the connected TinyFish workspace used for the pilot is not the same thing as a RAHGO-owned TinyFish API key. No `TINYFISH_API_KEY`, PostgreSQL URL or admin JWT secret has been added to the RAHGO deployment.
+- The new admin pages are public read-only previews until admin authentication exists. They do not reveal secrets and do not expose run/publish controls.
+- The Python backend is in the repository but is not deployed by the current Vercel Next.js project. Only the health foundation and adapter prototype are present; there is no production admin or agent execution API, PostgreSQL run persistence, worker queue, schedule, or emergency-stop API yet.
+- Phase 9 (Source Manager) and Phase 10 (AI discovery) therefore move from “not started” to “partial foundation”; Phase 7 (Admin operations) remains “not started” for functional administration. Phase 11 monitoring remains “not started”.
+- See `docs/AI_AGENT_GAP_AUDIT.md` and `docs/TINYFISH_INTEGRATION.md` for the remaining acceptance work.
