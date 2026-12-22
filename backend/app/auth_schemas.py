@@ -45,3 +45,7 @@ class UserSummary(BaseModel):
     email: EmailStr
     country_code: str | None = None
     preferred_language: str
+
+
+class ResendVerificationRequest(BaseModel):
+    email: EmailStr
