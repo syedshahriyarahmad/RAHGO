@@ -5,8 +5,13 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, Building2, CalendarDays, CircleAlert, ExternalLink, GraduationCap, MapPin, RefreshCw, Search } from "lucide-react";
 
 type Opportunity = {
-  id: string; title: string; slug: string; kind: string; subcategory?: string | null;
+  id: string; title: string; slug: string; kind: string; subcategory?: string | null; status?: string;
   country_code?: string | null; city?: string | null; description?: string | null;
+  eligibility_rules?: Record<string, unknown> | null; benefits?: string[] | null; required_documents?: string[] | null;
+  eligible_nationalities?: string[] | null; minimum_gpa?: string | null; minimum_percentage?: number | string | null;
+  maximum_age?: number | null; ielts_requirement?: string | null; toefl_requirement?: string | null;
+  alternative_english_proof?: string | null; entrance_exam?: string | null; tuition_fee_amount?: number | string | null;
+  tuition_fee_currency?: string | null; tuition_coverage?: string | null; opening_date?: string | null; last_checked_at?: string | null; last_verified_at?: string | null;
   degree_level?: string | null; funding_type?: string | null; compensation_status?: string | null; application_fee_status?: string | null; application_fee_amount?: number | string | null; application_fee_currency?: string | null; stipend_amount?: number | string | null;
   stipend_currency?: string | null; salary_amount?: number | string | null; salary_currency?: string | null;
   deadline?: string | null; deadline_timezone?: string | null; official_url: string;
@@ -250,7 +255,6 @@ export function OpportunityDetailFeed({ slug }: { slug: string }) {
       </div>
       {item.description&&<section><h3>About this opportunity</h3><p>{item.description}</p></section>}
       <section><h3>Key details</h3><div className="rahgo-detail-grid">
-        {fact("Provider",null)}
         {fact("Category",item.subcategory||item.kind)}
         {fact("Country",item.country_code)}
         {fact("City",item.city)}
@@ -267,8 +271,8 @@ export function OpportunityDetailFeed({ slug }: { slug: string }) {
         {fact("Work arrangement",item.work_arrangement)}
         {fact("Employment type",item.employment_type)}
         {fact("Visa sponsorship",item.visa_sponsorship===true?"Confirmed":item.visa_sponsorship===false?"Not offered":"Unknown")}
-        {fact("Opening date",prettyDate(item.opening_date))}
-        {fact("Deadline",prettyDate(item.deadline,item.deadline_timezone))}
+        {fact("Opening date",item.opening_date?prettyDate(item.opening_date):null)}
+        {fact("Deadline",item.deadline?prettyDate(item.deadline,item.deadline_timezone):null)}
       </div></section>
       {(item.eligible_nationalities?.length||item.degree_level||item.minimum_gpa||item.minimum_percentage||item.maximum_age||item.ielts_requirement||item.toefl_requirement||item.alternative_english_proof||item.entrance_exam)&&<section><h3>Eligibility and requirements</h3><div className="rahgo-detail-grid">
         {fact("Eligible nationalities",item.eligible_nationalities?.join(", "))}
@@ -284,8 +288,8 @@ export function OpportunityDetailFeed({ slug }: { slug: string }) {
       {item.required_documents?.length ? <section><h3>Required documents</h3><ul>{item.required_documents.map((doc,index)=><li key={index}>{doc}</li>)}</ul></section>:null}
       <section><h3>Source and verification</h3><div className="rahgo-detail-grid">
         {fact("Verification status",item.verification_status)}
-        {fact("Last checked",prettyDate(item.last_checked_at))}
-        {fact("Last verified",prettyDate(item.last_verified_at))}
+        {fact("Last checked",item.last_checked_at?prettyDate(item.last_checked_at):null)}
+        {fact("Last verified",item.last_verified_at?prettyDate(item.last_verified_at):null)}
       </div><div className="rahgo-live-card-links"><a href={item.original_source_url} target="_blank" rel="noopener noreferrer">Original source <ExternalLink size={13}/></a><a href={item.official_url} target="_blank" rel="noopener noreferrer">Official provider page <ExternalLink size={13}/></a></div></section>
       {item.application_url&&<section className="rahgo-detail-apply"><div><strong>Continue with the official provider</strong><p>RAHGO does not submit applications on your behalf.</p></div><a href={item.application_url} target="_blank" rel="noopener noreferrer">Open application <ExternalLink size={14}/></a></section>}
     </article>
