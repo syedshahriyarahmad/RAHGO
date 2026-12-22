@@ -403,6 +403,11 @@ class ApplicationDocument(TimestampMixin, Base):
     file_size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
     document_type: Mapped[str] = mapped_column(String(50), nullable=False)
     encrypted_at_rest: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    upload_status: Mapped[str] = mapped_column(String(30), default="pending_upload", nullable=False)
+    scan_status: Mapped[str] = mapped_column(String(30), default="pending_scan", nullable=False)
+    sha256_hash: Mapped[str | None] = mapped_column(String(64))
+    scanned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    scan_error: Mapped[str | None] = mapped_column(Text)
 
 
 class SearchAlert(TimestampMixin, Base):
