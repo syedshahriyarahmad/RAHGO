@@ -12,6 +12,7 @@ from .admin_auth_api import router as admin_auth_router
 from .admin_api import router as admin_router
 from .engagement_api import router as engagement_router
 from .document_api import router as document_router
+from .device_api import router as device_router
 from .database import get_engine
 
 app = FastAPI(title="RAHGO API", version="0.2.0", description="Shared API for RAHGO scholarships, admissions, universities, jobs and global opportunities.")
@@ -25,6 +26,7 @@ app.include_router(admin_auth_router)
 app.include_router(admin_router)
 app.include_router(engagement_router)
 app.include_router(document_router)
+app.include_router(device_router)
 
 @app.get("/api/v1/health", tags=["health"])
 def health() -> dict[str, object]:
