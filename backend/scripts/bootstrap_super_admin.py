@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import os
 import sys
+import hmac
+import getpass
 
 from argon2 import PasswordHasher, Type
 from sqlalchemy import select
@@ -44,6 +46,9 @@ def main() -> None:
         raise SystemExit("Set bootstrap secret (32+ chars), admin email/name and password (16+ chars).")
     if os.getenv("RAHGO_BOOTSTRAP_CONFIRM") != "CREATE_FIRST_SUPER_ADMIN":
         raise SystemExit("Set RAHGO_BOOTSTRAP_CONFIRM=CREATE_FIRST_SUPER_ADMIN for this one-time command.")
+    entered_secret = getpass.getpass("Enter the one-time RAHGO bootstrap secret: ")
+    if not hmac.compare_digest(entered_secret, secret):
+        raise SystemExit("Bootstrap secret did not match.")
 
     factory = get_session_factory()
     hasher = PasswordHasher(type=Type.ID)
