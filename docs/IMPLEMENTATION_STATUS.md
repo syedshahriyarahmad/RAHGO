@@ -140,3 +140,40 @@ Phase 2 design acceptance and Phase 3 deployment/CI foundation should be complet
 - Rendered-page checks confirmed 12 agent cards, TinyFish integration information, the explicit human-review gate and the six candidate source records (including the paused DAAD source).
 - The production install still reports 2 npm dependency vulnerabilities (1 moderate, 1 high). They remain unresolved.
 - The current deployment includes the Next.js AI and Source Manager pages only. The Python FastAPI backend, TinyFish adapter, tests and environment template are committed to GitHub but are not deployed by the Vercel frontend project.
+
+
+## 22 December 2026 — current source audit (supersedes earlier stale status claims)
+
+The earlier phase table above describes an older repository snapshot. The following newer files are now present on main and must be considered before any further gap report:
+
+- Backend: FastAPI public-data, user auth, user workspace, organization, administrator auth/RBAC, administrator management, document, and mobile-device APIs.
+- Data: SQLAlchemy model registry, Alembic bootstrap migration, country/language/source reference seed script, and normalized opportunity/university/programme records.
+- Security: Argon2id password hashing, hashed opaque sessions and one-time tokens, rate-limited auth flows, separate admin session/MFA/RBAC, ownership-scoped user data and document operations, publishing permission/evidence gates.
+- Discovery: RSS/public API source connectors, TinyFish adapter, Meilisearch adapter, Celery tasks for approved-source collection, deadline expiry, indexing outbox and document malware scanning.
+- Web: live API-aware account forms, opportunity feed/search, user dashboard, administrator login/workspace, comparison flow and public directory pages. They require the deployed API URL to function.
+- Mobile: Expo application with secure token storage, public discovery, account flows, saved opportunities, application tracking, documents, notifications, calendar, push-token registration and local SQLite saved-item cache.
+- CI: GitHub Actions workflow checks backend tests, Next.js build and Expo Android/iOS exports.
+
+### Fresh CI findings and fixes
+
+- CI on commit a1a30bb failed on a TypeScript union missing the Documents and Notifications dashboard tabs, and one backend mobile-auth fixture used a reserved .test email domain.
+- Fixed the dashboard tab union in components/user-dashboard.tsx.
+- Changed the test fixture to mobile@example.com.
+- The next CI run exposed two additional issues: the web TypeScript build was compiling the native mobile/ folder, and the test used TestClient.delete(..., json=...), which is unsupported by the installed client.
+- Fixed tsconfig.json to exclude mobile/ from the Next.js build; mobile remains checked by its separate Expo export job.
+- Changed the DELETE test to use client.request(DELETE, ..., json=...).
+- GitHub Actions run 176 on commit a0764a7 reports the backend test job successful (55 tests); frontend build and mobile export were still running at the time of this audit. Do not mark the full CI run green until all three jobs complete successfully.
+
+### Code vs production service status
+
+The repository contains substantial implementation code, but the live Vercel project was inspected on 22 December 2026 and currently has zero configured environment variables. The production website is therefore not connected to the FastAPI API. The Vercel project is also not linked to the GitHub repository, so Git pushes do not automatically deploy the latest web code.
+
+The backend Docker stack is configured for local use. No public FastAPI host, production PostgreSQL, Redis/worker, Meilisearch, private object storage, SMTP or ClamAV deployment has been verified. TinyFish source adapter code exists, but the RAHGO backend API key is not configured. Payment tables/metadata exist; no payment checkout or verified payment-webhook provider integration is established. Expo source code and export checks exist; no EAS native build has been installed and tested on physical devices or released to stores.
+
+Accordingly, distinguish:
+1. Implemented in source — code and tests exist.
+2. Connected in local runtime — the Docker stack and local environment have been configured and started.
+3. Connected in production — service credentials, deployed infrastructure and frontend environment values are configured and live.
+4. Accepted — end-to-end behavior has been tested, including security and failure cases.
+
+No feature should be labelled complete until its required level is proven. Do not insert fake opportunity or university records to make the interface look populated.
