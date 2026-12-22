@@ -281,6 +281,34 @@ export default async function RoutedPage({
   if (filters.deadline === "closing-soon") opportunityParams.set("closing_soon_days", "30");
   if (filters.closingSoon) opportunityParams.set("closing_soon_days", filters.closingSoon);
   if (slug[0] === "fields" && slug[1]) opportunityParams.set("field", slug[1].replace(/-/g, " "));
+
+  // Keep category pages scoped to their actual record type. The API remains the
+  // source of truth; these parameters do not create or fabricate listings.
+  const categoryKindByPath: Record<string, string> = {
+    jobs: "job", "remote-jobs": "job", "pakistan-jobs": "job",
+    "jobs/pakistan": "job", "international-jobs": "job", "jobs/international": "job",
+    internships: "internship", "pakistan-internships": "internship",
+    "internships/pakistan": "internship", "international-internships": "internship",
+    "internships/international": "internship", "remote-internships": "internship",
+    scholarships: "scholarship", fellowships: "fellowship", grants: "grant",
+    research: "research", competitions: "competition", conferences: "conference",
+    events: "conference", volunteering: "volunteering", courses: "course",
+    "exchange-programmes": "exchange", "other-opportunities": "other",
+    apprenticeships: "other", "startup-funding": "grant", awards: "competition",
+    "youth-exchange": "exchange", teaching: "job", creative: "other", sports: "other"
+  };
+  const categoryKind = categoryKindByPath[path] || opportunityModules.find(module => module.slug === path)?.kind;
+  if (categoryKind) opportunityParams.set("kind", categoryKind);
+
+  if (["pakistan-jobs", "jobs/pakistan", "pakistan-internships", "internships/pakistan"].includes(path)) {
+    opportunityParams.set("country", "PK");
+  }
+  if (["international-jobs", "jobs/international", "international-internships", "internships/international"].includes(path)) {
+    opportunityParams.set("exclude_country", "PK");
+  }
+  if (["remote-jobs", "remote-internships"].includes(path)) {
+    opportunityParams.set("work_arrangement", "remote");
+  }
   const feedEndpoint = "/api/v1/opportunities?" + opportunityParams.toString();
   const directoryParams = new URLSearchParams();
   if (filters.country && /^[A-Za-z]{2}$/.test(filters.country)) directoryParams.set("country", filters.country.toUpperCase());
@@ -536,7 +564,7 @@ export default async function RoutedPage({
                   </form>
                   {slug[0] === "countries" ? null : path === "universities" ? (
                     <UniversityDirectoryFeed endpoint={universityEndpoint} />
-                  ) : path === "university-admissions" ? (
+                  ) : ["university-admissions", "admissions"].includes(path) ? (
                     <ProgrammeFeed endpoint={programmeEndpoint} />
                   ) : (
                     <OpportunityFeed endpoint={feedEndpoint} label={info.title.toLowerCase()} />
