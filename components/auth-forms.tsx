@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWithNetworkDiagnostics } from "@/lib/rahgo-network";
+
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -54,7 +56,7 @@ export function AuthForms({ mode, verificationToken = "", redirectTo = "/dashboa
     }
 
     try {
-      const response=await fetch(apiBase+path,{
+      const response=await fetchWithNetworkDiagnostics(apiBase+path,{
         method:"POST",
         credentials:"include",
         headers:{"Content-Type":"application/json","Accept":"application/json"},
@@ -83,7 +85,7 @@ export function AuthForms({ mode, verificationToken = "", redirectTo = "/dashboa
     if(!email.trim()){setError("Enter your email address first.");return;}
     setLoading(true);
     try {
-      const response=await fetch(apiBase+"/api/v1/auth/resend-verification",{
+      const response=await fetchWithNetworkDiagnostics(apiBase+"/api/v1/auth/resend-verification",{
         method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({email})
       });
