@@ -6,6 +6,7 @@ import { OpportunityFeed, ProgrammeFeed, UniversityDirectoryFeed, UniversityDeta
 import { AuthForms } from "@/components/auth-forms";
 import { NewsletterTokenAction } from "@/components/newsletter-token-action";
 import { CmsPageFeed } from "@/components/cms-page-feed";
+import { OrganizationWorkspace } from "@/components/organization-workspace";
 import { studyDestinations, opportunityModules } from "@/config/platform-catalog";
 
 type Card = { title: string; description: string; href?: string; status?: string };
@@ -599,9 +600,24 @@ export default async function RoutedPage({
 
           {info.section === "organization" && (
             <section className="route-section">
-              <div className="route-section-head"><h2>Organization journey</h2><p>Registration and identity review must happen before listing management is enabled.</p></div>
-              <div className="route-flow"><span>Register</span><ArrowRight size={17} /><span>Identity and domain review</span><ArrowRight size={17} /><span>Submit listing</span><ArrowRight size={17} /><span>Admin review</span><ArrowRight size={17} /><span>Approved listing</span></div>
-              <div className="route-grid">{cards.map((card) => <article className="route-card" key={card.title}><h3>{card.title}</h3><p>{card.description}</p></article>)}</div>
+              {path === "organization/register" ? (
+                <OrganizationWorkspace mode="register" />
+              ) : path === "organization/dashboard" ? (
+                <OrganizationWorkspace mode="dashboard" />
+              ) : path === "organization/opportunities" || path === "submit-opportunity" ? (
+                <OrganizationWorkspace mode="opportunities" />
+              ) : path === "organizations" ? (
+                <>
+                  <div className="route-section-head"><h2>Organization portal</h2><p>Register your organization, verify its official domain and submit listings for review. Approved records are published only by RAHGO administrators.</p></div>
+                  <div className="route-actions"><Link className="primary-button" href="/organization/register">Register organization <ArrowRight size={15}/></Link><Link className="secondary-button" href="/organization/login">Organization login</Link><Link className="secondary-button" href="/organization/dashboard">Organization dashboard</Link></div>
+                  <div className="route-flow"><span>Register</span><ArrowRight size={17}/><span>Domain review</span><ArrowRight size={17}/><span>Submit listing</span><ArrowRight size={17}/><span>Admin review</span><ArrowRight size={17}/><span>Published listing</span></div>
+                </>
+              ) : (
+                <>
+                  <div className="route-section-head"><h2>Organization journey</h2><p>Every submission is associated with an organization account and reviewed before public publication.</p></div>
+                  <OrganizationWorkspace mode="dashboard" />
+                </>
+              )}
             </section>
           )}
 
@@ -612,6 +628,7 @@ export default async function RoutedPage({
                   <AuthForms
                     mode={(slug[0] === "organization" ? "login" : slug[0]) as "register" | "login" | "forgot-password" | "verify-email" | "reset-password"}
                     verificationToken={readParam(queryValues.token)}
+                    redirectTo={slug[0] === "organization" ? "/organization/dashboard" : "/dashboard"}
                   />
                 </div>
                 <aside className="auth-info-card">
