@@ -7,10 +7,10 @@ import { AdminPlatformTools } from "@/components/admin-platform-tools";
 
 type AdminProfile={id:string;name:string;email:string;mfa_enabled:boolean;roles:string[]};
 type Overview={users_total:number;users_active:number;users_pending_email:number;opportunities_total:number;opportunities_pending:number;opportunities_published:number;opportunities_expired:number;sources_total:number;sources_pending:number;organizations_total:number;organizations_pending:number};
-type Row={id:string;title?:string;name?:string;slug?:string;kind?:string;publication_status?:string;verification_status?:string;approval_status?:string;permission_status?:string;official_domain?:string;canonical_url?:string;domain?:string;country_code?:string|null;website_url?:string|null;ip_address?:string|null;action?:string;actor_type?:string;resource_type?:string;email?:string;full_name?:string;account_status?:string;verification_status_org?:string;created_at?:string};
+type Row={id:string;title?:string;name?:string;slug?:string;kind?:string;publication_status?:string;verification_status?:string;approval_status?:string;permission_status?:string;official_domain?:string;canonical_url?:string;url?:string;domain?:string;country_code?:string|null;website_url?:string|null;ip_address?:string|null;action?:string;actor_type?:string;resource_type?:string;email?:string;full_name?:string;account_status?:string;verification_status_org?:string;created_at?:string;source_name?:string;summary?:string|null;status?:string;published_at_raw?:string|null;review_reason?:string|null;duplicate_of_opportunity_id?:string|null};
 type Review={opportunity:{id:string;title:string;kind:string;description?:string;official_url:string;original_source_url:string;deadline?:string;publication_status:string;verification_status:string;quality_flags:string[]};source?:{id:string;name:string;canonical_url:string;approval_status:string;permission_status:string;domain:string}|null;evidence:{id:string;field_name:string;checked_value?:string;evidence_url:string;result:string;review_notes?:string}[];reviews:unknown[]};
 
-const tabs=["Overview","Opportunity queue","Sources","Organizations","Users","Audit logs","Platform"] as const;
+const tabs=["Overview","Opportunity queue","Discovery candidates","Sources","Organizations","Users","Audit logs","Platform"] as const;
 type Tab=(typeof tabs)[number];
 
 export function AdminWorkspace(){
@@ -22,6 +22,10 @@ export function AdminWorkspace(){
   const [rows,setRows]=useState<Row[]>([]);
   const [review,setReview]=useState<Review|null>(null);
   const [activeId,setActiveId]=useState("");
+  const [activeCandidateId,setActiveCandidateId]=useState("");
+  const [candidateKind,setCandidateKind]=useState("scholarship");
+  const [candidateCountry,setCandidateCountry]=useState("PK");
+  const [candidateNotes,setCandidateNotes]=useState("");
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
@@ -60,7 +64,7 @@ export function AdminWorkspace(){
   const loadRows=useCallback(async(selected:Tab)=>{
     setBusy(true);setError("");setRows([]);setReview(null);
     try{
-      const paths:Record<Tab,string>={"Overview":"/api/v1/admin/overview","Opportunity queue":"/api/v1/admin/opportunities?status=pending_review","Sources":"/api/v1/admin/sources?status=pending_review","Organizations":"/api/v1/admin/organizations?status=pending","Users":"/api/v1/admin/users","Audit logs":"/api/v1/admin/audit-logs","Platform":"/api/v1/admin/pages"};
+      const paths:Record<Tab,string>={"Overview":"/api/v1/admin/overview","Opportunity queue":"/api/v1/admin/opportunities?status=pending_review","Discovery candidates":"/api/v1/admin/discoveries?status=pending_review","Sources":"/api/v1/admin/sources?status=pending_review","Organizations":"/api/v1/admin/organizations?status=pending","Users":"/api/v1/admin/users","Audit logs":"/api/v1/admin/audit-logs","Platform":"/api/v1/admin/pages"};
       const data=await request(paths[selected]);
       setRows(data.items||[]);
     }catch(e){setError(e instanceof Error?e.message:"Could not load records.");}
@@ -143,6 +147,36 @@ export function AdminWorkspace(){
     finally{setBusy(false);}
   };
 
+
+  const createDraftFromCandidate=async()=>{
+    if(!activeCandidateId||candidateNotes.trim().length<5){setError("Choose a candidate and add reviewer notes.");return;}
+    setBusy(true);setError("");setNotice("");
+    try{
+      const result=await request("/api/v1/admin/discoveries/"+activeCandidateId+"/create-draft",{
+        method:"POST",
+        body:JSON.stringify({kind:candidateKind,country_code:candidateCountry||null,reviewer_notes:candidateNotes})
+      });
+      setNotice("Private draft created. Complete field evidence checks before publication.");
+      setActiveCandidateId("");setCandidateNotes("");
+      await loadRows("Discovery candidates");await refresh();
+    }catch(e){setError(e instanceof Error?e.message:"Could not create opportunity draft.");}
+    finally{setBusy(false);}
+  };
+
+  const rejectCandidate=async()=>{
+    if(!activeCandidateId)return;
+    const reason=window.prompt("Enter a reason for rejecting this discovery candidate:");
+    if(!reason)return;
+    setBusy(true);setError("");setNotice("");
+    try{
+      await request("/api/v1/admin/discoveries/"+activeCandidateId+"/reject",{method:"POST",body:JSON.stringify({reason})});
+      setNotice("Discovery candidate rejected.");
+      setActiveCandidateId("");
+      await loadRows("Discovery candidates");
+    }catch(e){setError(e instanceof Error?e.message:"Could not reject candidate.");}
+    finally{setBusy(false);}
+  };
+
   const startMfa=async()=>{
     setBusy(true);setError("");
     try{const result=await request("/api/v1/admin/auth/mfa/enroll",{method:"POST"});setMfaSecret(result.secret);setShowMfa(true);}
@@ -168,7 +202,7 @@ export function AdminWorkspace(){
     <aside className="rahgo-admin-sidebar">
       <a className="rahgo-admin-brand" href="/"><span>R</span><div><strong>RAHGO</strong><small>ADMIN CONSOLE</small></div></a>
       <div className="rahgo-admin-sidebar-label">WORKSPACE</div>
-      {tabs.map((item,index)=><button key={item} className={tab===item?"active":""} onClick={()=>{setTab(item);setReview(null);}}><span>{[<Activity size={16}/>,<ClipboardList size={16}/>,<FileCheck2 size={16}/>,<Building2 size={16}/>,<Users size={16}/>,<ShieldCheck size={16}/>,<Wallet size={16}/>][index]}</span>{item}</button>)}
+      {tabs.map((item,index)=><button key={item} className={tab===item?"active":""} onClick={()=>{setTab(item);setReview(null);}}><span>{[<Activity size={16}/>,<ClipboardList size={16}/>,<Search size={16}/>,<FileCheck2 size={16}/>,<Building2 size={16}/>,<Users size={16}/>,<ShieldCheck size={16}/>,<Wallet size={16}/>][index]}</span>{item}</button>)}
       <div className="rahgo-admin-sidebar-bottom"><small>{profile.name}</small><small>{profile.roles.join(", ")||"Admin"}</small><button onClick={logout}><LogOut size={14}/> Sign out</button></div>
     </aside>
     <main className="rahgo-admin-main">
@@ -195,6 +229,39 @@ export function AdminWorkspace(){
           </div><button onClick={submitEvidence} disabled={busy}>Record confirmed evidence</button></div>
           <div className="rahgo-admin-review-actions"><button className="danger" onClick={reject} disabled={busy}><XCircle size={14}/> Reject</button><button className="primary" onClick={publish} disabled={busy||!profile.mfa_enabled}><BadgeCheck size={14}/> Approve and publish</button></div>
         </>}</section></div>}
+
+      {tab==="Discovery candidates"&&<div className="rahgo-admin-queue-layout">
+        <section className="rahgo-admin-card">
+          <div className="rahgo-admin-card-head"><h2>RSS discovery candidates</h2><span>{rows.length} pending review</span></div>
+          {busy?<p>Loading discovery candidates…</p>:rows.length===0?<p>No candidates are awaiting review. The discovery worker only collects from approved RSS sources when its agent is started.</p>:rows.map(row=><button className={"rahgo-admin-queue-row "+(activeCandidateId===row.id?"selected":"")} key={row.id} onClick={()=>setActiveCandidateId(row.id)}>
+            <span><strong>{row.title}</strong><small>{row.source_name||"Approved source"} · {row.published_at_raw||"Date not supplied"}</small></span>
+            <span className="rahgo-admin-pending-label">{row.status||"pending_review"}</span>
+          </button>)}
+        </section>
+        <section className="rahgo-admin-card">
+          {!activeCandidateId?<div className="rahgo-admin-empty-review"><Search size={24}/><strong>Select a discovery candidate</strong><p>Review the source URL and summary before converting it into a private listing draft.</p></div>:(()=>{
+            const candidate=rows.find(row=>row.id===activeCandidateId);
+            if(!candidate)return <div className="rahgo-admin-empty-review"><Search size={24}/><strong>Candidate selection changed</strong><p>Refresh the queue and select a candidate again.</p></div>;
+            return <>
+              <div className="rahgo-admin-card-head"><h2>{candidate.title}</h2><span>Pending review</span></div>
+              <p>{candidate.summary||"No summary supplied by the source feed."}</p>
+              <div className="rahgo-admin-source-links"><a href={candidate.url||candidate.canonical_url} target="_blank" rel="noreferrer">Open official announcement <ExternalLink size={12}/></a></div>
+              <p><strong>Source:</strong> {candidate.source_name||"Approved RSS source"}</p>
+              <div className="rahgo-admin-evidence-form">
+                <strong>Create a private opportunity draft</strong>
+                <div className="rahgo-admin-form-grid">
+                  <label>Category<select value={candidateKind} onChange={e=>setCandidateKind(e.target.value)}>{["scholarship","admission","job","internship","fellowship","grant","research","competition","conference","volunteering","course","exchange","other"].map(kind=><option key={kind} value={kind}>{kind}</option>)}</select></label>
+                  <label>Country code (optional)<input maxLength={2} value={candidateCountry} onChange={e=>setCandidateCountry(e.target.value.toUpperCase())}/></label>
+                  <label className="wide">Reviewer notes<input value={candidateNotes} onChange={e=>setCandidateNotes(e.target.value)} placeholder="Explain what you checked and what still needs evidence"/></label>
+                </div>
+                <div className="rahgo-admin-review-actions"><button className="danger" onClick={()=>void rejectCandidate()} disabled={busy||!profile.mfa_enabled}>Reject candidate</button><button className="primary" onClick={()=>void createDraftFromCandidate()} disabled={busy||!profile.mfa_enabled||candidateNotes.trim().length<5}>Create private draft</button></div>
+                <small>Creating a draft does not verify all facts or publish the opportunity. Continue in the Opportunity queue to record separate field evidence.</small>
+              </div>
+            </>;
+          })()}
+        </section>
+      </div>}
+
       {tab==="Sources"&&<section className="rahgo-admin-card"><div className="rahgo-admin-card-head"><h2>Source review queue</h2><span>{rows.length} pending</span></div>{rows.length===0?<p>No pending sources currently.</p>:rows.map(row=><article className="rahgo-admin-data-row" key={row.id}><div><strong>{row.name}</strong><small>{row.domain||row.id} · {row.approval_status}</small><a href={row.canonical_url} target="_blank" rel="noreferrer">Open source <ExternalLink size={12}/></a></div><div className="rahgo-admin-source-review-form"><input aria-label="Permission evidence URL" placeholder="Official terms / RSS policy URL" value={sourceEvidence} onChange={e=>setSourceEvidence(e.target.value)}/><input aria-label="Review notes" placeholder="Review notes (minimum 10 characters)" value={sourceNote} onChange={e=>setSourceNote(e.target.value)}/><label className="rahgo-admin-robot-confirm"><input type="checkbox" checked={robotsReviewed} onChange={e=>setRobotsReviewed(e.target.checked)}/> Robots / collection policy reviewed</label><button onClick={()=>void approveSource(row.id)} disabled={busy||!profile.mfa_enabled}>Approve source</button></div></article>)}</section>}
       {tab==="Organizations"&&<section className="rahgo-admin-card"><div className="rahgo-admin-card-head"><h2>Organization verification queue</h2><span>{rows.length} pending</span></div>{rows.length===0?<p>No pending organizations.</p>:rows.map(row=><article className="rahgo-admin-data-row" key={row.id}><div><strong>{row.name}</strong><small>{row.domain||row.official_domain} · {row.country_code||"Country not set"}</small>{row.website_url&&<a href={row.website_url} target="_blank" rel="noreferrer">Official website <ExternalLink size={12}/></a>}</div><div className="rahgo-admin-inline-actions"><button onClick={()=>void reviewOrg(row.id,"verified")} disabled={busy||!profile.mfa_enabled}>Verify</button><button className="danger" onClick={()=>void reviewOrg(row.id,"rejected")} disabled={busy||!profile.mfa_enabled}>Reject</button></div></article>)}</section>}
       {tab==="Users"&&<section className="rahgo-admin-card"><div className="rahgo-admin-card-head"><h2>User accounts</h2><span>{rows.length} loaded</span></div>{rows.map(row=><article className="rahgo-admin-data-row" key={row.id}><div><strong>{row.full_name}</strong><small>{row.email} · {row.account_status}</small></div><div className="rahgo-admin-inline-actions"><button onClick={()=>void setUserStatus(row.id,"active")} disabled={busy||!profile.mfa_enabled}>Activate</button><button className="danger" onClick={()=>void setUserStatus(row.id,"suspended")} disabled={busy||!profile.mfa_enabled}>Suspend</button></div></article>)}</section>}
