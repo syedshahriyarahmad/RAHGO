@@ -1,6 +1,6 @@
 # RAHGO implementation status
 
-Last repository audit: 23 December 2026. Target inspected: private GitHub repository `syedshahriyarahmad/RAHGO`, branch `backend-hardening`, head `7b2a125b7aa399c51e49cbd1e96c7c43d3b78fdb`. This branch is in draft PR #1 and is not merged into `main`.
+Last repository audit: 23 December 2026. Target inspected: private GitHub repository `syedshahriyarahmad/RAHGO`, branch `backend-hardening`. This branch is in draft PR #1 and is not merged into `main`.
 
 This file supersedes the stale status claims in the previous 21 December audit. It distinguishes source code from configured and operational services.
 
@@ -68,7 +68,7 @@ This file supersedes the stale status claims in the previous 21 December audit. 
 | S3-compatible private storage | Not configured | Document uploads/downloads must remain unavailable. |
 | ClamAV | Not configured | Do not allow documents to become downloadable without a clean scan. |
 | AI execution | Disabled | Keep discovery manual/paused; no paid AI usage. |
-| Payment checkout | Disabled/unconfigured | Plan display is informational; no billing or payments. |
+| Payment checkout | Disabled/unconfigured | Informational pricing page is now in the branch; no billing, gateway, payment verification or entitlement activation. |
 | Production deployment | On hold | Do not deploy until the owner explicitly approves. Vercel automatically attempted PR preview deployments, but both were rejected by the daily deployment quota; no production deployment was authorized. |
 
 ## Current catalog visibility facts
@@ -113,3 +113,14 @@ The owner explicitly instructed that the website must not be deployed live yet. 
 
 
 - Supabase view access was audited and corrected: `anon` and `authenticated` retain SELECT only on the four `catalog_public_*` / `catalog_website_*` views; INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER grants were revoked and rechecked. Base catalog tables remain governed by their existing RLS policies.
+
+
+## Payment roadmap and current UI state
+
+- `app/pricing/page.tsx` adds a public-facing informational pricing page with the supplied student membership, one-time career service and organization plan proposals.
+- `components/site-shell.tsx` links to Pricing from the primary navigation and footer.
+- The page explicitly labels non-free prices as proposed and checkout as disabled. It does not collect payment details, create orders, or activate subscriptions.
+- The detailed security, data model, provider-selection, webhook, refund, finance-admin and acceptance requirements are in `docs/PAYMENT_SYSTEM_ROADMAP.md`.
+- Existing manual transfer details at `/payment-methods` remain separate from a gateway. They do not verify a transfer or activate an entitlement.
+- No payment provider has been selected or merchant eligibility checked. Do not accept payments until provider eligibility, server-side verification, refund rules, tax terms and reconciliation have been tested.
+- The pricing page was added after the previously recorded successful CI run; its build has **not yet been verified**. Do not claim the new page passes CI until a fresh run completes.
