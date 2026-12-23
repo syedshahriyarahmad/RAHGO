@@ -36,24 +36,24 @@ def test_bootstrap_creates_one_super_admin_and_rejects_second_use(monkeypatch):
     client,db=client_for_bootstrap(monkeypatch)
     try:
         denied=client.post("/api/v1/admin/auth/bootstrap",headers={"x-rahgo-bootstrap-token":"wrong"},json={
-            "full_name":"Primary Admin","email":"admin@example.test","password":"StrongPassword2026"
+            "full_name":"Primary Admin","email":"admin@example.com","password":"StrongPassword2026"
         })
         assert denied.status_code==404
         response=client.post("/api/v1/admin/auth/bootstrap",headers={"x-rahgo-bootstrap-token":"b"*48},json={
-            "full_name":"Primary Admin","email":"admin@example.test","password":"StrongPassword2026"
+            "full_name":"Primary Admin","email":"admin@example.com","password":"StrongPassword2026"
         })
         assert response.status_code==201
         body=response.json()
         assert body["role"]=="SUPER_ADMIN"
         assert body["mfa_enabled"] is False
-        user=db.scalar(select(User).where(User.email=="admin@example.test"))
+        user=db.scalar(select(User).where(User.email=="admin@example.com"))
         admin=db.scalar(select(AdminUser).where(AdminUser.user_id==user.id))
         assert user.email_verified_at is not None
         assert admin.status=="active"
         assert admin.mfa_enabled is False
         assert db.scalar(select(AdminPermission.id).where(AdminPermission.permission_key=="opportunities.publish")) is not None
         second=client.post("/api/v1/admin/auth/bootstrap",headers={"x-rahgo-bootstrap-token":"b"*48},json={
-            "full_name":"Second Admin","email":"second@example.test","password":"AnotherStrongPassword2026"
+            "full_name":"Second Admin","email":"second@example.com","password":"AnotherStrongPassword2026"
         })
         assert second.status_code==409
     finally:
@@ -64,10 +64,10 @@ def test_bootstrapped_admin_must_enable_mfa_before_privileged_operations(monkeyp
     client,db=client_for_bootstrap(monkeypatch)
     try:
         created=client.post("/api/v1/admin/auth/bootstrap",headers={"x-rahgo-bootstrap-token":"b"*48},json={
-            "full_name":"Primary Admin","email":"admin@example.test","password":"StrongPassword2026"
+            "full_name":"Primary Admin","email":"admin@example.com","password":"StrongPassword2026"
         })
         assert created.status_code==201
-        login=client.post("/api/v1/admin/auth/login",json={"email":"admin@example.test","password":"StrongPassword2026"})
+        login=client.post("/api/v1/admin/auth/login",json={"email":"admin@example.com","password":"StrongPassword2026"})
         assert login.status_code==200
         blocked=client.get("/api/v1/admin/overview")
         assert blocked.status_code==403
