@@ -214,3 +214,39 @@ def test_documents_list_is_scoped_to_signed_in_user():
         assert response.json()["items"][0]["filename"] == "cv.pdf"
     finally:
         teardown_client(client, session)
+
+
+def test_application_reminder_requires_owned_application_and_timezone():
+    from datetime import datetime, timezone, timedelta
+    from app.models import Application, ApplicationReminder
+
+    client,session,user,other,published,draft=build_client()
+    try:
+        owned=Application(user_id=user.id,opportunity_id=published.id,status="interested")
+        session.add(owned);session.commit()
+        missing=client.post(f"/api/v1/applications/{uuid.uuid4()}/reminders",json={
+            "remind_at":(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
+            "message":"Finish application"
+        })
+        assert missing.status_code==404
+
+        naive=client.post(f"/api/v1/applications/{owned.id}/reminders",json={
+            "remind_at":"2026-12-24T12:00:00",
+            "message":"Finish application"
+        })
+        assert naive.status_code==422
+
+        created=client.post(f"/api/v1/applications/{owned.id}/reminders",json={
+            "remind_at":(datetime.now(timezone.utc)+timedelta(hours=2)).isoformat(),
+            "message":"Finish application"
+        })
+        assert created.status_code==201,created.json()
+        record=session.get(ApplicationReminder,created.json()["id"])
+        assert record.user_id==user.id
+        assert record.sent_at is None
+
+        app.dependency_overrides[get_current_user]=lambda:other
+        hidden=client.delete(f"/api/v1/applications/{owned.id}/reminders/{record.id}")
+        assert hidden.status_code==404
+    finally:
+        teardown_client(client,session)
