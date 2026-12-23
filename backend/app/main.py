@@ -105,6 +105,7 @@ def health() -> dict[str, object]:
         "missing_table_count": len(missing_tables),
         "missing_tables": missing_tables[:20],
         "admin_security_configured": admin_security_configured,
+        "admin_auth_configured": admin_security_configured,
         "admin_bootstrap_configured": bootstrap_configured,
         "tinyfish_configured": bool(os.getenv("TINYFISH_API_KEY")),
         "ai_execution_enabled": os.getenv("RAHGO_AI_EXECUTION_ENABLED", "false").lower() == "true",
