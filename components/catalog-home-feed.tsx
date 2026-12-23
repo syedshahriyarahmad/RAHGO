@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWithNetworkDiagnostics } from "@/lib/rahgo-network";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, CalendarDays, ExternalLink, GraduationCap, RefreshCw, Search } from "lucide-react";
@@ -18,7 +20,7 @@ const publicKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "";
 
 async function readTable<T>(table: string, query: string, signal: AbortSignal): Promise<T[]> {
   if (!base || !publicKey) throw new Error("Supabase public connection is not configured.");
-  const response = await fetch(base + "/rest/v1/" + table + "?" + query, {
+  const response = await fetchWithNetworkDiagnostics(base + "/rest/v1/" + table + "?" + query, {
     headers: { apikey: publicKey, Authorization: "Bearer " + publicKey, Accept: "application/json" },
     cache: "no-store", signal
   });
