@@ -208,6 +208,7 @@ def bootstrap_first_admin(payload: AdminBootstrapRequest, request: Request, db: 
         "agents.read", "agents.control",
         "security.read", "settings.read", "settings.manage",
         "analytics.read",
+        "newsletter.read", "newsletter.manage",
     ]
     for key in permissions:
         permission = db.scalar(select(AdminPermission).where(AdminPermission.permission_key == key))
