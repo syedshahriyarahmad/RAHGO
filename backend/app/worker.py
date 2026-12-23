@@ -173,7 +173,7 @@ def sync_published_search_index() -> dict:
     with factory() as db:
         tasks = db.scalars(select(AgentTask).where(
             AgentTask.agent_id == "search-indexer",
-            AgentTask.task_type == "meili_index",
+            AgentTask.task_type.in_(["meili_index", "meili_delete"]),
             AgentTask.status == "queued",
         ).order_by(AgentTask.created_at.asc()).limit(100)).all()
         summary["queued"] = len(tasks)
@@ -185,12 +185,18 @@ def sync_published_search_index() -> dict:
                 opportunity = db.get(Opportunity, opportunity_id) if opportunity_id else None
                 if opportunity is None:
                     raise ValueError("Opportunity record is missing.")
-                if opportunity.publication_status != "published" or opportunity.archived_at is not None:
-                    raise ValueError("Only published, non-archived records can enter search.")
-                adapter.upsert_published(opportunity)
-                task.status = "completed"
-                task.output_payload = {"indexed": True, "opportunity_id": str(opportunity.id)}
-                summary["indexed"] += 1
+                if task.task_type == "meili_delete":
+                    adapter.delete_opportunity(opportunity_id)
+                    task.status = "completed"
+                    task.output_payload = {"deleted": True, "opportunity_id": str(opportunity_id)}
+                    summary["indexed"] += 1
+                else:
+                    if opportunity.publication_status != "published" or opportunity.archived_at is not None:
+                        raise ValueError("Only published, non-archived records can enter search.")
+                    adapter.upsert_published(opportunity)
+                    task.status = "completed"
+                    task.output_payload = {"indexed": True, "opportunity_id": str(opportunity.id)}
+                    summary["indexed"] += 1
             except Exception as exc:
                 task.status = "failed"
                 task.error_summary = str(exc)[:1000]
