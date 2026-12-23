@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWithNetworkDiagnostics } from "@/lib/rahgo-network";
+
 import { useCallback, useEffect, useState, type FormEvent, type ChangeEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -54,7 +56,7 @@ export function UserDashboard(){
 
   const request=useCallback(async(path:string,options:RequestInit={})=>{
     if(!api)throw new Error("RAHGO API is not configured.");
-    const response=await fetch(api+path,{...options,credentials:"include",headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})}});
+    const response=await fetchWithNetworkDiagnostics(api+path,{...options,credentials:"include",headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})}});
     const data=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(typeof data.detail==="string"?data.detail:"Request failed with HTTP "+response.status+".");
     return data;
@@ -180,7 +182,7 @@ export function UserDashboard(){
           document_type:documentType,
         }),
       });
-      const upload=await fetch(requestData.upload_url,{
+      const upload=await fetchWithNetworkDiagnostics(requestData.upload_url,{
         method:"PUT",
         headers:requestData.upload_headers,
         body:file,
