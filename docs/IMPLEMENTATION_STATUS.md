@@ -39,6 +39,9 @@ This file supersedes the stale status claims in the previous 21 December audit. 
 
 ## Backend schema
 
+- A manually triggered GitHub Actions workflow, `.github/workflows/backend-db-migrate.yml`, has now been added. It requires the exact confirmation phrase `MIGRATE RAHGO SCHEMA`, reads only the repository Actions secret `RAHGO_DATABASE_URL`, runs `alembic upgrade head`, and verifies all 59 mapped tables plus the Alembic revision. It does not deploy the website or API.
+- `backend/scripts/verify_schema.py` checks the schema without printing credentials.
+
 - SQLAlchemy model source: `backend/app/models.py`.
 - The model currently defines 59 mapped application tables (including users, profiles, sessions, admin roles/permissions, organizations, opportunities, sources, verification evidence, applications, documents, notifications, payments, CMS, translations, audit and background-job records).
 - Alembic revisions `0001_initial_schema` and `0002_additive_schema` exist.
@@ -55,7 +58,8 @@ This file supersedes the stale status claims in the previous 21 December audit. 
 | Public catalog | 17 records total; 14 pending review; 3 marked approved+verified | These are not automatically public. |
 | Approved + permitted sources | 0 | No current source qualifies for automated collection/public publication under the source permission gate. |
 | Backend Vercel project | Exists | Production database-backed runtime has not passed verification. |
-| `DATABASE_URL` | Missing at last environment check | Backend cannot connect to Supabase through SQLAlchemy. |
+| `DATABASE_URL` | Missing from backend Vercel environment at latest key-name audit | Backend cannot connect to Supabase through SQLAlchemy. Add the connection URI as a server-only encrypted variable. |
+| GitHub Actions `RAHGO_DATABASE_URL` | Not yet confirmed/configured | The new manual migration workflow cannot run until this repository secret is added. |
 | Admin security secrets | JWT/rate-limit/TOTP secret names were previously configured | Values were not read; validate format and runtime readiness only. |
 | `RAHGO_ADMIN_BOOTSTRAP_TOKEN` | Missing | First Super Admin cannot yet be securely provisioned. |
 | SMTP | Not configured | Do not claim verification/reset/newsletter email delivery works. |
@@ -65,7 +69,7 @@ This file supersedes the stale status claims in the previous 21 December audit. 
 | ClamAV | Not configured | Do not allow documents to become downloadable without a clean scan. |
 | AI execution | Disabled | Keep discovery manual/paused; no paid AI usage. |
 | Payment checkout | Disabled/unconfigured | Plan display is informational; no billing or payments. |
-| Production deployment | On hold | Do not deploy until the owner explicitly approves. |
+| Production deployment | On hold | Do not deploy until the owner explicitly approves. Vercel automatically attempted PR preview deployments, but both were rejected by the daily deployment quota; no production deployment was authorized. |
 
 ## Current catalog visibility facts
 
@@ -77,10 +81,19 @@ Fresh Supabase query on 23 December 2026 returned:
 
 The source-approval RLS rule means the three opportunity records are not sufficient by themselves to authorize public display. Keep the public feed empty until the linked source has approved collection permission and the records pass the complete publication checks.
 
+## Exact owner-side configuration still required
+
+1. In Supabase Dashboard → Project Settings → Database → Connection string, choose a PostgreSQL connection URI suitable for server use (prefer the Session Pooler URI where IPv4 connectivity is needed) and keep its password private.
+2. Add that URI as GitHub repository secret `RAHGO_DATABASE_URL` in Settings → Secrets and variables → Actions. Do not place it in a committed file or chat.
+3. Add the same URI to the backend Vercel project as encrypted server-only `DATABASE_URL` for Production, Preview and Development. It must not be named `NEXT_PUBLIC_*`.
+4. After the secret is added, manually run Actions → “RAHGO database schema migration” on branch `backend-hardening` and enter exactly `MIGRATE RAHGO SCHEMA`. This applies the two forward-only Alembic revisions and verifies all 59 tables. Review the workflow result before proceeding.
+
+The migration workflow is deliberately manual. It has not been run because the database credential is not available in GitHub Actions yet. No database schema migration has been attempted through raw SQL.
+
 ## Highest-priority blockers
 
-1. Configure a server-only Supabase PostgreSQL `DATABASE_URL` in the backend provider; never use a `NEXT_PUBLIC_*` variable for it.
-2. Run reviewed Alembic migrations against the intended database and verify the schema/revision.
+1. Add `RAHGO_DATABASE_URL` to GitHub Actions and run the manually gated Alembic migration workflow; add server-only `DATABASE_URL` to backend Vercel.
+2. Verify all 59 application tables, Alembic revision, columns, foreign keys, indexes and constraints.
 3. Provision the first Super Admin with a one-time random bootstrap token in provider settings; remove it after successful bootstrap and confirm MFA.
 4. Configure and test SMTP before enabling registration, verification, reset or newsletter delivery.
 5. Configure private storage and ClamAV before enabling document upload.
