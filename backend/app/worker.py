@@ -16,7 +16,7 @@ from app.integrations.search_index import MeiliSearchAdapter, SearchIndexError
 from app.integrations.document_scanner import DocumentScanError, InfectedDocument, ScannerNotConfigured, scan_with_clamav, validate_document_bytes
 from app.storage import StorageNotConfigured, StorageOperationError, read_object
 from app.services.auth import _send_email, hash_secret
-from app.models import AgentRun, AgentTask, ApplicationDocument, BackgroundJobLog, Opportunity, Source, NewsletterCampaign, NewsletterSubscriber
+from app.models import AgentRun, AgentTask, ApplicationDocument, BackgroundJobLog, Opportunity, Source, NewsletterCampaign, NewsletterSubscriber, SystemSetting
 
 import os
 
@@ -62,6 +62,10 @@ def collect_approved_rss_sources() -> dict:
     connector = PublicSourceConnector()
     summary = {"sources_checked": 0, "entries_found": 0, "failures": 0}
     with factory() as db:
+        discovery_setting = db.get(SystemSetting, "agent-control:discovery")
+        discovery_status = discovery_setting.value.get("status", "paused") if discovery_setting and isinstance(discovery_setting.value, dict) else "paused"
+        if discovery_status != "running":
+            return {"sources_checked": 0, "entries_found": 0, "failures": 0, "skipped": True, "reason": "Discovery agent is paused."}
         sources = db.scalars(select(Source).where(
             Source.approval_status == "approved",
             Source.permission_status == "approved",
@@ -75,6 +79,7 @@ def collect_approved_rss_sources() -> dict:
                 source_id=source.id,
                 task_type="rss_discovery",
                 status="running",
+                attempt_count=1,
                 input_payload={"source_id": str(source.id), "source_url": source.rss_feed_url},
             )
             db.add(task)
@@ -144,6 +149,10 @@ def expire_due_opportunities() -> dict:
     now = datetime.now(timezone.utc)
     expired_count = 0
     with factory() as db:
+        deadline_setting = db.get(SystemSetting, "agent-control:deadline")
+        deadline_status = deadline_setting.value.get("status", "running") if deadline_setting and isinstance(deadline_setting.value, dict) else "running"
+        if deadline_status != "running":
+            return {"expired": 0, "skipped": True, "reason": "Deadline agent is paused."}
         rows = db.scalars(select(Opportunity).where(
             Opportunity.publication_status == "published",
             Opportunity.status == "open",
@@ -186,6 +195,7 @@ def sync_published_search_index() -> dict:
         summary["queued"] = len(tasks)
         for task in tasks:
             task.status = "running"
+            task.attempt_count += 1
             db.flush()
             try:
                 opportunity_id = (task.input_payload or {}).get("opportunity_id")
