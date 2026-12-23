@@ -241,7 +241,8 @@ def test_application_reminder_requires_owned_application_and_timezone():
             "message":"Finish application"
         })
         assert created.status_code==201,created.json()
-        record=session.get(ApplicationReminder,created.json()["id"])
+        from uuid import UUID
+        record=session.get(ApplicationReminder,UUID(created.json()["id"]))
         assert record.user_id==user.id
         assert record.sent_at is None
 
