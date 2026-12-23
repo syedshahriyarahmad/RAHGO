@@ -15,6 +15,7 @@ from .auth_schemas import (
     LoginRequest, PasswordResetConfirmRequest, PasswordResetRequest,
     RegisterRequest, ResendVerificationRequest, UserSummary, VerifyEmailRequest,
 )
+from .cookie_settings import cookie_security_settings
 from .database import get_db
 from .models import User
 from .services.auth import (
@@ -48,10 +49,7 @@ def _raise_auth_error(error: AuthError) -> None:
 
 
 def _set_session_cookie(response: Response, token: str) -> None:
-    secure = os.getenv("RAHGO_COOKIE_SECURE", "true").lower() != "false"
-    same_site = os.getenv("RAHGO_COOKIE_SAMESITE", "lax").lower()
-    if same_site not in {"lax", "strict", "none"}:
-        same_site = "lax"
+    secure, same_site = cookie_security_settings()
     response.set_cookie(
         key=SESSION_COOKIE,
         value=token,
@@ -163,9 +161,9 @@ def logout(
     response.delete_cookie(
         key=SESSION_COOKIE,
         path="/",
-        secure=os.getenv("RAHGO_COOKIE_SECURE", "true").lower() != "false",
+        secure=cookie_security_settings()[0],
         httponly=True,
-        samesite=os.getenv("RAHGO_COOKIE_SAMESITE", "lax").lower(),
+        samesite=cookie_security_settings()[1],
     )
     return {"message": "Signed out."}
 
