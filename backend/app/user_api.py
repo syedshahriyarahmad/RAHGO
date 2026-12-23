@@ -120,7 +120,57 @@ def create_reminder(application_id: UUID,payload: ApplicationReminderCreate,user
     db.add(reminder);db.commit();db.refresh(reminder)
     return {"id":reminder.id,"remind_at":reminder.remind_at,"message":reminder.message,"sent_at":reminder.sent_at}
 
-@router.get("/users/me/alerts")
+
+
+@router.get("/users/me/reminders")
+def list_my_reminders(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    rows = db.scalars(
+        select(ApplicationReminder)
+        .where(ApplicationReminder.user_id == user.id)
+        .order_by(ApplicationReminder.remind_at.asc())
+    ).all()
+    return {"items": [{
+        "id": str(row.id),
+        "application_id": str(row.application_id),
+        "remind_at": row.remind_at.isoformat(),
+        "message": row.message,
+        "sent_at": row.sent_at.isoformat() if row.sent_at else None,
+    } for row in rows]}
+
+
+@router.get("/applications/{application_id}/reminders")
+def list_application_reminders(application_id: UUID, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    application = db.scalar(select(Application).where(Application.id == application_id, Application.user_id == user.id))
+    if application is None:
+        raise HTTPException(status_code=404, detail="Application record not found.")
+    rows = db.scalars(
+        select(ApplicationReminder)
+        .where(ApplicationReminder.user_id == user.id, ApplicationReminder.application_id == application.id)
+        .order_by(ApplicationReminder.remind_at.asc())
+    ).all()
+    return {"items": [{
+        "id": str(row.id),
+        "remind_at": row.remind_at.isoformat(),
+        "message": row.message,
+        "sent_at": row.sent_at.isoformat() if row.sent_at else None,
+    } for row in rows]}
+
+
+@router.delete("/applications/{application_id}/reminders/{reminder_id}")
+def delete_application_reminder(application_id: UUID, reminder_id: UUID, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    row = db.scalar(select(ApplicationReminder).where(
+        ApplicationReminder.id == reminder_id,
+        ApplicationReminder.application_id == application_id,
+        ApplicationReminder.user_id == user.id,
+    ))
+    if row is None:
+        raise HTTPException(status_code=404, detail="Reminder not found.")
+    if row.sent_at is not None:
+        raise HTTPException(status_code=409, detail="A delivered reminder cannot be deleted from the pending queue.")
+    db.delete(row)
+    db.commit()
+    return {"deleted": True}
+\n\n@router.get("/users/me/alerts")
 def list_alerts(user: User=Depends(get_current_user),db: Session=Depends(get_db)):
     rows=db.scalars(select(SearchAlert).where(SearchAlert.user_id==user.id).order_by(SearchAlert.created_at.desc())).all()
     return {"items":rows}
