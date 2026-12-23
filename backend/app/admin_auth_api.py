@@ -50,7 +50,9 @@ class AdminBootstrapRequest(BaseModel):
     full_name: str = Field(min_length=2, max_length=180)
     email: EmailStr
     password: str = Field(min_length=12, max_length=128)
-\n\ndef _now() -> datetime:
+
+
+def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
