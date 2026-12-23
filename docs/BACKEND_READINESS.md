@@ -69,7 +69,7 @@ The web frontend and FastAPI backend use different Vercel hostnames. The followi
 - The live production API deployment remains on commit `020091f98fad8083667ab445445e74a252d02b63`, which is 68 commits behind the current hardening branch. Its health endpoint previously returned HTTP 500 / `FUNCTION_INVOCATION_FAILED`. Vercel's retained runtime logs did not provide a traceback, so the exact exception is not established.
 - The branch preview health endpoint previously returned HTTP 200 with degraded readiness because `DATABASE_URL` was absent.
 - Current Supabase public schema contains only four catalogue tables; the backend's 59 application tables are not installed.
-- The backend Vercel environment has no `DATABASE_URL` or `RAHGO_ADMIN_BOOTSTRAP_TOKEN`. SMTP and private document-storage/scanning services are also not configured.
+- The backend Vercel environment still has no `DATABASE_URL`. A temporary encrypted `RAHGO_ADMIN_BOOTSTRAP_TOKEN` has since been configured server-side for all environments; do not use it until the application schema is migrated and a verified API deployment is available. SMTP and private document-storage/ClamAV services are not configured.
 
 ### Release blockers
 
@@ -78,6 +78,15 @@ The code changes above improve diagnostics and session-cookie behavior but do no
 1. Add the Supabase PostgreSQL connection URI as server-only Vercel variable `DATABASE_URL`.
 2. Add the same URI as GitHub Actions secret `RAHGO_DATABASE_URL`.
 3. Run the manually gated, reviewed Alembic migration workflow and verify all 59 tables and RLS.
-4. Configure a one-time Super Admin bootstrap token and create the first administrator; enroll MFA and then remove the temporary token.
+4. The temporary bootstrap token is already stored as an encrypted Vercel environment variable. After the API is deployed against the migrated database, create the first administrator, enroll and confirm MFA, then immediately remove the temporary token.
 5. Configure SMTP before enabling registration, verification and password recovery.
 6. Deploy only after the owner explicitly authorizes it. No deployment, merge or production alias change is authorized by this audit.
+
+
+## Additional security hardening (23 December 2026)
+
+- First-admin bootstrap now uses the same hashed-IP and hashed-email rate-limit ledger as administrator login. Failed token, duplicate-bootstrap and invalid-password attempts are recorded without storing raw IP/email values in the rate-limit fields.
+- PostgreSQL advisory transaction locking serializes concurrent first-admin bootstrap requests, preventing two simultaneous requests from both provisioning the initial administrator.
+- Document upload completion now reads the stored object back and validates its actual file signature/structure before marking the upload complete. A mismatched or invalid file is rejected and deletion is attempted.
+- Malware scanning remains fail-closed: ClamAV is not configured, so uploaded documents cannot be downloaded until a worker with a reachable scanner marks them clean. These code changes do not configure a scanner or make document upload operational.
+- Latest security changes are on this branch only. They are not in production until a verified release is deployed.
