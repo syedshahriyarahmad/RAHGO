@@ -15,8 +15,9 @@ from .database import get_db
 from .models import Application, ApplicationDocument, User
 from .storage import (
     StorageNotConfigured, StorageOperationError, delete_object, head_object,
-    presign_download, presign_upload,
+    presign_download, presign_upload, read_object,
 )
+from .integrations.document_scanner import DocumentScanError, validate_document_bytes
 from .document_schemas import DocumentUploadRequest
 
 router = APIRouter(prefix="/api/v1/documents", tags=["private-documents"])
@@ -145,6 +146,21 @@ def complete_document_upload(
         row.scan_status = "rejected"
         db.commit()
         raise HTTPException(status_code=422, detail="Storage did not confirm server-side encryption.")
+    try:
+        content = read_object(row.object_key, max_bytes=MAX_DOCUMENT_SIZE)
+        validate_document_bytes(row.original_filename, row.mime_type, content)
+    except (DocumentScanError, StorageOperationError) as exc:
+        try:
+            delete_object(row.object_key)
+        except Exception:
+            pass
+        row.upload_status = "rejected"
+        row.scan_status = "rejected"
+        row.scan_error = str(exc)[:500]
+        db.commit()
+        raise HTTPException(status_code=422, detail="Uploaded file content does not match its declared document type.") from exc
+    except StorageNotConfigured as exc:
+        raise HTTPException(status_code=503, detail="Private document storage is not fully configured.") from exc
     row.upload_status = "uploaded"
     row.encrypted_at_rest = True
     row.scan_status = "pending_scan"
