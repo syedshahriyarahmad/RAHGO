@@ -267,3 +267,16 @@ Add to the student requirements:
 ## Implementation discipline
 
 For every feature, record: requirement, backend route, database model, UI component, authorization rule, tests, configuration dependency and current status. Use these states: Not started, Code present, Configured, Tested, Operational. Never mark a feature operational based only on a route or successful build.
+
+
+## Safe database migration handoff added (23 December 2026)
+
+The repository now contains a manually triggered GitHub Actions workflow at `.github/workflows/backend-db-migrate.yml` and a schema verifier at `backend/scripts/verify_schema.py`.
+
+- The workflow is not triggered by push or pull request; it only runs through GitHub Actions → workflow_dispatch.
+- It requires the exact typed confirmation `MIGRATE RAHGO SCHEMA`.
+- It reads the server-side repository secret `RAHGO_DATABASE_URL`; it never prints the connection string.
+- It runs the reviewed forward-only Alembic migrations, then checks all 59 SQLAlchemy tables and the Alembic revision.
+- It does not deploy the frontend or backend.
+
+The workflow is prepared but cannot be run until the owner adds `RAHGO_DATABASE_URL` in GitHub repository Settings → Secrets and variables → Actions. The same connection URI must be added as server-only encrypted `DATABASE_URL` in the backend Vercel project for runtime use. Do not paste either credential into chat or commit it to Git.
