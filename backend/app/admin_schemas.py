@@ -144,3 +144,18 @@ class AdminOpportunityUpdate(BaseModel):
     maximum_age: int | None = Field(default=None, ge=1, le=120)
     minimum_gpa: str | None = Field(default=None, max_length=60)
     minimum_percentage: Decimal | None = Field(default=None, ge=0, le=100)
+
+
+class DiscoveredCandidateDraftRequest(BaseModel):
+    kind: str = Field(pattern="^(scholarship|admission|job|internship|fellowship|grant|research|competition|conference|volunteering|course|exchange|other)$")
+    subcategory: str | None = Field(default=None, max_length=140)
+    country_code: str | None = Field(default=None, min_length=2, max_length=2)
+    city: str | None = Field(default=None, max_length=140)
+    description: str | None = Field(default=None, max_length=20000)
+    application_url: AnyHttpUrl | None = None
+    degree_level: str | None = Field(default=None, max_length=90)
+    field_of_study: list[str] | None = None
+    funding_type: str | None = Field(default=None, max_length=80)
+    deadline: datetime | None = None
+    deadline_timezone: str | None = Field(default=None, max_length=80)
+    reviewer_notes: str = Field(min_length=5, max_length=2000)
