@@ -18,6 +18,7 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from .cookie_settings import cookie_security_settings
 from .database import get_db
 from .models import (
     AdminAuthAttempt, AdminMfaChallenge, AdminPermission, AdminRolePermission,
@@ -113,8 +114,8 @@ def _check_origin(request: Request) -> None:
 def _set_cookie(response: Response, token: str) -> None:
     response.set_cookie(
         ADMIN_COOKIE, token, max_age=int(SESSION_LIFETIME.total_seconds()),
-        httponly=True, secure=os.getenv("RAHGO_COOKIE_SECURE", "true").lower() != "false",
-        samesite="strict", path="/",
+        httponly=True, secure=cookie_security_settings()[0],
+        samesite=cookie_security_settings()[1], path="/",
     )
 
 
@@ -311,7 +312,8 @@ def logout(
         if session:
             session.revoked_at = _now()
             db.commit()
-    response.delete_cookie(ADMIN_COOKIE, path="/", httponly=True, secure=True, samesite="strict")
+    secure, same_site = cookie_security_settings()
+    response.delete_cookie(ADMIN_COOKIE, path="/", httponly=True, secure=secure, samesite=same_site)
     return {"message": "Administrator session closed."}
 
 
