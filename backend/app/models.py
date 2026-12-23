@@ -797,3 +797,27 @@ class NewsletterCampaign(TimestampMixin, Base):
     sent_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     failed_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     created_by_admin_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("admin_users.id", ondelete="SET NULL"))
+
+
+
+class SourceDiscoveryCandidate(TimestampMixin, Base):
+    __tablename__ = "source_discovery_candidates"
+    __table_args__ = (
+        UniqueConstraint("canonical_url", name="uq_discovery_candidate_url"),
+        Index("ix_discovery_candidate_status_seen", "status", "last_seen_at"),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    source_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sources.id", ondelete="CASCADE"), nullable=False)
+    agent_task_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("agent_tasks.id", ondelete="SET NULL"))
+    title: Mapped[str] = mapped_column(String(320), nullable=False)
+    normalized_title: Mapped[str] = mapped_column(String(320), nullable=False, index=True)
+    canonical_url: Mapped[str] = mapped_column(Text, nullable=False)
+    summary: Mapped[str | None] = mapped_column(Text)
+    published_at_raw: Mapped[str | None] = mapped_column(String(180))
+    discovered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    status: Mapped[str] = mapped_column(String(30), default="pending_review", nullable=False)
+    duplicate_of_opportunity_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("opportunities.id", ondelete="SET NULL"))
+    created_opportunity_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("opportunities.id", ondelete="SET NULL"))
+    reviewer_admin_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("admin_users.id", ondelete="SET NULL"))
+    review_reason: Mapped[str | None] = mapped_column(Text)
