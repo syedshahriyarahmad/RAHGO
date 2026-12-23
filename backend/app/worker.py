@@ -16,7 +16,7 @@ from app.integrations.search_index import MeiliSearchAdapter, SearchIndexError
 from app.integrations.document_scanner import DocumentScanError, InfectedDocument, ScannerNotConfigured, scan_with_clamav, validate_document_bytes
 from app.storage import StorageNotConfigured, StorageOperationError, read_object
 from app.services.auth import _send_email, hash_secret
-from app.models import AgentRun, AgentTask, ApplicationDocument, BackgroundJobLog, Opportunity, Source, NewsletterCampaign, NewsletterSubscriber, SystemSetting, SourceDiscoveryCandidate
+from app.models import AgentRun, AgentTask, ApplicationDocument, ApplicationReminder, BackgroundJobLog, Notification, Opportunity, Source, NewsletterCampaign, NewsletterSubscriber, SystemSetting, SourceDiscoveryCandidate
 
 import os
 
@@ -49,6 +49,10 @@ celery.conf.update(
         },
         "deliver-newsletter-campaigns-every-minute": {
             "task": "rahgo.send_newsletter_campaigns",
+            "schedule": 60.0,
+        },
+        "deliver-application-reminders-every-minute": {
+            "task": "rahgo.deliver_application_reminders",
             "schedule": 60.0,
         },
     },
@@ -435,3 +439,39 @@ def send_newsletter_campaigns() -> dict:
             ))
             db.commit()
     return summary
+
+
+@celery.task(name="rahgo.deliver_application_reminders")
+def deliver_application_reminders() -> dict:
+    """Convert due user reminders into in-app notifications exactly once."""
+    factory = get_session_factory()
+    now = datetime.now(timezone.utc)
+    delivered = 0
+    with factory() as db:
+        due = db.scalars(
+            select(ApplicationReminder)
+            .where(
+                ApplicationReminder.sent_at.is_(None),
+                ApplicationReminder.remind_at <= now,
+            )
+            .order_by(ApplicationReminder.remind_at.asc())
+            .limit(500)
+        ).all()
+        for reminder in due:
+            db.add(Notification(
+                user_id=reminder.user_id,
+                notification_type="application_reminder",
+                title="Application reminder",
+                body=reminder.message,
+                data={"application_id": str(reminder.application_id), "reminder_id": str(reminder.id)},
+            ))
+            reminder.sent_at = now
+            delivered += 1
+        db.add(BackgroundJobLog(
+            queue_name="notifications",
+            job_name="deliver_application_reminders",
+            status="completed",
+            error_summary=None,
+        ))
+        db.commit()
+    return {"delivered": delivered}
