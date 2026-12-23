@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWithNetworkDiagnostics } from "@/lib/rahgo-network";
+
 import { FormEvent, useState } from "react";
 import { ArrowRight, CheckCircle2, CircleAlert, Mail } from "lucide-react";
 
@@ -16,7 +18,7 @@ export function NewsletterSignup() {
     if(!consent){setError("Please confirm that you agree to receive RAHGO email updates.");return;}
     setBusy(true);
     try{
-      const response=await fetch(apiBase+"/api/v1/newsletter/subscribe",{
+      const response=await fetchWithNetworkDiagnostics(apiBase+"/api/v1/newsletter/subscribe",{
         method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},
         body:JSON.stringify({email,consent,consent_source:"homepage"})
       });
