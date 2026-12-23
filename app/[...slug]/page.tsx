@@ -4,6 +4,7 @@ import { SiteFooter, SiteHeader } from "@/components/site-shell";
 import { ArrowRight, ShieldCheck, Search, Building2, ClipboardCheck, FileSearch } from "lucide-react";
 import { OpportunityFeed, ProgrammeFeed, UniversityDirectoryFeed, UniversityDetailFeed, OpportunityDetailFeed, CountryInfoFeed } from "@/components/opportunity-feed";
 import { AuthForms } from "@/components/auth-forms";
+import { NewsletterTokenAction } from "@/components/newsletter-token-action";
 import { studyDestinations, opportunityModules } from "@/config/platform-catalog";
 
 type Card = { title: string; description: string; href?: string; status?: string };
@@ -78,6 +79,8 @@ const staticPages: Record<string, RouteInfo> = {
   "forgot-password": { title: "Reset your password", kicker: "Account recovery", description: "Request a secure, time-limited password reset link.", section: "auth" },
   "verify-email": { title: "Verify your email", kicker: "Account security", description: "Use your one-time email verification link to activate your RAHGO account.", section: "auth" },
   "reset-password": { title: "Choose a new password", kicker: "Account recovery", description: "Reset your password using the one-time link sent to your email address.", section: "auth" },
+  "newsletter-confirm": { title: "Confirm your newsletter subscription", kicker: "Email preferences", description: "Confirm that RAHGO may send you opportunity updates and deadlines.", section: "content" },
+  "newsletter-unsubscribe": { title: "Unsubscribe from RAHGO emails", kicker: "Email preferences", description: "Use the email link to unsubscribe from newsletter updates.", section: "content" },
   dashboard: { title: "Your dashboard", kicker: "Personal workspace", description: "The user workspace is designed to bring recommendations, saved opportunities, applications, reminders and documents together.", section: "account" },
   profile: { title: "Your profile", kicker: "Personal workspace", description: "Manage profile, education, skills, languages and opportunity preferences.", section: "account" },
   saved: { title: "Saved opportunities", kicker: "Personal workspace", description: "Keep a private list of opportunities you want to review later.", section: "account" },
@@ -143,8 +146,10 @@ function resolveRoute(slug: string[]): RouteInfo | null {
     return { title: "How the RAHGO platform connects", kicker: "Public platform overview", description: "A shared experience connects public discovery, the personal workspace, administrator review, AI-assisted checks and organization submissions without exposing private technical or user data.", section: "content" };
   }
   if (path === "mobile-app") {
-    return { title: "RAHGO mobile application", kicker: "Android and iOS · planned", description: "The mobile app is planned to use the same authorized backend and opportunity records as the website. Mobile delivery follows the core web and API milestones.", notice: "The React Native and Expo application has not been created or deployed yet.", section: "content" };
+    return { title: "RAHGO mobile application", kicker: "Android and iOS · Expo", description: "The React Native and Expo app source is in the repository and its Android and iOS exports are covered by CI. It uses the shared RAHGO API.", notice: "Store distribution, device signing, the production API URL and push-notification credentials still need production setup.", section: "content" };
   }
+  if (path === "newsletter/confirm") return { title: "Confirm your newsletter subscription", kicker: "Email preferences", description: "Confirm your RAHGO newsletter subscription using the one-time email token.", section: "content" };
+  if (path === "newsletter/unsubscribe") return { title: "Unsubscribe from RAHGO emails", kicker: "Email preferences", description: "Confirm that you want to stop receiving RAHGO newsletter emails.", section: "content" };
   if (slug[0] === "countries" && slug[1]) {
     const country = titleCase(slug[1]);
     return { title: country + " opportunities and study destinations", kicker: "Country discovery", description: "Explore official university profiles, admissions, scholarships and jobs for " + country + ". Records appear only after provider evidence and review.", section: "category" };
@@ -166,7 +171,7 @@ function resolveRoute(slug: string[]): RouteInfo | null {
     return { title: titleCase(slug.slice(1).join("-")), kicker: "Career and application guide", description: "A guide page route is available for practical application advice and source-checking information.", section: "content" };
   }
   if (slug[0] === "admin") {
-    return { title: "Administration portal", kicker: "Restricted access", description: "The RAHGO administration portal requires a separate secure login, multi-factor authentication and server-side permission checks.", notice: "Admin authentication and the protected backend are not enabled yet. No administrative records or controls are exposed on this preview.", section: "admin" };
+    return { title: "Administration portal", kicker: "Restricted access", description: "The RAHGO admin portal uses separate administrator authentication, MFA and server-side role permissions.", notice: "Admin screens require the FastAPI backend and a provisioned Super Admin account. If the service is not connected, administrative data will not load.", section: "admin" };
   }
   if (slug[0] === "organization") {
     const section = slug.slice(1).join("-");
@@ -604,7 +609,7 @@ export default async function RoutedPage({
               <div className="auth-layout">
                 <div className="auth-form-card">
                   <AuthForms
-                    mode={slug[0] as "register" | "login" | "forgot-password" | "verify-email" | "reset-password"}
+                    mode={(slug[0] === "organization" ? "login" : slug[0]) as "register" | "login" | "forgot-password" | "verify-email" | "reset-password"}
                     verificationToken={readParam(queryValues.token)}
                   />
                 </div>
@@ -616,6 +621,9 @@ export default async function RoutedPage({
               </div>
             </section>
           )}
+
+          {path === "newsletter/confirm" && <section className="route-section"><NewsletterTokenAction mode="confirm" token={readParam(queryValues.token)} /></section>}
+          {path === "newsletter/unsubscribe" && <section className="route-section"><NewsletterTokenAction mode="unsubscribe" token={readParam(queryValues.token)} /></section>}
 
           {info.section === "content" && !info.notice && (
             <section className="route-section">
