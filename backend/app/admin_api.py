@@ -18,7 +18,7 @@ from .models import (
 from .schemas import PublicOpportunity
 from .services.publishing import PublishingRejected, approve_and_publish
 from .admin_schemas import (
-    AdminOpportunityCreate, AdminRejectRequest, FieldEvidenceReviewRequest, OrganizationReviewRequest,
+    AdminOpportunityCreate, AdminOpportunityUpdate, AdminRejectRequest, FieldEvidenceReviewRequest, OrganizationReviewRequest,
     SourceApprovalRequest, SourceCreateRequest, SourceUpdateRequest,
     UserStatusRequest,
 )
@@ -555,3 +555,113 @@ def list_audit_logs(
          "ip_address": row.ip_address, "metadata": row.metadata_json, "created_at": row.created_at.isoformat()}
         for row in rows
     ], "page": page, "page_size": page_size, "total": total}
+
+
+@router.patch("/opportunities/{opportunity_id}")
+def update_opportunity_draft(
+    opportunity_id: UUID,
+    payload: AdminOpportunityUpdate,
+    request: Request,
+    admin: AdminUser = Depends(require_permission("opportunities.update")),
+    db: Session = Depends(get_db),
+):
+    row = db.get(Opportunity, opportunity_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Opportunity not found.")
+    if row.publication_status == "archived":
+        raise HTTPException(status_code=409, detail="Archived opportunities must be restored through a separate review workflow.")
+    updates = payload.model_dump(exclude_unset=True)
+    if not updates:
+        raise HTTPException(status_code=422, detail="Provide at least one field to update.")
+    if "slug" in updates and updates["slug"] != row.slug:
+        if db.scalar(select(Opportunity.id).where(Opportunity.slug == updates["slug"], Opportunity.id != row.id)):
+            raise HTTPException(status_code=409, detail="Opportunity slug already exists.")
+    if "country_code" in updates and updates["country_code"]:
+        if db.get(Country, updates["country_code"].upper()) is None:
+            raise HTTPException(status_code=422, detail="Country code is not in the country directory.")
+    source = db.get(Source, row.source_id) if row.source_id else None
+    for url_field in ("official_url", "original_source_url"):
+        if url_field in updates and updates[url_field] is not None:
+            parsed = updates[url_field]
+            if parsed.scheme != "https":
+                raise HTTPException(status_code=422, detail="Official source URLs must use HTTPS.")
+            if source is None or parsed.host.lower() != source.domain.lower():
+                raise HTTPException(status_code=422, detail=f"{url_field} must match the opportunity's approved source domain.")
+            updates[url_field] = str(parsed)
+    if "application_url" in updates and updates["application_url"] is not None:
+        if updates["application_url"].scheme != "https":
+            raise HTTPException(status_code=422, detail="Application URLs must use HTTPS.")
+        updates["application_url"] = str(updates["application_url"])
+
+    before = {
+        key: (getattr(row, key).isoformat() if isinstance(getattr(row, key), datetime) else str(getattr(row, key)))
+        for key in updates
+    }
+    for key, value in updates.items():
+        if key == "country_code" and value:
+            value = value.upper()
+        elif key in {"application_fee_currency","salary_currency","stipend_currency","tuition_fee_currency"} and value:
+            value = value.upper()
+        setattr(row, key, value)
+
+    # A material edit invalidates public status and evidence so the changed record
+    # must be checked again before a human reviewer can publish it.
+    row.publication_status = "pending_review"
+    row.verification_status = "needs_recheck"
+    row.last_verified_at = None
+    row.last_checked_at = None
+    row.published_at = None
+    row.archived_at = None
+    row.field_verification = {}
+    row.quality_flags = list(set((row.quality_flags or []) + ["admin_edit_requires_reverification"]))
+    row.update_history = (row.update_history or []) + [{
+        "event": "admin_edit",
+        "at": datetime.now(timezone.utc).isoformat(),
+        "admin_user_id": str(admin.user_id),
+        "changed_fields": sorted(updates.keys()),
+        "previous_values": before,
+    }]
+    db.add(PublishingReview(
+        opportunity_id=row.id,
+        status="pending_review",
+        reviewer_id=admin.user_id,
+        decision=None,
+        decision_reason="Material listing edit; source evidence must be reviewed again.",
+    ))
+    _audit(db, admin, "opportunity.update", "opportunity", row.id, request, {"changed_fields": sorted(updates.keys())})
+    db.commit()
+    return {"id": str(row.id), "publication_status": row.publication_status, "verification_status": row.verification_status, "changed_fields": sorted(updates.keys())}
+
+
+@router.post("/opportunities/{opportunity_id}/archive")
+def archive_opportunity(
+    opportunity_id: UUID,
+    request: Request,
+    admin: AdminUser = Depends(require_permission("opportunities.archive")),
+    db: Session = Depends(get_db),
+):
+    row = db.get(Opportunity, opportunity_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Opportunity not found.")
+    if row.publication_status == "archived":
+        return {"id": str(row.id), "publication_status": "archived"}
+    row.publication_status = "archived"
+    row.status = "closed"
+    row.archived_at = datetime.now(timezone.utc)
+    row.update_history = (row.update_history or []) + [{
+        "event": "admin_archive",
+        "at": row.archived_at.isoformat(),
+        "admin_user_id": str(admin.user_id),
+    }]
+    from .models import AgentTask
+    db.add(AgentTask(
+        agent_id="search-indexer",
+        source_id=row.source_id,
+        task_type="meili_delete",
+        status="queued",
+        input_payload={"opportunity_id": str(row.id)},
+        created_by_admin_id=admin.id,
+    ))
+    _audit(db, admin, "opportunity.archive", "opportunity", row.id, request)
+    db.commit()
+    return {"id": str(row.id), "publication_status": row.publication_status}
