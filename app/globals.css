@@ -1993,3 +1993,28 @@ img, svg { max-width: 100%; }
 .rahgo-platform-ticket{display:grid;grid-template-columns:1fr 120px 100px 1fr auto;align-items:end;gap:9px;padding:13px 0;border-top:1px solid #edf1f6}.rahgo-platform-ticket>div{align-self:start}.rahgo-platform-ticket strong,.rahgo-platform-ticket small{display:block}.rahgo-platform-ticket strong{color:#284869;font-size:10px}.rahgo-platform-ticket small{margin-top:3px;color:#8998aa;font-size:8px}.rahgo-platform-ticket p{color:#657b93;font-size:9px;line-height:1.5}.rahgo-platform-ticket label{display:grid;gap:4px;color:#71859c;font-size:8px}
 @media(max-width:850px){.rahgo-newsletter-card{grid-template-columns:auto 1fr}.rahgo-newsletter-form{grid-column:1/-1}.rahgo-platform-two-col{grid-template-columns:1fr}.rahgo-platform-ticket{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.rahgo-newsletter-card{grid-template-columns:1fr;padding:20px}.rahgo-newsletter-form{grid-column:auto}.rahgo-platform-tools-heading{align-items:flex-start;flex-direction:column}.rahgo-platform-ticket{grid-template-columns:1fr}}
+
+/* Organization portal workflows */
+.rahgo-organization-workspace{display:grid;gap:16px}
+.rahgo-organization-form,.rahgo-organization-dashboard{display:grid;gap:14px;padding:22px;border:1px solid #e0e9f3;border-radius:15px;background:#fff}
+.rahgo-organization-form>div:first-child h2,.rahgo-organization-dashboard h2{margin:0;color:#183a66;font-size:20px}
+.rahgo-organization-form>div:first-child p,.rahgo-organization-dashboard p{margin:5px 0 0;color:#75879c;font-size:10px;line-height:1.65}
+.rahgo-organization-form label{display:grid;gap:6px;color:#58728e;font-size:10px;font-weight:800}
+.rahgo-organization-form input,.rahgo-organization-form select,.rahgo-organization-form textarea{width:100%;min-width:0;padding:11px 12px;border:1px solid #dbe5f0;border-radius:9px;background:#fff;color:#294767;font-size:11px}
+.rahgo-organization-form input:focus,.rahgo-organization-form select:focus,.rahgo-organization-form textarea:focus{outline:3px solid rgba(43,111,202,.1);border-color:#8bb5e8}
+.rahgo-organization-form label small{color:#8595a8;font-size:8px;font-weight:500}
+.rahgo-org-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.rahgo-organization-form>button{display:inline-flex;align-items:center;justify-content:center;gap:7px;width:fit-content;padding:11px 15px;border:0;border-radius:9px;background:#1765cb;color:#fff;font-size:10px;font-weight:850}
+.rahgo-organization-form>button:disabled{opacity:.5;cursor:not-allowed}
+.rahgo-organization-alert{display:flex;align-items:flex-start;gap:8px;padding:11px 13px;border-radius:9px;font-size:10px;line-height:1.6}
+.rahgo-organization-alert.error{background:#fff5f3;border:1px solid #f0d5cf;color:#a64b3b}.rahgo-organization-alert.success{background:#f0fbf5;border:1px solid #ccebd8;color:#24784b}
+.rahgo-organization-state{display:flex;align-items:flex-start;gap:12px;padding:17px;border:1px solid #dce7f3;border-radius:12px;background:#f7faff;color:#607c99;font-size:10px}
+.rahgo-organization-state strong{display:block;color:#244666}.rahgo-organization-state p{margin:5px 0;color:#74869c;font-size:9px;line-height:1.6}.rahgo-organization-state a{display:inline-flex;align-items:center;gap:5px;color:#1764bf;font-weight:800}
+.rahgo-organization-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.rahgo-organization-head a{display:inline-flex;align-items:center;gap:6px;padding:9px 11px;border-radius:8px;background:#1765cb;color:#fff;font-size:9px;font-weight:850}
+.rahgo-organization-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.rahgo-organization-grid article{display:grid;justify-items:start;gap:8px;padding:16px;border:1px solid #e2eaf4;border-radius:12px;background:#fff}
+.rahgo-org-card-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:#edf4ff;color:#1c65c3}
+.rahgo-organization-grid h3{margin:0;color:#244568;font-size:13px}.rahgo-organization-grid p{margin:0;color:#788ba1;font-size:9px}
+.rahgo-org-status{padding:4px 8px;border-radius:99px;font-size:8px;font-weight:850;text-transform:capitalize}.rahgo-org-status.verified{background:#e8f8ef;color:#1a8150}.rahgo-org-status.pending{background:#fff6e9;color:#936421}
+.rahgo-organization-grid small{max-width:100%;overflow-wrap:anywhere;color:#8897aa;font-size:8px}.rahgo-organization-grid button{display:inline-flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid #d7e4f2;border-radius:8px;background:#f8fbff;color:#1c5fae;font-size:9px;font-weight:800}
+@media(max-width:620px){.rahgo-org-form-grid,.rahgo-organization-grid{grid-template-columns:1fr}.rahgo-organization-form,.rahgo-organization-dashboard{padding:16px}.rahgo-organization-head{align-items:flex-start;flex-direction:column}}
