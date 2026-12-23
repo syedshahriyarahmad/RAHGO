@@ -20,5 +20,12 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    bind = op.get_bind()
-    Base.metadata.drop_all(bind=bind)
+    # This migration creates the complete application schema. Dropping all
+    # metadata tables here would irreversibly delete user accounts, documents,
+    # opportunities, audit history, and other production data. RAHGO therefore
+    # uses forward-only schema migrations; destructive rollback must be handled
+    # by a separately reviewed, data-preserving migration.
+    raise RuntimeError(
+        "0001_initial_schema is intentionally irreversible. "
+        "Use a reviewed forward migration; never drop the RAHGO schema."
+    )
