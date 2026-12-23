@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { SiteFooter, SiteHeader } from "@/components/site-shell";
 import { HeroArtwork } from "@/components/hero-artwork";
+import { OpportunityFeed } from "@/components/opportunity-feed";
 
 const categories = [
   { name: "Scholarships", href: "/scholarships", icon: GraduationCap, tone: "blue" },
@@ -90,6 +91,22 @@ export default function HomePage() {
               </Link>)}
             </div>
           </div>
+        </section>
+
+        <section className="container rahgo-reference-discovery rahgo-home-live-section" aria-labelledby="rahgo-live-scholarships">
+          <div className="rahgo-reference-popular">
+            <h2 id="rahgo-live-scholarships">Latest verified scholarships</h2>
+            <p>Only records approved by RAHGO and checked against their original provider sources appear here.</p>
+          </div>
+          <OpportunityFeed endpoint="/api/v1/opportunities?kind=scholarship" label="scholarships" />
+        </section>
+
+        <section className="container rahgo-reference-discovery rahgo-home-live-section" aria-labelledby="rahgo-live-internships">
+          <div className="rahgo-reference-popular">
+            <h2 id="rahgo-live-internships">Latest verified internships</h2>
+            <p>Review the provider, eligibility and deadline, then continue through the official application link.</p>
+          </div>
+          <OpportunityFeed endpoint="/api/v1/opportunities?kind=internship" label="internships" />
         </section>
 
         <section className="container rahgo-reference-trust" aria-label="RAHGO platform features">
