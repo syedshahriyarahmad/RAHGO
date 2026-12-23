@@ -49,7 +49,9 @@ def update_profile(payload: UserProfileUpdate, user: User = Depends(get_current_
         setattr(profile, key, value)
     db.commit()
     db.refresh(profile)
-    return profile
+    values = {key: value for key, value in profile.__dict__.items() if not key.startswith("_")}
+    values.update({"country_code": user.country_code, "preferred_language": user.preferred_language})
+    return values
 
 @router.get("/users/me/saved")
 def list_saved_opportunities(page: int = Query(default=1,ge=1), page_size: int = Query(default=20,ge=1,le=100), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
