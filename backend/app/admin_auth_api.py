@@ -14,14 +14,14 @@ from argon2 import PasswordHasher, Type
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 from cryptography.fernet import Fernet, InvalidToken
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .database import get_db
 from .models import (
     AdminAuthAttempt, AdminMfaChallenge, AdminPermission, AdminRolePermission,
-    AdminSession, AdminUser, AdminUserRole, AuditLog, User,
+    AdminSession, AdminUser, AdminUserRole, AdminRole, AdminPermission, AdminRolePermission, AuditLog, User,
 )
 
 router = APIRouter(prefix="/api/v1/admin/auth", tags=["admin-auth"])
@@ -44,7 +44,13 @@ class MfaConfirmRequest(BaseModel):
     code: str = Field(min_length=6, max_length=8)
 
 
-def _now() -> datetime:
+
+
+class AdminBootstrapRequest(BaseModel):
+    full_name: str = Field(min_length=2, max_length=180)
+    email: EmailStr
+    password: str = Field(min_length=12, max_length=128)
+\n\ndef _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
@@ -147,7 +153,92 @@ def require_permission(permission_key: str, *, require_mfa: bool = True):
     return dependency
 
 
-@router.post("/login")
+
+
+@router.post("/bootstrap", status_code=201)
+def bootstrap_first_admin(payload: AdminBootstrapRequest, request: Request, db: Session = Depends(get_db)):
+    """One-time first-admin setup protected by a temporary server-only secret."""
+    _check_origin(request)
+    configured_token = os.getenv("RAHGO_ADMIN_BOOTSTRAP_TOKEN", "").strip()
+    supplied_token = request.headers.get("x-rahgo-bootstrap-token", "")
+    if len(configured_token) < 32 or not hmac.compare_digest(configured_token, supplied_token):
+        raise HTTPException(status_code=404, detail="Bootstrap is unavailable.")
+    existing_admins = db.scalar(select(func.count()).select_from(AdminUser)) or 0
+    if existing_admins:
+        raise HTTPException(status_code=409, detail="Administrator bootstrap has already been completed.")
+    password = payload.password
+    if len(password) < 12 or not any(ch.islower() for ch in password) or not any(ch.isupper() for ch in password) or not any(ch.isdigit() for ch in password):
+        raise HTTPException(status_code=422, detail="Password must be at least 12 characters and include upper-case, lower-case and numeric characters.")
+    email = str(payload.email).strip().lower()
+    if db.scalar(select(User.id).where(User.email == email)):
+        raise HTTPException(status_code=409, detail="This email address already belongs to an account.")
+
+    user = User(
+        full_name=" ".join(payload.full_name.split()),
+        email=email,
+        password_hash=HASHER.hash(password),
+        account_status="active",
+        email_verified_at=_now(),
+        preferred_language="en",
+    )
+    db.add(user)
+    db.flush()
+    admin = AdminUser(user_id=user.id, status="active", mfa_enabled=False)
+    db.add(admin)
+    role = db.scalar(select(AdminRole).where(AdminRole.name == "SUPER_ADMIN"))
+    if role is None:
+        role = AdminRole(name="SUPER_ADMIN", description="Initial platform Super Administrator.")
+        db.add(role)
+        db.flush()
+    permissions = [
+        "dashboard.read",
+        "opportunities.read", "opportunities.create", "opportunities.update", "opportunities.publish", "opportunities.reject", "opportunities.archive",
+        "verification.read",
+        "sources.read", "sources.create", "sources.approve", "sources.update",
+        "organizations.read", "organizations.update",
+        "users.read", "users.update",
+        "audit.read",
+        "cms.read", "cms.write", "cms.publish",
+        "languages.read", "languages.manage",
+        "advertising.read", "advertising.manage",
+        "support.read", "support.update",
+        "billing.read", "billing.plans.manage",
+        "agents.read", "agents.control",
+        "security.read", "settings.read", "settings.manage",
+        "analytics.read",
+    ]
+    for key in permissions:
+        permission = db.scalar(select(AdminPermission).where(AdminPermission.permission_key == key))
+        if permission is None:
+            permission = AdminPermission(permission_key=key, description="Provisioned for initial Super Admin.")
+            db.add(permission)
+            db.flush()
+        exists = db.scalar(select(AdminRolePermission.role_id).where(
+            AdminRolePermission.role_id == role.id,
+            AdminRolePermission.permission_id == permission.id,
+        ))
+        if not exists:
+            db.add(AdminRolePermission(role_id=role.id, permission_id=permission.id))
+    db.add(AdminUserRole(admin_user_id=admin.id, role_id=role.id))
+    db.add(AuditLog(
+        actor_type="system", actor_id=user.id,
+        action="admin.bootstrap", resource_type="admin_user",
+        resource_id=admin.id, metadata_json={"role": "SUPER_ADMIN", "mfa_required_before_admin_actions": True},
+    ))
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Bootstrap could not be completed. An administrator may already exist.")
+    return {
+        "created": True,
+        "admin_id": str(admin.id),
+        "email": user.email,
+        "role": "SUPER_ADMIN",
+        "mfa_enabled": False,
+        "next_step": "Sign in once, enroll an authenticator using /api/v1/admin/auth/mfa/enroll, confirm the TOTP code, then remove RAHGO_ADMIN_BOOTSTRAP_TOKEN from the server environment.",
+    }
+\n\n@router.post("/login")
 def login(payload: AdminLoginRequest, request: Request, response: Response, db: Session = Depends(get_db)):
     _check_origin(request)
     email = payload.email.strip().lower()
