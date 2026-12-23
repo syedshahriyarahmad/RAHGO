@@ -21,7 +21,7 @@ from .admin_auth_api import current_admin, require_permission
 from .auth_api import get_current_user
 from .database import get_db
 from .models import (
-    Advertisement, AdminUser, AuditLog, Invoice, Language, NewsletterSubscriber,
+    Advertisement, AdminUser, AuditLog, Invoice, Language, NewsletterCampaign, NewsletterSubscriber, AgentTask,
     Payment, SubscriptionPlan,
     SupportTicket, SystemSetting, Translation, User, WebsitePage,
 )
@@ -30,6 +30,7 @@ from .platform_schemas import (
     NewsletterTokenRequest, PlanUpsert, PublicLanguage, PublicPageResponse,
     SupportTicketCreate, SupportTicketStatusUpdate, TranslationMap,
     TranslationUpsert,
+    NewsletterCampaignCreate,
 )
 from .services.auth import AuthError, _as_utc, _send_email, _smtp_config, hash_secret, now_utc
 
@@ -427,3 +428,77 @@ def admin_list_payments(status: str | None = None,admin: AdminUser=Depends(requi
     if status: query=query.where(Payment.status==status)
     rows=db.scalars(query.order_by(Payment.created_at.desc()).limit(500)).all()
     return {"items":[{"id":str(row.id),"provider":row.provider,"amount":str(row.amount),"currency":row.currency,"status":row.status,"paid_at":row.paid_at.isoformat() if row.paid_at else None} for row in rows]}
+
+
+@router.get("/admin/newsletter/subscribers")
+def admin_list_newsletter_subscribers(
+    admin: AdminUser = Depends(require_permission("newsletter.read")),
+    db: Session = Depends(get_db),
+):
+    rows = db.scalars(select(NewsletterSubscriber).order_by(NewsletterSubscriber.consent_at.desc()).limit(1000)).all()
+    return {
+        "items": [{
+            "id": str(row.id),
+            "email": row.email,
+            "consent_at": row.consent_at.isoformat(),
+            "consent_source": row.consent_source,
+            "verified_at": row.verified_at.isoformat() if row.verified_at else None,
+            "unsubscribed_at": row.unsubscribed_at.isoformat() if row.unsubscribed_at else None,
+        } for row in rows],
+        "total": len(rows),
+        "confirmed": sum(1 for row in rows if row.verified_at and row.unsubscribed_at is None),
+    }
+
+
+@router.get("/admin/newsletter/campaigns")
+def admin_list_newsletter_campaigns(
+    admin: AdminUser = Depends(require_permission("newsletter.read")),
+    db: Session = Depends(get_db),
+):
+    rows = db.scalars(select(NewsletterCampaign).order_by(NewsletterCampaign.created_at.desc()).limit(200)).all()
+    return {"items": [{
+        "id": str(row.id),
+        "subject": row.subject,
+        "status": row.status,
+        "queued_at": row.queued_at.isoformat() if row.queued_at else None,
+        "completed_at": row.completed_at.isoformat() if row.completed_at else None,
+        "recipient_count": row.recipient_count,
+        "sent_count": row.sent_count,
+        "failed_count": row.failed_count,
+    } for row in rows]}
+
+
+@router.post("/admin/newsletter/campaigns", status_code=202)
+def admin_queue_newsletter_campaign(
+    payload: NewsletterCampaignCreate,
+    request: Request,
+    admin: AdminUser = Depends(require_permission("newsletter.manage")),
+    db: Session = Depends(get_db),
+):
+    now = now_utc()
+    confirmed = db.scalar(select(func.count()).select_from(NewsletterSubscriber).where(
+        NewsletterSubscriber.verified_at.is_not(None),
+        NewsletterSubscriber.unsubscribed_at.is_(None),
+    )) or 0
+    if confirmed == 0:
+        raise HTTPException(status_code=409, detail="There are no confirmed, active newsletter subscribers.")
+    campaign = NewsletterCampaign(
+        subject=payload.subject.strip(),
+        body_text=payload.body_text.strip(),
+        status="queued",
+        queued_at=now,
+        recipient_count=confirmed,
+        created_by_admin_id=admin.id,
+    )
+    db.add(campaign)
+    db.flush()
+    db.add(AgentTask(
+        agent_id="newsletter-delivery",
+        task_type="newsletter_campaign",
+        status="queued",
+        input_payload={"campaign_id": str(campaign.id)},
+        created_by_admin_id=admin.id,
+    ))
+    _audit(db, admin, "newsletter.campaign.queue", "newsletter_campaign", campaign.id, request, {"recipient_count": confirmed})
+    db.commit()
+    return {"id": str(campaign.id), "status": campaign.status, "recipient_count": confirmed, "message": "Campaign queued for confirmed subscribers."}
