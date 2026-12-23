@@ -110,3 +110,6 @@ Follow `docs/REVIEWED_ROADMAP_AND_GAP_REGISTER.md` for the revised acceptance cr
 ## Deployment restriction
 
 The owner explicitly instructed that the website must not be deployed live yet. Previous Vercel Hobby deployment limit was exceeded. This project remains on hold even after that limit resets until the owner gives a separate, explicit deployment approval.
+
+
+- Supabase view access was audited and corrected: `anon` and `authenticated` retain SELECT only on the four `catalog_public_*` / `catalog_website_*` views; INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER grants were revoked and rechecked. Base catalog tables remain governed by their existing RLS policies.
