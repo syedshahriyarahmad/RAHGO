@@ -8,7 +8,7 @@ import { launchLanguages, studyDestinations } from "@/config/platform-catalog";
 
 type AuthMode = "register" | "login" | "forgot-password" | "verify-email" | "reset-password";
 
-export function AuthForms({ mode, verificationToken = "" }: { mode: AuthMode; verificationToken?: string }) {
+export function AuthForms({ mode, verificationToken = "", redirectTo = "/dashboard" }: { mode: AuthMode; verificationToken?: string; redirectTo?: string }) {
   const router = useRouter();
   const apiBase = (process.env.NEXT_PUBLIC_RAHGO_API_URL || "").replace(/\/$/, "");
   const configured = Boolean(apiBase);
@@ -65,7 +65,7 @@ export function AuthForms({ mode, verificationToken = "" }: { mode: AuthMode; ve
       const success=typeof data.message==="string"?data.message:"Request completed.";
       setMessage(success);
       if(mode==="login") {
-        router.push("/dashboard");
+        router.push(redirectTo);
         router.refresh();
       } else if(mode==="verify-email"||mode==="reset-password") {
         setTimeout(()=>router.push("/login"),900);
