@@ -111,6 +111,7 @@ export function SiteFooter() {
           <h2>Help & policies</h2>
           <Link href="/help">Help centre</Link>
           <Link href="/contact">Contact</Link>
+          <Link href="/payment-methods">Payment methods</Link>
           <SupportFooterLinks />
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>
