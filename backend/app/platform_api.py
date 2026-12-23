@@ -22,7 +22,7 @@ from .auth_api import get_current_user
 from .database import get_db
 from .models import (
     Advertisement, AdminUser, AuditLog, Invoice, Language, NewsletterSubscriber,
-    Payment, PlanUpsert if False else SubscriptionPlan,
+    Payment, SubscriptionPlan,
     SupportTicket, SystemSetting, Translation, User, WebsitePage,
 )
 from .platform_schemas import (
