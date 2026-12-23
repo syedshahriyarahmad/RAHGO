@@ -170,7 +170,9 @@ def delete_application_reminder(application_id: UUID, reminder_id: UUID, user: U
     db.delete(row)
     db.commit()
     return {"deleted": True}
-\n\n@router.get("/users/me/alerts")
+
+
+@router.get("/users/me/alerts")
 def list_alerts(user: User=Depends(get_current_user),db: Session=Depends(get_db)):
     rows=db.scalars(select(SearchAlert).where(SearchAlert.user_id==user.id).order_by(SearchAlert.created_at.desc())).all()
     return {"items":rows}
