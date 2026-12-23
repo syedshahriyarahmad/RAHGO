@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight, Menu } from "lucide-react";
 import { LanguageSelect } from "@/components/language-select";
+import { SupportFooterLinks } from "@/components/support-contact";
 
 function BrandMark() {
   return (
@@ -110,6 +111,7 @@ export function SiteFooter() {
           <h2>Help & policies</h2>
           <Link href="/help">Help centre</Link>
           <Link href="/contact">Contact</Link>
+          <SupportFooterLinks />
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>
         </div>
