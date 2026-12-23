@@ -10,7 +10,7 @@ from app.database import get_db
 from app.main import app
 from app.models import (
     AdminPermission, AdminRole, AdminRolePermission, AdminUser, AdminUserRole,
-    Base, Opportunity, PublishingReview, Source, SourceDiscoveryCandidate,
+    Base, Country, Opportunity, PublishingReview, Source, SourceDiscoveryCandidate,
     User,
 )
 
@@ -57,7 +57,7 @@ def build_discovery_admin():
         summary="Duplicate candidate",
         status="duplicate",
     )
-    db.add_all([candidate,duplicate]);db.commit()
+    db.add_all([candidate,duplicate,Country(country_code="PK",name="Pakistan")]);db.commit()
     def override_db():
         yield db
     app.dependency_overrides[get_db]=override_db
