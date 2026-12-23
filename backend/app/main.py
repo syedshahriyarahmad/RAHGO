@@ -5,6 +5,7 @@ import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from cryptography.fernet import Fernet
 from sqlalchemy import inspect, text
 
 from .api import router
@@ -75,13 +76,15 @@ def health() -> dict[str, object]:
             connection_error = True
 
     schema_ready = database_connected and not missing_tables
-    admin_security_configured = all(
-        len(os.getenv(name, "").strip()) >= 32
-        for name in (
-            "RAHGO_ADMIN_JWT_SECRET",
-            "RAHGO_RATE_LIMIT_SECRET",
-            "RAHGO_TOTP_ENCRYPTION_KEY",
-        )
+    admin_jwt_secret_valid = len(os.getenv("RAHGO_ADMIN_JWT_SECRET", "").strip()) >= 32
+    rate_limit_secret_valid = len(os.getenv("RAHGO_RATE_LIMIT_SECRET", "").strip()) >= 32
+    try:
+        Fernet(os.getenv("RAHGO_TOTP_ENCRYPTION_KEY", "").strip().encode())
+        totp_encryption_key_valid = True
+    except (TypeError, ValueError):
+        totp_encryption_key_valid = False
+    admin_security_configured = (
+        admin_jwt_secret_valid and rate_limit_secret_valid and totp_encryption_key_valid
     )
     bootstrap_configured = len(os.getenv("RAHGO_ADMIN_BOOTSTRAP_TOKEN", "").strip()) >= 32
 
@@ -92,7 +95,7 @@ def health() -> dict[str, object]:
     elif missing_tables:
         reason = f"Database is connected, but the application schema is incomplete ({len(missing_tables)} tables missing). Run the reviewed Alembic migrations."
     elif not admin_security_configured:
-        reason = "Database and schema are ready, but one or more administrator security secrets are missing or too short."
+        reason = "Database and schema are ready, but an administrator security secret is missing, too short, or the TOTP encryption key is not a valid Fernet key."
     else:
         reason = "Database connection, application schema, and administrator security configuration are ready."
 
@@ -106,6 +109,7 @@ def health() -> dict[str, object]:
         "missing_tables": missing_tables[:20],
         "admin_security_configured": admin_security_configured,
         "admin_auth_configured": admin_security_configured,
+        "admin_totp_encryption_key_valid": totp_encryption_key_valid,
         "admin_bootstrap_configured": bootstrap_configured,
         "tinyfish_configured": bool(os.getenv("TINYFISH_API_KEY")),
         "ai_execution_enabled": os.getenv("RAHGO_AI_EXECUTION_ENABLED", "false").lower() == "true",
