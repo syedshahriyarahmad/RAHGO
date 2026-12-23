@@ -1809,3 +1809,17 @@ img, svg { max-width: 100%; }
 .rahgo-mobile-menu nav a { padding:10px 11px; border-radius:8px; color:#385471; font-size:12px; font-weight:650; }
 .rahgo-mobile-menu nav a:hover { background:#eff6ff; color:#1d5fc1; }
 @media(max-width:760px) { .rahgo-header .nav-links { display:none; } .rahgo-mobile-menu { display:block; margin-left:4px; } }
+
+
+/* Public discovery records are clearly distinguished from approved listings. */
+.rahgo-review-status {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid rgba(217, 119, 6, .28);
+  border-radius: 999px;
+  padding: 4px 9px;
+  color: #92400e;
+  background: #fffbeb;
+  font-size: 11px;
+  font-weight: 700;
+}
