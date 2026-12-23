@@ -2061,3 +2061,15 @@ img, svg { max-width: 100%; }
 .rahgo-admin-source-links a{display:inline-flex;align-items:center;gap:5px}
 .rahgo-admin-evidence-form>small{display:block;margin-top:9px;color:#8594a7;font-size:8px;line-height:1.5}
 @media(max-width:620px){.rahgo-admin-form-grid .wide{grid-column:auto}}
+
+.rahgo-application-item{align-items:flex-start!important}
+.rahgo-application-item>div:first-child{min-width:0;flex:1}
+.rahgo-reminder-list{display:grid;gap:5px;margin-top:10px}
+.rahgo-reminder-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border:1px solid #e7edf5;border-radius:8px;background:#fafcff}
+.rahgo-reminder-row span{display:flex;align-items:center;gap:6px;color:#687f99;font-size:9px;line-height:1.5}
+.rahgo-reminder-row button{padding:5px 7px;border:1px solid #e0e8f1;border-radius:7px;background:#fff;color:#9b594f;font-size:8px;font-weight:800}
+.rahgo-reminder-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;align-items:end;gap:8px;margin-top:11px;padding:10px;border:1px dashed #d5e2f0;border-radius:9px;background:#fbfdff}
+.rahgo-reminder-form label{display:grid;gap:4px;color:#71849a;font-size:8px;font-weight:800}
+.rahgo-reminder-form input{width:100%;min-width:0;padding:8px 9px;border:1px solid #dce6f0;border-radius:7px;background:white;color:#35516f;font-size:9px}
+.rahgo-reminder-form button{padding:8px 10px;border:0;border-radius:7px;background:#1765c8;color:white;font-size:8px;font-weight:850;white-space:nowrap}
+@media(max-width:680px){.rahgo-reminder-form{grid-template-columns:1fr}.rahgo-reminder-form button{width:fit-content}.rahgo-application-item{flex-direction:column}.rahgo-application-item>label{width:100%}}
