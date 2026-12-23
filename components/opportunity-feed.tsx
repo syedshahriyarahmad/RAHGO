@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWithNetworkDiagnostics } from "@/lib/rahgo-network";
+
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, Bookmark, Building2, CalendarDays, CircleAlert, ExternalLink, GraduationCap, MapPin, RefreshCw, Search } from "lucide-react";
@@ -121,7 +123,7 @@ async function fetchSupabaseCatalog(params: URLSearchParams, signal: AbortSignal
   if (country) query.set("country_code", "eq." + country.toUpperCase());
   const excludedCountry = params.get("exclude_country");
   if (excludedCountry) query.set("country_code", "neq." + excludedCountry.toUpperCase());
-  const response = await fetch(base + "/rest/v1/catalog_public_discovery?" + query.toString(), {
+  const response = await fetchWithNetworkDiagnostics(base + "/rest/v1/catalog_public_discovery?" + query.toString(), {
     headers: { apikey: key, Authorization: "Bearer " + key, Accept: "application/json" },
     cache: "no-store", signal
   });
@@ -139,7 +141,7 @@ async function fetchSupabaseCatalogBySlug(slug: string, signal: AbortSignal): Pr
     slug: "eq." + slug,
     limit: "1"
   });
-  const response = await fetch(base + "/rest/v1/catalog_public_discovery?" + query.toString(), {
+  const response = await fetchWithNetworkDiagnostics(base + "/rest/v1/catalog_public_discovery?" + query.toString(), {
     headers: { apikey: key, Authorization: "Bearer " + key, Accept: "application/json" },
     cache: "no-store", signal
   });
@@ -167,7 +169,7 @@ export function OpportunityActions({ item }: { item: Opportunity }) {
     if(!base){setMessage("Account service is not connected.");return;}
     setBusy(true);setMessage("");setNeedsLogin(false);
     try{
-      const response=await fetch(base+path,{
+      const response=await fetchWithNetworkDiagnostics(base+path,{
         method:"POST",credentials:"include",
         headers:{"Content-Type":"application/json","Accept":"application/json"},
         ...(body?{body:JSON.stringify(body)}:{}),
@@ -221,7 +223,7 @@ export function OpportunityFeed({ endpoint, label = "opportunities" }: { endpoin
       let apiError: unknown = null;
       if (url) {
         try {
-          const response = await fetch(url, { headers: { Accept: "application/json" }, signal: controller.signal, cache: "no-store" });
+          const response = await fetchWithNetworkDiagnostics(url, { headers: { Accept: "application/json" }, signal: controller.signal, cache: "no-store" });
           if (!response.ok) throw new Error(response.status === 503 ? "The RAHGO database is not connected." : "The opportunity service returned HTTP " + response.status + ".");
           const result = await response.json() as PageResponse<Opportunity>;
           setData(result); setState("ready"); setError(""); return;
@@ -298,7 +300,7 @@ export function UniversityDirectoryFeed({ endpoint="/api/v1/universities" }: { e
     const url=apiUrl(endpoint);
     if(!url){setState("missing");return;}
     const controller=new AbortController();
-    fetch(url,{signal:controller.signal,cache:"no-store"})
+    fetchWithNetworkDiagnostics(url,{signal:controller.signal,cache:"no-store"})
       .then(async r=>{if(!r.ok)throw new Error("University directory service is unavailable.");return r.json();})
       .then(v=>{setItems(v.items||[]);setState("ready");})
       .catch(e=>{if(e.name!=="AbortError")setState("error");});
@@ -319,7 +321,7 @@ export function ProgrammeFeed({ endpoint="/api/v1/programmes" }: { endpoint?: st
     const url=apiUrl(endpoint);
     if(!url){setState("missing");return;}
     const controller=new AbortController();
-    fetch(url,{signal:controller.signal,cache:"no-store"})
+    fetchWithNetworkDiagnostics(url,{signal:controller.signal,cache:"no-store"})
       .then(async response=>{
         if(!response.ok) throw new Error("Programme service unavailable.");
         return response.json();
@@ -385,11 +387,11 @@ export function UniversityDetailFeed({ slug }: { slug: string }) {
     const base=(process.env.NEXT_PUBLIC_RAHGO_API_URL||"").replace(/\/$/,"");
     if(!base){setState("missing");return;}
     const controller=new AbortController();
-    fetch(base+"/api/v1/universities/"+encodeURIComponent(slug),{signal:controller.signal,cache:"no-store"})
+    fetchWithNetworkDiagnostics(base+"/api/v1/universities/"+encodeURIComponent(slug),{signal:controller.signal,cache:"no-store"})
       .then(async r=>{if(!r.ok)throw new Error("University record was not found.");return r.json();})
       .then(async value=>{
         setUniversity(value);
-        const programmeResponse=await fetch(base+"/api/v1/programmes?university_id="+encodeURIComponent(value.id),{signal:controller.signal,cache:"no-store"});
+        const programmeResponse=await fetchWithNetworkDiagnostics(base+"/api/v1/programmes?university_id="+encodeURIComponent(value.id),{signal:controller.signal,cache:"no-store"});
         if(programmeResponse.ok){const result=await programmeResponse.json();setProgrammes(result.items||[]);}
         setState("ready");
       })
@@ -416,7 +418,7 @@ export function OpportunityDetailFeed({ slug }: { slug: string }) {
     const load=async()=>{
       if(base){
         try{
-          const response=await fetch(base+"/api/v1/opportunities/"+encodeURIComponent(slug),{signal:controller.signal,cache:"no-store"});
+          const response=await fetchWithNetworkDiagnostics(base+"/api/v1/opportunities/"+encodeURIComponent(slug),{signal:controller.signal,cache:"no-store"});
           if(response.ok){const value=await response.json();setItem(value);setState("ready");return;}
           if(response.status===404){
             // The FastAPI database may not contain this record yet; try the public catalog below.
@@ -514,7 +516,7 @@ export function CountryInfoFeed({ countryCode }: { countryCode:string }) {
     const base=(process.env.NEXT_PUBLIC_RAHGO_API_URL||"").replace(/\/$/,"");
     if(!base){setState("missing");return;}
     const controller=new AbortController();
-    fetch(base+"/api/v1/countries?code="+encodeURIComponent(countryCode),{signal:controller.signal,cache:"no-store"})
+    fetchWithNetworkDiagnostics(base+"/api/v1/countries?code="+encodeURIComponent(countryCode),{signal:controller.signal,cache:"no-store"})
       .then(async response=>{
         if(!response.ok)throw new Error("Country directory unavailable.");
         return response.json();
