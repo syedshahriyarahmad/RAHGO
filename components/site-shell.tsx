@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowUpRight, Globe2, Menu } from "lucide-react";
+import { LanguageSelect } from "@/components/language-select";
 
 function BrandMark() {
   return (
@@ -10,19 +11,7 @@ function BrandMark() {
   );
 }
 
-function LanguageSelect() {
-  return (
-    <label className="language-control">
-      <Globe2 size={15} aria-hidden="true" />
-      <span className="visually-hidden">Select language</span>
-      <select aria-label="Select language" defaultValue="en">
-        <option value="en">EN</option>
-        <option value="ur" disabled>UR · coming soon</option>
-        <option value="ar" disabled>AR · coming soon</option>
-      </select>
-    </label>
-  );
-}
+
 
 export function SiteHeader() {
   return (
