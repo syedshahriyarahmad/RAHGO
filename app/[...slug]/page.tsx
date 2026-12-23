@@ -6,6 +6,7 @@ import { OpportunityFeed, ProgrammeFeed, UniversityDirectoryFeed, UniversityDeta
 import { AuthForms } from "@/components/auth-forms";
 import { NewsletterTokenAction } from "@/components/newsletter-token-action";
 import { CmsPageFeed } from "@/components/cms-page-feed";
+import { SupportContactPanel } from "@/components/support-contact";
 import { OrganizationWorkspace } from "@/components/organization-workspace";
 import { studyDestinations, opportunityModules } from "@/config/platform-catalog";
 
@@ -62,7 +63,7 @@ const staticPages: Record<string, RouteInfo> = {
   "how-it-works": { title: "How RAHGO works", kicker: "A clear visitor journey", description: "Search and browse freely, review opportunity details and continue to the original provider.", section: "content" },
   accessibility: { title: "Accessibility", kicker: "Inclusive access", description: "RAHGO is being built for keyboard navigation, visible focus, readable contrast, responsive layouts and reduced-motion preferences.", section: "content" },
   about: { title: "About RAHGO", kicker: "Our mission", description: "RAHGO is being designed as a transparent global discovery and career management platform. It helps people find opportunities and continue to the original provider.", section: "content" },
-  contact: { title: "Contact RAHGO", kicker: "Get in touch", description: "Contact and support workflows will be enabled when the platform backend and verified support mailbox are configured.", section: "content" },
+  contact: { title: "Contact RAHGO", kicker: "Get in touch", description: "Contact the RAHGO support team by email, phone or WhatsApp. Choose the channel that works best for you.", section: "content" },
   help: { title: "Help centre", kicker: "Support", description: "Guidance for searching, checking original sources, saving opportunities and managing an application journey.", section: "content" },
   faq: { title: "Frequently asked questions", kicker: "Help and guidance", description: "Answers about listings, verification, eligibility, deadlines, accounts and applying through official providers.", section: "content" },
   guides: { title: "Career and application guides", kicker: "Learn", description: "Practical guides for eligibility checks, application preparation, CVs, interviews and opportunity safety.", section: "content" },
