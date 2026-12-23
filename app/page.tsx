@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import { SiteFooter, SiteHeader } from "@/components/site-shell";
 import { HeroArtwork } from "@/components/hero-artwork";
-import { OpportunityFeed } from "@/components/opportunity-feed";
+import { CatalogHomeFeed } from "@/components/catalog-home-feed";
 
 type Category = {
   name: string;
@@ -249,7 +249,7 @@ export default function HomePage() {
               <Link className="rahgo-section-link" href="/explore">Explore all opportunities <ArrowRight size={16}/></Link>
             </div>
             <div className="rahgo-home-live-opportunities">
-              <OpportunityFeed endpoint="/api/v1/opportunities?page_size=4" label="latest opportunities" />
+              <CatalogHomeFeed />
             </div>
           </div>
         </section>
