@@ -10,7 +10,7 @@ from sqlalchemy.pool import StaticPool
 from app.auth_api import get_current_user
 from app.database import get_db
 from app.main import app
-from app.models import Base, Opportunity, User
+from app.models import ApplicationDocument, Base, Country, Language, Opportunity, User
 
 
 def build_client():
@@ -150,5 +150,67 @@ def test_profile_and_dashboard_are_account_scoped():
         assert empty_profile.json()["user_id"] == str(other.id)
         assert empty_profile.json()["country_code"] is None
         assert empty_profile.json()["preferred_language"] == "en"
+    finally:
+        teardown_client(client, session)
+
+
+def test_profile_persists_residence_country_and_preferred_language():
+    client, session, user, other, published, draft = build_client()
+    try:
+        session.add(Country(country_code="PK", name="Pakistan", region="Asia"))
+        session.add(Language(code="ur", name="Urdu", direction="rtl", is_enabled=True))
+        session.commit()
+        response = client.patch("/api/v1/users/me/profile", json={
+            "country_code": "PK",
+            "preferred_language": "ur",
+            "nationality_code": "PK",
+            "education_level": "Bachelor",
+            "field_of_study": "Cybersecurity",
+        })
+        assert response.status_code == 200, response.json()
+        assert response.json()["country_code"] == "PK"
+        assert response.json()["preferred_language"] == "ur"
+        session.refresh(user)
+        assert user.country_code == "PK"
+        assert user.preferred_language == "ur"
+        fetched = client.get("/api/v1/users/me/profile")
+        assert fetched.status_code == 200
+        assert fetched.json()["country_code"] == "PK"
+        assert fetched.json()["preferred_language"] == "ur"
+    finally:
+        teardown_client(client, session)
+
+
+def test_documents_list_is_scoped_to_signed_in_user():
+    client, session, user, other, published, draft = build_client()
+    try:
+        owned = ApplicationDocument(
+            user_id=user.id,
+            original_filename="cv.pdf",
+            object_key=f"users/{user.id}/documents/cv.pdf",
+            mime_type="application/pdf",
+            file_size_bytes=1024,
+            document_type="cv",
+            encrypted_at_rest=True,
+            upload_status="uploaded",
+            scan_status="clean",
+        )
+        other_document = ApplicationDocument(
+            user_id=other.id,
+            original_filename="private.pdf",
+            object_key=f"users/{other.id}/documents/private.pdf",
+            mime_type="application/pdf",
+            file_size_bytes=2048,
+            document_type="cv",
+            encrypted_at_rest=True,
+            upload_status="uploaded",
+            scan_status="clean",
+        )
+        session.add_all([owned, other_document])
+        session.commit()
+        response = client.get("/api/v1/documents")
+        assert response.status_code == 200, response.json()
+        assert len(response.json()["items"]) == 1
+        assert response.json()["items"][0]["filename"] == "cv.pdf"
     finally:
         teardown_client(client, session)
