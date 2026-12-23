@@ -11,9 +11,10 @@ from sqlalchemy.pool import StaticPool
 
 from app.auth_api import get_current_user
 from app.database import get_db
+from app.admin_auth_api import current_admin
 from app.main import app
 from app.models import (
-    Advertisement, Base, Language, NewsletterSubscriber, SupportTicket,
+    Advertisement, AdminPermission, AdminRole, AdminRolePermission, AdminUser, AdminUserRole, AgentTask, Base, Language, NewsletterCampaign, NewsletterSubscriber, SupportTicket,
     Translation, User, WebsitePage,
 )
 
@@ -134,5 +135,43 @@ def test_public_advertisement_only_returns_active_in_date_window(monkeypatch):
         response=client.get("/api/v1/advertisements?placement=home")
         assert response.status_code==200
         assert [row["title"] for row in response.json()["items"]]==["Current sponsor"]
+    finally:
+        teardown(client,db)
+
+
+def test_admin_campaign_only_queues_for_confirmed_active_subscribers(monkeypatch):
+    from datetime import datetime, timezone
+    client,db,user,other,sent=build_client(monkeypatch)
+    try:
+        admin=AdminUser(user_id=user.id,status="active",mfa_enabled=True)
+        role=AdminRole(name="NEWSLETTER_ADMIN")
+        db.add_all([admin,role]);db.flush()
+        permission=AdminPermission(permission_key="newsletter.manage")
+        db.add(permission);db.flush()
+        db.add_all([
+            AdminUserRole(admin_user_id=admin.id,role_id=role.id),
+            AdminRolePermission(role_id=role.id,permission_id=permission.id),
+            NewsletterSubscriber(email="confirmed@example.com",consent_at=datetime.now(timezone.utc),verified_at=datetime.now(timezone.utc),consent_source="website",unsubscribe_token_hash="old-token"),
+            NewsletterSubscriber(email="pending@example.com",consent_at=datetime.now(timezone.utc),verified_at=None,consent_source="website"),
+            NewsletterSubscriber(email="unsubscribed@example.com",consent_at=datetime.now(timezone.utc),verified_at=datetime.now(timezone.utc),unsubscribed_at=datetime.now(timezone.utc),consent_source="website"),
+        ])
+        db.commit()
+        app.dependency_overrides[current_admin]=lambda:admin
+        response=client.post("/api/v1/admin/newsletter/campaigns",json={
+            "subject":"New RAHGO opportunities",
+            "body_text":"This is a test newsletter with links to the official opportunity listings."
+        })
+        assert response.status_code==202,response.json()
+        assert response.json()["recipient_count"]==1
+        campaign=db.query(NewsletterCampaign).one()
+        task=db.query(AgentTask).filter_by(task_type="newsletter_campaign").one()
+        assert campaign.status=="queued"
+        assert campaign.recipient_count==1
+        assert task.status=="queued"
+        blocked=client.post("/api/v1/admin/newsletter/campaigns",json={
+            "subject":"Another campaign",
+            "body_text":"A second newsletter campaign content example with enough text."
+        })
+        assert blocked.status_code==403
     finally:
         teardown(client,db)
