@@ -649,6 +649,11 @@ class NewsletterSubscriber(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     email: Mapped[str] = mapped_column(String(320), unique=True, nullable=False)
     consent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    consent_source: Mapped[str] = mapped_column(String(80), default="website", nullable=False)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    confirm_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    confirm_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    unsubscribe_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
     unsubscribed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
