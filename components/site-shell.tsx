@@ -37,20 +37,9 @@ export function SiteHeader() {
         <nav className="nav-links" aria-label="Main navigation">
           <Link href="/">Home</Link>
           <Link href="/explore">Explore</Link>
-          <Link href="/study-abroad">Study Abroad</Link>
-          <Link href="/jobs">Jobs</Link>
-          <Link href="/internships">Internships</Link>
-          <details className="rahgo-nav-more">
-            <summary>More</summary>
-            <div className="rahgo-nav-more-menu">
-              <Link href="/scholarships">Scholarships</Link>
-              <Link href="/universities">Universities</Link>
-              <Link href="/research">Research</Link>
-              <Link href="/fellowships">Fellowships &amp; grants</Link>
-              <Link href="/countries">Countries</Link>
-              <Link href="/organizations">Organizations</Link>
-            </div>
-          </details>
+          <Link href="/#categories">Categories</Link>
+          <Link href="/#how-it-works">How it works</Link>
+          <Link href="/organizations">For Organizations</Link>
         </nav>
 
         <div className="nav-actions">
@@ -61,7 +50,7 @@ export function SiteHeader() {
         <details className="rahgo-mobile-menu">
           <summary aria-label="Open navigation menu"><Menu size={20} /><span>Menu</span></summary>
           <nav aria-label="Mobile navigation">
-            <Link href="/">Home</Link><Link href="/explore">Explore</Link>
+            <Link href="/">Home</Link><Link href="/explore">Explore</Link><Link href="/#categories">Categories</Link><Link href="/#how-it-works">How it works</Link>
             <Link href="/study-abroad">Study Abroad</Link><Link href="/scholarships">Scholarships</Link>
             <Link href="/university-admissions">Admissions</Link><Link href="/jobs">Jobs</Link>
             <Link href="/internships">Internships</Link><Link href="/research">Research</Link>
