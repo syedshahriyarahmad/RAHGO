@@ -27,7 +27,7 @@ export async function fetchWithNetworkDiagnostics(
             : input.url;
       let host = "";
       try {
-        host = new URL(rawUrl, window.location.origin).host;
+        host = new URL(rawUrl, typeof window !== "undefined" ? window.location.origin : undefined).host;
       } catch {
         // Keep the diagnostic useful even when the request URL is malformed.
       }
