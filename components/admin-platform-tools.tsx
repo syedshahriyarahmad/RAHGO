@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWithNetworkDiagnostics } from "@/lib/rahgo-network";
+
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, CircleAlert, LoaderCircle, Plus, RefreshCw, Save, Send, ShieldCheck } from "lucide-react";
 
@@ -27,7 +29,7 @@ export function AdminPlatformTools() {
 
   const request=useCallback(async(path:string,options:RequestInit={})=>{
     if(!base)throw new Error("RAHGO API is not connected.");
-    const response=await fetch(base+path,{...options,credentials:"include",headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})}});
+    const response=await fetchWithNetworkDiagnostics(base+path,{...options,credentials:"include",headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})}});
     const data=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(data.detail||"Request failed with HTTP "+response.status+".");
     return data;
