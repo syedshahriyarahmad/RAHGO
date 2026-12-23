@@ -13,7 +13,7 @@ from .database import get_db
 from .models import (
     AdminUser, AuditLog, Country, Opportunity, Organization, University,
     OrganizationVerification, PublishingReview, Source, User,
-    VerificationRecord,
+    VerificationRecord, AgentTask, AgentRun, SystemSetting,
 )
 from .schemas import PublicOpportunity
 from .services.publishing import PublishingRejected, approve_and_publish
@@ -665,3 +665,140 @@ def archive_opportunity(
     _audit(db, admin, "opportunity.archive", "opportunity", row.id, request)
     db.commit()
     return {"id": str(row.id), "publication_status": row.publication_status}
+
+
+_AGENT_REGISTRY = [
+    {"id":"discovery","name":"Discovery Agent","capability":"approved_rss","implemented":True,"description":"Collects entries from administrator-approved RSS sources into private review tasks."},
+    {"id":"source-discovery","name":"Source Discovery Agent","capability":"not_connected","implemented":False,"description":"Source research and candidate evaluation require a separately authorized provider integration."},
+    {"id":"extraction","name":"Extraction Agent","capability":"not_connected","implemented":False,"description":"Structured extraction pipeline is not yet connected to an execution provider."},
+    {"id":"eligibility","name":"Eligibility Agent","capability":"not_connected","implemented":False,"description":"Eligibility analysis is defined but not yet executable."},
+    {"id":"verification","name":"Verification Agent","capability":"human_gate_only","implemented":False,"description":"Evidence verification is performed by the human publishing workflow; automated agent is not connected."},
+    {"id":"duplicate","name":"Duplicate Agent","capability":"not_connected","implemented":False,"description":"Automated similarity detection is not yet connected."},
+    {"id":"quality","name":"Quality Agent","capability":"not_connected","implemented":False,"description":"Quality scoring is not yet connected."},
+    {"id":"publishing","name":"Publishing Agent","capability":"human_gate_only","implemented":False,"description":"Publication remains controlled by the separate human approval service."},
+    {"id":"deadline","name":"Deadline Agent","capability":"expire_due_records","implemented":True,"description":"Closes published opportunities whose recorded deadline has passed."},
+    {"id":"monitoring","name":"Monitoring Agent","capability":"not_connected","implemented":False,"description":"Change monitoring beyond approved RSS collection is not yet connected."},
+    {"id":"translation","name":"Translation Agent","capability":"not_connected","implemented":False,"description":"Translations require provider integration and human language review."},
+    {"id":"recommendation","name":"Recommendation Agent","capability":"not_connected","implemented":False,"description":"Personalized recommendation execution is not yet connected."},
+    {"id":"scholarship-discovery","name":"Scholarship Discovery Agent","capability":"not_connected","implemented":False,"description":"Category-specific discovery agent is defined but not scheduled."},
+    {"id":"university-admission","name":"University Admission Agent","capability":"not_connected","implemented":False,"description":"Category-specific discovery agent is defined but not scheduled."},
+    {"id":"university-directory","name":"University Directory Agent","capability":"not_connected","implemented":False,"description":"University directory enrichment is not yet connected."},
+    {"id":"pakistan-jobs","name":"Pakistan Jobs Agent","capability":"not_connected","implemented":False,"description":"Category-specific discovery agent is defined but not scheduled."},
+    {"id":"international-jobs","name":"International Jobs Agent","capability":"not_connected","implemented":False,"description":"Category-specific discovery agent is defined but not scheduled."},
+    {"id":"internship-discovery","name":"Internship Discovery Agent","capability":"not_connected","implemented":False,"description":"Category-specific discovery agent is defined but not scheduled."},
+    {"id":"fellowship-discovery","name":"Fellowship Agent","capability":"not_connected","implemented":False,"description":"Category-specific discovery agent is defined but not scheduled."},
+    {"id":"grant-discovery","name":"Grants Agent","capability":"not_connected","implemented":False,"description":"Category-specific discovery agent is defined but not scheduled."},
+    {"id":"research-discovery","name":"Research Opportunity Agent","capability":"not_connected","implemented":False,"description":"Category-specific discovery agent is defined but not scheduled."},
+    {"id":"competition-discovery","name":"Competition Agent","capability":"not_connected","implemented":False,"description":"Category-specific discovery agent is defined but not scheduled."},
+    {"id":"conference-discovery","name":"Conference Agent","capability":"not_connected","implemented":False,"description":"Category-specific discovery agent is defined but not scheduled."},
+    {"id":"course-discovery","name":"Course Agent","capability":"not_connected","implemented":False,"description":"Category-specific discovery agent is defined but not scheduled."},
+    {"id":"deadline-monitoring","name":"Deadline Monitoring Agent","capability":"not_connected","implemented":False,"description":"Change proposal monitoring is not yet connected."},
+    {"id":"duplicate-detection","name":"Duplicate Detection Agent","capability":"not_connected","implemented":False,"description":"Advanced duplicate detection is not yet connected."},
+    {"id":"information-verification","name":"Information Verification Agent","capability":"human_gate_only","implemented":False,"description":"Automated verification is not active; human evidence checks remain in force."},
+]
+
+
+def _agent_control_key(agent_id: str) -> str:
+    return "agent-control:" + agent_id
+
+
+def _agent_status(db: Session, agent_id: str) -> str:
+    setting = db.get(SystemSetting, _agent_control_key(agent_id))
+    if setting and isinstance(setting.value, dict):
+        return str(setting.value.get("status", "paused"))
+    return "running" if agent_id == "deadline" else "paused"
+
+
+@router.get("/agents")
+def list_agents(admin: AdminUser = Depends(require_permission("agents.read")), db: Session = Depends(get_db)):
+    result = []
+    for definition in _AGENT_REGISTRY:
+        agent_id = definition["id"]
+        status = _agent_status(db, agent_id) if definition["implemented"] else "not_connected"
+        task_count = db.scalar(select(func.count()).select_from(AgentTask).where(AgentTask.agent_id == agent_id)) or 0
+        failed_count = db.scalar(select(func.count()).select_from(AgentTask).where(AgentTask.agent_id == agent_id, AgentTask.status == "failed")) or 0
+        latest_run = db.scalar(select(AgentRun).where(AgentRun.agent_id == agent_id).order_by(AgentRun.created_at.desc()).limit(1))
+        result.append({
+            **definition,
+            "status": status,
+            "task_count": task_count,
+            "failed_count": failed_count,
+            "last_run_at": latest_run.created_at.isoformat() if latest_run else None,
+            "last_run_status": latest_run.status if latest_run else None,
+        })
+    return {"items": result, "total": len(result), "runnable": sum(1 for item in result if item["implemented"])}
+
+
+@router.post("/agents/{agent_id}/control")
+def control_agent(
+    agent_id: str,
+    payload: dict,
+    request: Request,
+    admin: AdminUser = Depends(require_permission("agents.control")),
+    db: Session = Depends(get_db),
+):
+    action = payload.get("action")
+    if action not in {"start", "pause", "stop"}:
+        raise HTTPException(status_code=422, detail="Action must be start, pause or stop.")
+    definition = next((item for item in _AGENT_REGISTRY if item["id"] == agent_id), None)
+    if definition is None:
+        raise HTTPException(status_code=404, detail="Agent not found.")
+    if not definition["implemented"]:
+        raise HTTPException(status_code=409, detail="This agent is defined but does not have an executable integration yet.")
+    status = "running" if action == "start" else "paused" if action == "pause" else "stopped"
+    key = _agent_control_key(agent_id)
+    setting = db.get(SystemSetting, key)
+    if setting is None:
+        setting = SystemSetting(key=key, value={"status": status, "updated_at": datetime.now(timezone.utc).isoformat()}, is_secret_reference=False)
+        db.add(setting)
+    else:
+        setting.value = {"status": status, "updated_at": datetime.now(timezone.utc).isoformat()}
+    _audit(db, admin, "agent.control", "agent", UUID(int=0), request, {"agent_id": agent_id, "action": action, "status": status})
+    db.commit()
+    return {"agent_id": agent_id, "status": status, "message": f"{definition['name']} is now {status}."}
+
+
+@router.get("/agents/tasks")
+def list_agent_tasks(
+    agent_id: str | None = None,
+    status: str | None = None,
+    limit: int = Query(default=100, ge=1, le=300),
+    admin: AdminUser = Depends(require_permission("agents.read")),
+    db: Session = Depends(get_db),
+):
+    query = select(AgentTask)
+    if agent_id:
+        query = query.where(AgentTask.agent_id == agent_id)
+    if status:
+        query = query.where(AgentTask.status == status)
+    rows = db.scalars(query.order_by(AgentTask.created_at.desc()).limit(limit)).all()
+    return {"items": [{
+        "id":str(row.id), "agent_id":row.agent_id, "task_type":row.task_type,
+        "status":row.status, "attempt_count":row.attempt_count,
+        "created_at":row.created_at.isoformat(), "updated_at":row.updated_at.isoformat(),
+        "error_summary":row.error_summary,
+        "output_summary":row.output_payload.get("candidate_count") if row.output_payload else None,
+    } for row in rows]}
+
+
+@router.post("/agents/tasks/{task_id}/retry")
+def retry_agent_task(
+    task_id: UUID,
+    request: Request,
+    admin: AdminUser = Depends(require_permission("agents.control")),
+    db: Session = Depends(get_db),
+):
+    task = db.get(AgentTask, task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Agent task not found.")
+    if task.status != "failed":
+        raise HTTPException(status_code=409, detail="Only failed tasks can be retried.")
+    if task.attempt_count >= 3:
+        raise HTTPException(status_code=409, detail="Retry limit reached. Review the error and create a new task if appropriate.")
+    task.status = "queued"
+    task.error_summary = None
+    task.output_payload = None
+    task.attempt_count += 1
+    _audit(db, admin, "agent.task.retry", "agent_task", task.id, request, {"agent_id":task.agent_id,"attempt_count":task.attempt_count})
+    db.commit()
+    return {"id":str(task.id),"status":task.status,"attempt_count":task.attempt_count}
