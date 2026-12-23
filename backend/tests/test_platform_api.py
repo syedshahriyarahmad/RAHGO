@@ -86,9 +86,9 @@ def test_newsletter_double_opt_in_and_unsubscribe(monkeypatch):
     try:
         rejected=client.post("/api/v1/newsletter/subscribe",json={"email":"subscriber@example.com","consent":False})
         assert rejected.status_code==422
-        accepted=client.post("/api/v1/newsletter/subscribe",json={"email":"subscriber@example.test","consent":True})
-        assert accepted.status_code==202
-        row=db.scalar(select(NewsletterSubscriber).where(NewsletterSubscriber.email=="subscriber@example.test"))
+        accepted=client.post("/api/v1/newsletter/subscribe",json={"email":"subscriber@example.com","consent":True})
+        assert accepted.status_code==202, accepted.json()
+        row=db.scalar(select(NewsletterSubscriber).where(NewsletterSubscriber.email=="subscriber@example.com"))
         assert row is not None and row.verified_at is None
         assert sent
         confirm_url=next(line.strip() for line in sent[0][2].splitlines() if "/newsletter/confirm?" in line)
