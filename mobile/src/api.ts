@@ -43,8 +43,15 @@ export async function api<T>(path: string, options: RequestInit = {}, authentica
   let response: Response;
   try {
     response = await fetch(API_BASE + path, { ...options, headers });
-  } catch {
-    throw new ApiError("Could not connect to RAHGO. Check your internet connection.", 0);
+  } catch (error) {
+    const host = (() => {
+      try { return new URL(API_BASE).host; } catch { return "the configured API"; }
+    })();
+    const reason = error instanceof Error ? error.message : "Network request failed";
+    throw new ApiError(
+      "Could not connect to RAHGO API at " + host + ". Check the service status and your internet connection. " + reason,
+      0,
+    );
   }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
