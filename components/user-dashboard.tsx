@@ -14,6 +14,7 @@ type Application={id:string;opportunity_id:string;status:string;personal_deadlin
 type Alert={id:string;query_payload:Record<string,unknown>;frequency:string;is_active:boolean;created_at:string};
 type Document={id:string;application_id?:string|null;filename:string;mime_type:string;size_bytes:number;document_type:string;upload_status:string;scan_status:string;uploaded_at:string;scanned_at?:string|null;download_available:boolean};
 type Notification={id:string;type:string;title:string;body:string;read_at?:string|null;created_at:string};
+type Reminder={id:string;application_id:string;remind_at:string;message:string;sent_at?:string|null};
 type Profile={user_id:string;nationality_code?:string|null;education_level?:string|null;institution_name?:string|null;graduation_year?:number|null;field_of_study?:string|null;experience_years?:number|null;skills?:string[];languages?:string[];preferred_countries?:string[];discovery_preferences?:Record<string,unknown>};
 
 const statuses=["interested","planning_to_apply","preparing_documents","applied","under_review","interview","accepted","rejected","withdrawn"];
@@ -30,6 +31,8 @@ export function UserDashboard(){
   const [alerts,setAlerts]=useState<Alert[]>([]);
   const [documents,setDocuments]=useState<Document[]>([]);
   const [notifications,setNotifications]=useState<Notification[]>([]);
+  const [reminders,setReminders]=useState<Reminder[]>([]);
+  const [reminderInputs,setReminderInputs]=useState<Record<string,{at:string;message:string}>>({});
   const [documentType,setDocumentType]=useState("cv");
   const [profile,setProfile]=useState<Profile|null>(null);
   const [name,setName]=useState("");
@@ -73,7 +76,10 @@ export function UserDashboard(){
     setBusy(true);setError("");
     try{
       if(selected==="Saved"){const v=await request("/api/v1/users/me/saved");setSaved(v.items||[]);}
-      if(selected==="Applications"){setApplications(await request("/api/v1/applications"));}
+      if(selected==="Applications"){
+        const [applicationRows,reminderRows]=await Promise.all([request("/api/v1/applications"),request("/api/v1/users/me/reminders")]);
+        setApplications(applicationRows);setReminders(reminderRows.items||[]);
+      }
       if(selected==="Profile"){
         const v=await request("/api/v1/users/me/profile");
         setProfile(v);
@@ -99,6 +105,33 @@ export function UserDashboard(){
     catch(e){setError(e instanceof Error?e.message:"Could not update application.");}
     finally{setBusy(false);}
   };
+
+  const setReminderInput=(applicationId:string,field:"at"|"message",value:string)=>{
+    setReminderInputs(current=>({...current,[applicationId]:{at:current[applicationId]?.at||"",message:current[applicationId]?.message||"",[field]:value}}));
+  };
+  const createReminder=async(applicationId:string)=>{
+    const values=reminderInputs[applicationId];
+    if(!values?.at||!values.message?.trim()){setError("Choose a reminder date and enter a message.");return;}
+    const remindAt=new Date(values.at);
+    if(Number.isNaN(remindAt.getTime())||remindAt<=new Date()){setError("Reminder time must be in the future.");return;}
+    setBusy(true);setError("");setNotice("");
+    try{
+      await request("/api/v1/applications/"+applicationId+"/reminders",{method:"POST",body:JSON.stringify({remind_at:remindAt.toISOString(),message:values.message.trim()})});
+      setReminderInputs(current=>({...current,[applicationId]:{at:"",message:""}}));
+      setNotice("Reminder scheduled. It will appear in your notifications when due.");
+      await loadTab("Applications");await load();
+    }catch(e){setError(e instanceof Error?e.message:"Could not schedule reminder.");}
+    finally{setBusy(false);}
+  };
+  const deleteReminder=async(reminder:Reminder)=>{
+    setBusy(true);setError("");setNotice("");
+    try{
+      await request("/api/v1/applications/"+reminder.application_id+"/reminders/"+reminder.id,{method:"DELETE"});
+      setNotice("Reminder removed.");await loadTab("Applications");await load();
+    }catch(e){setError(e instanceof Error?e.message:"Could not delete reminder.");}
+    finally{setBusy(false);}
+  };
+
   const removeSaved=async(id:string)=>{
     setBusy(true);setError("");
     try{await request("/api/v1/users/me/saved/"+id,{method:"DELETE"});setNotice("Saved opportunity removed.");await loadTab("Saved");await load();}
@@ -201,7 +234,7 @@ export function UserDashboard(){
       <div className="rahgo-user-quick-links"><Link href="/explore"><Search size={15}/> Explore opportunities</Link><button onClick={()=>setTab("Profile")}><Settings2 size={15}/> Complete your profile</button><button onClick={()=>setTab("Applications")}><CalendarClock size={15}/> Update application tracker</button></div>
     </section>}
     {tab==="Saved"&&<section className="rahgo-user-data-card"><h2>Saved opportunities</h2>{busy?<p>Loading…</p>:saved.length===0?<p>No saved opportunities yet. Browse published listings and save ones you may apply for.</p>:saved.map(item=><article className="rahgo-user-item" key={item.opportunity.id}><div><strong>{item.opportunity.title}</strong><small>{item.opportunity.kind} · {item.opportunity.country_code||"Country not specified"} · Deadline: {deadline(item.opportunity.deadline)}</small><Link href={"/opportunity/"+item.opportunity.slug}>View opportunity</Link></div><button onClick={()=>void removeSaved(item.opportunity.id)} disabled={busy}>Remove saved</button></article>)}</section>}
-    {tab==="Applications"&&<section className="rahgo-user-data-card"><h2>Application tracker</h2>{busy?<p>Loading…</p>:applications.length===0?<p>You have no application records yet. Open a saved listing and add it to your tracker.</p>:applications.map(item=><article className="rahgo-user-item" key={item.id}><div><strong>{item.opportunity.title}</strong><small>{item.opportunity.kind} · Personal deadline: {deadline(item.personal_deadline)}</small><Link href={"/opportunity/"+item.opportunity.slug}>Open listing</Link>{item.notes&&<small>{item.notes}</small>}</div><label>Status<select value={item.status} onChange={e=>void changeStatus(item.id,e.target.value)} disabled={busy}>{statuses.map(v=><option key={v} value={v}>{statusLabel(v)}</option>)}</select></label></article>)}</section>}
+    {tab==="Applications"&&<section className="rahgo-user-data-card"><div className="rahgo-user-section-heading"><CalendarClock size={18}/><div><h2>Application tracker and reminders</h2><p>Track progress and schedule an in-app reminder for each application.</p></div></div>{busy?<p>Loading…</p>:applications.length===0?<p>You have no application records yet. Open a saved listing and add it to your tracker.</p>:applications.map(item=><article className="rahgo-user-item rahgo-application-item" key={item.id}><div><strong>{item.opportunity.title}</strong><small>{item.opportunity.kind} · Personal deadline: {deadline(item.personal_deadline)}</small><Link href={"/opportunity/"+item.opportunity.slug}>Open listing</Link>{item.notes&&<small>{item.notes}</small>}<div className="rahgo-reminder-list">{reminders.filter(reminder=>reminder.application_id===item.id).map(reminder=><div className="rahgo-reminder-row" key={reminder.id}><span><CalendarClock size={12}/>{new Date(reminder.remind_at).toLocaleString()} · {reminder.message}{reminder.sent_at?" · Sent":""}</span>{!reminder.sent_at&&<button type="button" onClick={()=>void deleteReminder(reminder)} disabled={busy}>Remove</button>}</div>)}</div><div className="rahgo-reminder-form"><label>Reminder time<input type="datetime-local" value={reminderInputs[item.id]?.at||""} onChange={e=>setReminderInput(item.id,"at",e.target.value)} disabled={busy}/></label><label>Reminder message<input value={reminderInputs[item.id]?.message||""} onChange={e=>setReminderInput(item.id,"message",e.target.value)} placeholder="e.g. Finish motivation letter" maxLength={240} disabled={busy}/></label><button type="button" onClick={()=>void createReminder(item.id)} disabled={busy}>Schedule reminder</button></div></div><label>Status<select value={item.status} onChange={e=>void changeStatus(item.id,e.target.value)} disabled={busy}>{statuses.map(v=><option key={v} value={v}>{statusLabel(v)}</option>)}</select></label></article>)}</section>}
     {tab==="Profile"&&<section className="rahgo-user-data-card"><div className="rahgo-user-section-heading"><UserRound size={18}/><div><h2>Profile and discovery preferences</h2><p>Optional information helps personalize opportunity discovery.</p></div></div><form className="rahgo-user-profile-form" onSubmit={saveProfile}>
       <label>Full name<input value={name} onChange={e=>setName(e.target.value)} disabled/></label>
       <label>Email<input value={user.email} disabled/></label>
