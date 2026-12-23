@@ -4,6 +4,8 @@ from __future__ import annotations
 import asyncio
 from datetime import datetime, timezone
 import hashlib
+import secrets
+from urllib.parse import quote
 
 from celery import Celery
 from sqlalchemy import select
@@ -13,7 +15,8 @@ from app.integrations.source_connectors import PublicSourceConnector, SourceConn
 from app.integrations.search_index import MeiliSearchAdapter, SearchIndexError
 from app.integrations.document_scanner import DocumentScanError, InfectedDocument, ScannerNotConfigured, scan_with_clamav, validate_document_bytes
 from app.storage import StorageNotConfigured, StorageOperationError, read_object
-from app.models import AgentRun, AgentTask, ApplicationDocument, BackgroundJobLog, Opportunity, Source
+from app.services.auth import _send_email, hash_secret
+from app.models import AgentRun, AgentTask, ApplicationDocument, BackgroundJobLog, Opportunity, Source, NewsletterCampaign, NewsletterSubscriber
 
 import os
 
@@ -42,6 +45,10 @@ celery.conf.update(
         },
         "scan-private-documents-every-minute": {
             "task": "rahgo.scan_pending_documents",
+            "schedule": 60.0,
+        },
+        "deliver-newsletter-campaigns-every-minute": {
+            "task": "rahgo.send_newsletter_campaigns",
             "schedule": 60.0,
         },
     },
@@ -268,4 +275,105 @@ def scan_pending_documents() -> dict:
             error_summary=f"{summary['deferred']} documents deferred pending scanner/storage availability" if summary["deferred"] else None,
         ))
         db.commit()
+    return summary
+
+
+@celery.task(name="rahgo.send_newsletter_campaigns")
+def send_newsletter_campaigns() -> dict:
+    """Deliver queued campaigns only to confirmed, currently subscribed emails."""
+    factory = get_session_factory()
+    summary = {"queued": 0, "sent": 0, "failed": 0}
+    app_url = os.getenv("RAHGO_PUBLIC_APP_URL", "").strip().rstrip("/")
+    if not app_url.startswith("https://"):
+        return {"queued": 0, "sent": 0, "failed": 1, "reason": "RAHGO_PUBLIC_APP_URL is not configured."}
+
+    with factory() as db:
+        tasks = db.scalars(select(AgentTask).where(
+            AgentTask.agent_id == "newsletter-delivery",
+            AgentTask.task_type == "newsletter_campaign",
+            AgentTask.status == "queued",
+        ).order_by(AgentTask.created_at.asc()).limit(10)).all()
+        summary["queued"] = len(tasks)
+
+        for task in tasks:
+            task.status = "running"
+            db.flush()
+            campaign_id = (task.input_payload or {}).get("campaign_id")
+            campaign = db.get(NewsletterCampaign, campaign_id) if campaign_id else None
+            if campaign is None:
+                task.status = "failed"
+                task.error_summary = "Newsletter campaign record is missing."
+                summary["failed"] += 1
+                continue
+
+            campaign.status = "sending"
+            campaign.started_at = datetime.now(timezone.utc)
+            db.commit()
+
+            recipients = db.scalars(select(NewsletterSubscriber).where(
+                NewsletterSubscriber.verified_at.is_not(None),
+                NewsletterSubscriber.unsubscribed_at.is_(None),
+            ).order_by(NewsletterSubscriber.consent_at.asc())).all()
+
+            campaign.recipient_count = len(recipients)
+            campaign.sent_count = 0
+            campaign.failed_count = 0
+            for subscriber in recipients:
+                raw_unsubscribe_token = secrets.token_urlsafe(32)
+                unsubscribe_url = (
+                    f"{app_url}/newsletter/unsubscribe?token={quote(raw_unsubscribe_token)}"
+                )
+                message = (
+                    campaign.body_text.strip()
+                    + "\\n\\n------------------------------\\n"
+                    + "You received this message because you confirmed RAHGO newsletter emails.\\n"
+                    + "Unsubscribe: "
+                    + unsubscribe_url
+                    + "\\n"
+                )
+                try:
+                    _send_email(subscriber.email, campaign.subject, message)
+                    subscriber.unsubscribe_token_hash = hash_secret(raw_unsubscribe_token)
+                    campaign.sent_count += 1
+                    summary["sent"] += 1
+                except Exception as exc:
+                    campaign.failed_count += 1
+                    summary["failed"] += 1
+                    task.error_summary = (task.error_summary or "") + (
+                        f"Recipient delivery failed: {type(exc).__name__}; "
+                    )
+                db.commit()
+
+            campaign.completed_at = datetime.now(timezone.utc)
+            if campaign.failed_count == 0:
+                campaign.status = "completed"
+                task.status = "completed"
+            elif campaign.sent_count > 0:
+                campaign.status = "partial"
+                task.status = "completed"
+            else:
+                campaign.status = "failed"
+                task.status = "failed"
+            task.output_payload = {
+                "campaign_id": str(campaign.id),
+                "recipient_count": campaign.recipient_count,
+                "sent_count": campaign.sent_count,
+                "failed_count": campaign.failed_count,
+            }
+            db.add(AgentRun(
+                task_id=task.id,
+                agent_id="newsletter-delivery",
+                provider="smtp",
+                status=task.status,
+                finished_at=datetime.now(timezone.utc),
+                result_summary=task.output_payload,
+                error_summary=task.error_summary,
+            ))
+            db.add(BackgroundJobLog(
+                queue_name="newsletter",
+                job_name="send_newsletter_campaigns",
+                status=campaign.status,
+                error_summary=f"{campaign.failed_count} email deliveries failed" if campaign.failed_count else None,
+            ))
+            db.commit()
     return summary
