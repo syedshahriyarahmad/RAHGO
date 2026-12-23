@@ -1,4 +1,4 @@
-"""Verify that the complete RAHGO SQLAlchemy schema exists after Alembic migration.
+"""Verify the RAHGO application schema and its Supabase access controls.
 
 This command never prints DATABASE_URL or credentials.
 """
@@ -45,7 +45,39 @@ def main() -> int:
                 print("ERROR: no Alembic revision is recorded.")
                 return 1
 
-            print(f"OK: PostgreSQL is reachable and all {len(expected)} RAHGO application tables exist.")
+            insecure_tables: list[str] = []
+            access_check = text(
+                """
+                SELECT c.relrowsecurity AS rls_enabled,
+                       has_table_privilege('anon', format('%I.%I', 'public', :table_name), 'SELECT')
+                           OR has_table_privilege('anon', format('%I.%I', 'public', :table_name), 'INSERT')
+                           OR has_table_privilege('anon', format('%I.%I', 'public', :table_name), 'UPDATE')
+                           OR has_table_privilege('anon', format('%I.%I', 'public', :table_name), 'DELETE')
+                           OR has_table_privilege('authenticated', format('%I.%I', 'public', :table_name), 'SELECT')
+                           OR has_table_privilege('authenticated', format('%I.%I', 'public', :table_name), 'INSERT')
+                           OR has_table_privilege('authenticated', format('%I.%I', 'public', :table_name), 'UPDATE')
+                           OR has_table_privilege('authenticated', format('%I.%I', 'public', :table_name), 'DELETE')
+                           AS exposed_to_api_roles
+                FROM pg_class AS c
+                JOIN pg_namespace AS n ON n.oid = c.relnamespace
+                WHERE n.nspname = 'public' AND c.relname = :table_name
+                """
+            )
+            for table_name in sorted(expected):
+                row = connection.execute(access_check, {"table_name": table_name}).mappings().one()
+                if not row["rls_enabled"] or row["exposed_to_api_roles"]:
+                    insecure_tables.append(table_name)
+
+            if insecure_tables:
+                print("ERROR: application tables are missing RLS or have grants to anon/authenticated:")
+                for table in insecure_tables:
+                    print(f"- {table}")
+                return 1
+
+            print(
+                f"OK: PostgreSQL is reachable; all {len(expected)} application tables exist, "
+                "RLS is enabled, and anon/authenticated have no direct table privileges."
+            )
             print("Alembic revision(s): " + ", ".join(sorted(revisions)))
             return 0
     finally:
