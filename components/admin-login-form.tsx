@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWithNetworkDiagnostics } from "@/lib/rahgo-network";
+
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LockKeyhole, ShieldCheck, CircleAlert, LoaderCircle } from "lucide-react";
@@ -35,13 +37,14 @@ export function AdminLoginForm() {
       // Check API readiness before transmitting administrator credentials.
       let healthResponse: Response;
       try {
-        healthResponse = await fetch(apiBase+"/api/v1/health", {
+        healthResponse = await fetchWithNetworkDiagnostics(apiBase+"/api/v1/health", {
           method:"GET",
           headers:{"Accept":"application/json"},
           cache:"no-store",
         });
-      } catch {
-        throw new Error("The RAHGO API cannot be reached. Its configured deployment may be unavailable or crashing. No login credentials were sent. Please restore the backend API before signing in.");
+      } catch (networkError) {
+        const detail = networkError instanceof Error ? networkError.message : "The API request failed.";
+        throw new Error(detail + " No login credentials were sent. Please restore the backend API before signing in.");
       }
 
       const health = await healthResponse.json().catch(()=>({})) as ApiHealth;
@@ -55,7 +58,7 @@ export function AdminLoginForm() {
         throw new Error("RAHGO administration is temporarily unavailable: "+reason+" No login credentials were sent.");
       }
 
-      const response=await fetch(apiBase+"/api/v1/admin/auth/login",{
+      const response=await fetchWithNetworkDiagnostics(apiBase+"/api/v1/admin/auth/login",{
         method:"POST",credentials:"include",
         headers:{"Content-Type":"application/json","Accept":"application/json"},
         body:JSON.stringify({email,password,...(totp?{totp_code:totp}:{})})
