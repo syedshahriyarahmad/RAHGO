@@ -168,6 +168,8 @@ def test_admin_campaign_only_queues_for_confirmed_active_subscribers(monkeypatch
         assert campaign.status=="queued"
         assert campaign.recipient_count==1
         assert task.status=="queued"
+        db.query(AdminRolePermission).filter_by(role_id=role.id, permission_id=permission.id).delete()
+        db.commit()
         blocked=client.post("/api/v1/admin/newsletter/campaigns",json={
             "subject":"Another campaign",
             "body_text":"A second newsletter campaign content example with enough text."
