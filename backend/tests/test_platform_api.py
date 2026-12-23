@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from urllib.parse import parse_qs, urlparse
+from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
@@ -83,7 +84,7 @@ def test_public_languages_and_translations_require_enabled_and_approved(monkeypa
 def test_newsletter_double_opt_in_and_unsubscribe(monkeypatch):
     client,db,user,other,sent=build_client(monkeypatch)
     try:
-        rejected=client.post("/api/v1/newsletter/subscribe",json={"email":"subscriber@example.test","consent":False})
+        rejected=client.post("/api/v1/newsletter/subscribe",json={"email":"subscriber@example.com","consent":False})
         assert rejected.status_code==422
         accepted=client.post("/api/v1/newsletter/subscribe",json={"email":"subscriber@example.test","consent":True})
         assert accepted.status_code==202
@@ -110,7 +111,7 @@ def test_support_tickets_are_private_to_their_account(monkeypatch):
     try:
         created=client.post("/api/v1/support/tickets",json={"subject":"Help with my application","description":"I need assistance with tracking an application status in my own dashboard."})
         assert created.status_code==201
-        record=db.scalar(select(SupportTicket).where(SupportTicket.id==created.json()["id"]))
+        record=db.scalar(select(SupportTicket).where(SupportTicket.id==UUID(created.json()["id"])))
         assert record.user_id==user.id
         app.dependency_overrides[get_current_user]=lambda:other
         response=client.get("/api/v1/support/tickets")
