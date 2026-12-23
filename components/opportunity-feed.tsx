@@ -15,6 +15,7 @@ type Opportunity = {
   country_code?: string | null;
   city?: string | null;
   description?: string | null;
+  eligibility_summary?: string | null;
   degree_level?: string | null;
   field_of_study?: string[] | null;
   eligible_nationalities?: string[] | null;
@@ -98,7 +99,7 @@ function mapCatalogOpportunity(row: CatalogOpportunity): Opportunity {
   return {
     id: row.id, slug: row.slug, title: row.title, kind: row.kind,
     provider_name: row.provider_name, country_code: row.country_code,
-    city: row.location_text, description: row.description,
+    city: row.location_text, description: row.description, eligibility_summary: row.eligibility_summary,
     benefits: row.benefits || [], deadline: row.deadline,
     deadline_timezone: row.deadline_timezone, official_url: row.official_url,
     original_source_url: row.source_url, verification_status: row.verification_status,
@@ -417,7 +418,7 @@ export function OpportunityDetailFeed({ slug }: { slug: string }) {
         try{
           const response=await fetch(base+"/api/v1/opportunities/"+encodeURIComponent(slug),{signal:controller.signal,cache:"no-store"});
           if(response.ok){const value=await response.json();setItem(value);setState("ready");return;}
-          if(response.status===404){setState("not-found");return;}
+          if(response.status===404){\n            // The FastAPI database may not contain this record yet; try the public catalog below.\n          }
         }catch(error){
           if(error instanceof Error&&error.name==="AbortError")return;
         }
@@ -446,9 +447,9 @@ export function OpportunityDetailFeed({ slug }: { slug: string }) {
     <article className="rahgo-opportunity-detail">
       <div className="rahgo-detail-heading">
         <div><span className="rahgo-live-card-meta"><span>{item.subcategory||item.kind}</span>{item.verification_status==="verified"&&<span className="rahgo-live-verified">Evidence checked</span>}</span><h2>{item.title}</h2><p>{[item.provider_name,item.city,item.country_code,item.degree_level].filter(Boolean).join(" · ")}</p></div>
-        <span className={"rahgo-detail-status "+(item.status==="open"?"open":"neutral")}>{item.status}</span>
+        <span className={"rahgo-detail-status "+(item.status==="open"?"open":"neutral")}>{item.status === "pending_review" ? "Pending review · not verified" : item.status}</span>
       </div>
-      {item.description&&<section><h3>About this opportunity</h3><p>{item.description}</p></section>}
+      {item.description&&<section><h3>About this opportunity</h3><p>{item.description}</p></section>}\n      {item.eligibility_summary&&<section><h3>Eligibility summary</h3><p>{item.eligibility_summary}</p></section>}
       <section><h3>Key details</h3><div className="rahgo-detail-grid">
         {fact("Category",item.subcategory||item.kind)}
         {fact("Country",item.country_code)}
