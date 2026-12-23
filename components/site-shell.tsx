@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, Globe2, Menu } from "lucide-react";
+import { ArrowUpRight, Menu } from "lucide-react";
 import { LanguageSelect } from "@/components/language-select";
 
 function BrandMark() {
