@@ -18,7 +18,12 @@ if database_url:
         database_url = database_url.replace("postgres://", "postgresql+psycopg://", 1)
     elif database_url.startswith("postgresql://"):
         database_url = database_url.replace("postgresql://", "postgresql+psycopg://", 1)
-    config.set_main_option("sqlalchemy.url", database_url)
+
+    # ConfigParser treats '%' as interpolation syntax. Database passwords and
+    # URL query values may legitimately contain percent-encoded characters
+    # (for example, %40 for '@'), so escape percent signs for Alembic's INI
+    # parser. ConfigParser converts '%%' back to '%' when the URL is read.
+    config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 
 target_metadata = Base.metadata
 
