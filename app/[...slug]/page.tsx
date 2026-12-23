@@ -7,6 +7,7 @@ import { AuthForms } from "@/components/auth-forms";
 import { NewsletterTokenAction } from "@/components/newsletter-token-action";
 import { CmsPageFeed } from "@/components/cms-page-feed";
 import { SupportContactPanel } from "@/components/support-contact";
+import { PaymentMethodsPanel } from "@/components/payment-methods-panel";
 import { OrganizationWorkspace } from "@/components/organization-workspace";
 import { studyDestinations, opportunityModules } from "@/config/platform-catalog";
 
@@ -67,6 +68,7 @@ const staticPages: Record<string, RouteInfo> = {
   help: { title: "Help centre", kicker: "Support", description: "Guidance for searching, checking original sources, saving opportunities and managing an application journey. Contact RAHGO support by email, phone or WhatsApp if you need assistance.", section: "content" },
   faq: { title: "Frequently asked questions", kicker: "Help and guidance", description: "Answers about listings, verification, eligibility, deadlines, accounts and applying through official providers.", section: "content" },
   guides: { title: "Career and application guides", kicker: "Learn", description: "Practical guides for eligibility checks, application preparation, CVs, interviews and opportunity safety.", section: "content" },
+  "payment-methods": { title: "Payment methods", kicker: "Manual payment information", description: "Review the available JazzCash, Easypaisa and UBL Digital transfer details. Contact RAHGO support before making a transfer.", section: "content" },
   pricing: { title: "Plans and services", kicker: "Transparent pricing", description: "Free discovery is the starting point. Optional user and organization plans will be configurable and will not be activated until payment providers are approved.", section: "content" },
   organizations: { title: "For organizations", kicker: "Partner with RAHGO", description: "Organizations will be able to verify their profile, submit opportunities and manage listings through a review workflow.", section: "organization" },
   "submit-opportunity": { title: "Submit an opportunity", kicker: "Provider submissions", description: "Opportunity submissions are intended for providers and authorized organizations. Every submission must pass administrator review before publication.", section: "organization" },
@@ -642,11 +644,12 @@ export default async function RoutedPage({
           )}
 
           {(path === "contact" || path === "help") && <section className="route-section"><SupportContactPanel /></section>}
+          {path === "payment-methods" && <section className="route-section"><PaymentMethodsPanel /></section>}
 
           {path === "newsletter/confirm" && <section className="route-section"><NewsletterTokenAction mode="confirm" token={readParam(queryValues.token)} /></section>}
           {path === "newsletter/unsubscribe" && <section className="route-section"><NewsletterTokenAction mode="unsubscribe" token={readParam(queryValues.token)} /></section>}
 
-          {info.section === "content" && path !== "newsletter/confirm" && path !== "newsletter/unsubscribe" && (
+          {info.section === "content" && path !== "newsletter/confirm" && path !== "newsletter/unsubscribe" && path !== "payment-methods" && (
             <section className="route-section"><CmsPageFeed slug={path} title={info.title} summary={info.description} isPolicy={["privacy","terms","cookies","refund-policy","verification-policy","advertising-policy"].includes(path)}/></section>
           )}
 
