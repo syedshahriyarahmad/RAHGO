@@ -641,6 +641,8 @@ export default async function RoutedPage({
             </section>
           )}
 
+          {path === "contact" && <section className="route-section"><SupportContactPanel /></section>}
+
           {path === "newsletter/confirm" && <section className="route-section"><NewsletterTokenAction mode="confirm" token={readParam(queryValues.token)} /></section>}
           {path === "newsletter/unsubscribe" && <section className="route-section"><NewsletterTokenAction mode="unsubscribe" token={readParam(queryValues.token)} /></section>}
 
