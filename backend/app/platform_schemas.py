@@ -87,3 +87,8 @@ class PublicLanguage(BaseModel):
 class TranslationMap(BaseModel):
     language_code: str
     translations: dict[str, str]
+
+
+class NewsletterCampaignCreate(BaseModel):
+    subject: str = Field(min_length=4, max_length=240)
+    body_text: str = Field(min_length=20, max_length=20000)
