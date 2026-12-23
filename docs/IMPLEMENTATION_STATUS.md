@@ -11,7 +11,7 @@ This file supersedes the stale status claims in the previous 21 December audit. 
 - Backend: FastAPI, SQLAlchemy, Alembic and PostgreSQL/psycopg.
 - Mobile: React Native/Expo project exists under `mobile/`; this is source/build validation, not proof of app-store release.
 - GitHub Actions workflow `.github/workflows/rahgo-ci.yml` has backend tests, Next.js build, and Android/iOS Expo export jobs.
-- Latest checked run for this branch head: GitHub Actions run 51326945692; all three jobs completed successfully. This verifies CI checks only, not live database, SMTP, storage or deployed runtime.
+- Latest code-validation run before the documentation-only commits: GitHub Actions run 51326945692 on code head `7b2a125b7aa399c51e49cbd1e96c7c43d3b78fdb`; backend tests, Next.js build and Android/iOS Expo exports all completed successfully. The later commits in this documentation update change only `docs/`; no application code changed after that successful run. CI does not verify live database, SMTP, storage or deployed runtime.
 - Draft PR: https://github.com/syedshahriyarahmad/RAHGO/pull/1
 - No deployment was performed as part of this audit.
 
@@ -40,7 +40,7 @@ This file supersedes the stale status claims in the previous 21 December audit. 
 ## Backend schema
 
 - SQLAlchemy model source: `backend/app/models.py`.
-- The model currently defines 56 mapped application tables (including users, profiles, sessions, admin roles/permissions, organizations, opportunities, sources, verification evidence, applications, documents, notifications, payments, CMS, translations, audit and background-job records).
+- The model currently defines 59 mapped application tables (including users, profiles, sessions, admin roles/permissions, organizations, opportunities, sources, verification evidence, applications, documents, notifications, payments, CMS, translations, audit and background-job records).
 - Alembic revisions `0001_initial_schema` and `0002_additive_schema` exist.
 - The initial migration is intentionally non-reversible because dropping all tables would destroy user data.
 - The health endpoint now checks PostgreSQL connectivity, expected table presence and administrator security-secret readiness.
