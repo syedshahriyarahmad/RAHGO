@@ -50,3 +50,34 @@ Do not claim email verification or password reset works until a real message has
 `GET /api/v1/health` reports database connectivity, schema completeness and administrator security readiness. A successful HTTP response alone is not enough: `status` must be `healthy`, `schema_ready` must be true, and the expected backend tables must be present.
 
 Before any production deployment, run backend tests, frontend build, database migration checks, authentication tests, bootstrap/MFA tests, email delivery tests, document privacy tests, and a manual smoke test of the public and admin APIs. Deployment requires the owner's separate approval.
+
+
+## Cross-site connection and session audit (23 December 2026)
+
+The web frontend and FastAPI backend use different Vercel hostnames. The following code-level issues were addressed on `backend-hardening`:
+
+- Browser API calls across authentication, student dashboard, admin workspace, organization workspace, opportunity discovery/actions, comparison, CMS, newsletter and homepage catalogue now use a shared network diagnostic wrapper. A browser-level network/CORS failure reports the affected service host and likely causes instead of only exposing the generic `Failed to fetch` message.
+- The native app API client now includes the configured API host in connection errors.
+- Student and administrator session cookies now default to `SameSite=None; Secure`, required for cross-site browser requests to a separately hosted API. Local HTTP development can explicitly opt into `SameSite=Lax` with secure cookies disabled.
+- The API readiness check now validates that the MFA encryption setting is a real Fernet key, not merely a long string.
+- Tests were added for the cookie policy and valid/invalid MFA key readiness.
+
+### Verification
+
+- GitHub Actions run `51339503439` passed all three jobs on commit `a72feba85cca0309099bcbc6b959d188daf90654`: backend tests, Next.js production build, and Android/iOS Expo exports.
+- Two later commits adjust the network helper for server-render safety and document environment setup; they are not included in that completed run and still need a fresh CI run.
+- The live production API deployment remains on commit `020091f98fad8083667ab445445e74a252d02b63`, which is 68 commits behind the current hardening branch. Its health endpoint previously returned HTTP 500 / `FUNCTION_INVOCATION_FAILED`. Vercel's retained runtime logs did not provide a traceback, so the exact exception is not established.
+- The branch preview health endpoint previously returned HTTP 200 with degraded readiness because `DATABASE_URL` was absent.
+- Current Supabase public schema contains only four catalogue tables; the backend's 59 application tables are not installed.
+- The backend Vercel environment has no `DATABASE_URL` or `RAHGO_ADMIN_BOOTSTRAP_TOKEN`. SMTP and private document-storage/scanning services are also not configured.
+
+### Release blockers
+
+The code changes above improve diagnostics and session-cookie behavior but do not make the production API operational by themselves. Before administrator or student accounts can work:
+
+1. Add the Supabase PostgreSQL connection URI as server-only Vercel variable `DATABASE_URL`.
+2. Add the same URI as GitHub Actions secret `RAHGO_DATABASE_URL`.
+3. Run the manually gated, reviewed Alembic migration workflow and verify all 59 tables and RLS.
+4. Configure a one-time Super Admin bootstrap token and create the first administrator; enroll MFA and then remove the temporary token.
+5. Configure SMTP before enabling registration, verification and password recovery.
+6. Deploy only after the owner explicitly authorizes it. No deployment, merge or production alias change is authorized by this audit.
