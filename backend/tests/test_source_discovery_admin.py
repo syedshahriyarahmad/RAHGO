@@ -24,6 +24,7 @@ def build_discovery_admin():
     admin=AdminUser(user_id=user.id,status="active",mfa_enabled=True)
     role=AdminRole(name="DISCOVERY_REVIEWER")
     db.add_all([admin,role]);db.flush()
+    db.add(AdminUserRole(admin_user_id=admin.id,role_id=role.id));db.flush()
     for key in ("agents.read","opportunities.create","opportunities.reject"):
         permission=AdminPermission(permission_key=key)
         db.add(permission);db.flush()
