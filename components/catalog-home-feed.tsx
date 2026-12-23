@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, CalendarDays, ExternalLink, GraduationCap, RefreshCw, Search } from "lucide-react";
 
-type CategoryCount = { slug: string; name: string; opportunity_count: number };
+type CategoryCount = { slug: string; name: string; discovered_count: number; opportunity_count: number; pending_review_count: number };
 type Opportunity = {
   id: string; slug: string; title: string; kind: string; provider_name: string;
   country_code: string | null; location_text: string | null; description: string;
@@ -35,7 +35,7 @@ export function CatalogHomeFeed() {
   useEffect(() => {
     const controller = new AbortController();
     Promise.all([
-      readTable<CategoryCount>("catalog_public_counts", "select=slug,name,opportunity_count&order=name.asc", controller.signal),
+      readTable<CategoryCount>("catalog_public_counts", "select=slug,name,discovered_count,opportunity_count,pending_review_count&order=name.asc", controller.signal),
       readTable<Opportunity>("catalog_opportunities", "select=id,slug,title,kind,provider_name,country_code,location_text,description,eligibility_summary,benefits,deadline,deadline_timezone,official_url,source_url,verification_status&publication_status=eq.approved&order=deadline.asc.nullslast&limit=4", controller.signal)
     ]).then(([categoryRows, opportunityRows]) => {
       setCategories(categoryRows); setItems(opportunityRows); setStatus("ready");
@@ -51,16 +51,16 @@ export function CatalogHomeFeed() {
   if (status === "error") return <div className="rahgo-feed-message error"><Search size={18}/><div><strong>Live catalog connection needs attention.</strong><p>{error}</p></div></div>;
 
   return <div className="rahgo-live-feed" aria-live="polite">
-    <div className="rahgo-feed-toolbar"><strong>Live category counts</strong><span>Counts include approved public listings only</span></div>
+    <div className="rahgo-feed-toolbar"><strong>Live opportunity database</strong><span>Live totals from the connected database</span></div>
     <div className="rahgo-category-grid">
       {categories.map(category => <Link key={category.slug} href={"/" + category.slug} className="rahgo-category-card">
         <span className="rahgo-category-icon blue"><GraduationCap size={21}/></span>
-        <span className="rahgo-category-name">{category.name}<small>{Number(category.opportunity_count).toLocaleString()} listings</small></span>
+        <span className="rahgo-category-name">{category.name}<small>{Number(category.discovered_count).toLocaleString()} found · {Number(category.opportunity_count).toLocaleString()} published</small><small>{Number(category.pending_review_count).toLocaleString()} awaiting review</small></span>
         <ArrowUpRight size={16} className="rahgo-category-arrow"/>
       </Link>)}
     </div>
     <div className="rahgo-feed-toolbar"><strong>Latest approved opportunities</strong><span>{items.length} shown</span></div>
-    {!items.length ? <div className="rahgo-feed-message"><Search size={18}/><div><strong>No opportunities have been approved for public display yet.</strong><p>There are four source-backed discovery candidates in the database. They remain private until an administrator verifies and approves them. RAHGO does not publish unreviewed listings.</p></div></div> :
+    {!items.length ? <div className="rahgo-feed-message"><Search size={18}/><div><strong>No opportunities have been approved for public display yet.</strong><p>{categories.reduce((sum, category) => sum + Number(category.pending_review_count), 0).toLocaleString()} source-backed candidates are currently awaiting review. They remain private until an administrator verifies and approves them. RAHGO does not publish unreviewed listings.</p></div></div> :
       items.map(item => <article className="rahgo-live-card" key={item.id}>
         <div className="rahgo-live-card-icon"><GraduationCap size={20}/></div>
         <div className="rahgo-live-card-body">
