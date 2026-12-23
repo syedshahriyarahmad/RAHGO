@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWithNetworkDiagnostics } from "@/lib/rahgo-network";
+
 import { useCallback, useEffect, useState } from "react";
 import { Activity, AlertCircle, Bot, CheckCircle2, CirclePlay, Clock3, LoaderCircle, Pause, RefreshCw, RotateCcw, ShieldCheck, Square } from "lucide-react";
 
@@ -23,7 +25,7 @@ export function AIAgentWorkspace() {
 
   const request=useCallback(async(path:string,options:RequestInit={})=>{
     if(!apiBase)throw new Error("The RAHGO API URL is not configured.");
-    const response=await fetch(apiBase+path,{...options,credentials:"include",headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})}});
+    const response=await fetchWithNetworkDiagnostics(apiBase+path,{...options,credentials:"include",headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})}});
     const result=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(result.detail||"Request failed with HTTP "+response.status+".");
     return result;

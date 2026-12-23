@@ -1,9 +1,13 @@
 """FastAPI entry point for the RAHGO shared API."""
 from __future__ import annotations
+
 import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import text
+from cryptography.fernet import Fernet
+from sqlalchemy import inspect, text
+
 from .api import router
 from .auth_api import router as auth_router
 from .user_api import router as user_router
@@ -15,10 +19,33 @@ from .document_api import router as document_router
 from .device_api import router as device_router
 from .platform_api import router as platform_router
 from .database import get_engine
+from .models import Base
 
-app = FastAPI(title="RAHGO API", version="0.2.0", description="Shared API for RAHGO scholarships, admissions, universities, jobs and global opportunities.")
-origins = [v.strip() for v in os.getenv("RAHGO_CORS_ORIGINS", "https://rahgo.vercel.app").split(",") if v.strip()]
-app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=True, allow_methods=["GET","POST","PUT","PATCH","DELETE","OPTIONS"], allow_headers=["Authorization","Content-Type","X-Request-ID"])
+app = FastAPI(
+    title="RAHGO API",
+    version="0.2.0",
+    description="Shared API for RAHGO scholarships, admissions, universities, jobs and global opportunities.",
+)
+
+origins = [
+    value.strip().rstrip("/")
+    for value in os.getenv("RAHGO_CORS_ORIGINS", "https://rahgo.vercel.app").split(",")
+    if value.strip()
+]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    # The bootstrap token is accepted only by the one-time first-admin endpoint.
+    allow_headers=[
+        "Authorization",
+        "Content-Type",
+        "X-Request-ID",
+        "X-Rahgo-Bootstrap-Token",
+    ],
+)
+
 app.include_router(router)
 app.include_router(auth_router)
 app.include_router(user_router)
@@ -30,25 +57,62 @@ app.include_router(document_router)
 app.include_router(device_router)
 app.include_router(platform_router)
 
+
 @app.get("/api/v1/health", tags=["health"])
 def health() -> dict[str, object]:
-    configured = bool(os.getenv("DATABASE_URL"))
-    connected = False
-    if configured:
+    database_configured = bool(os.getenv("DATABASE_URL", "").strip())
+    database_connected = False
+    missing_tables = sorted(Base.metadata.tables.keys())
+    connection_error = False
+
+    if database_configured:
         try:
             with get_engine().connect() as connection:
                 connection.execute(text("SELECT 1"))
-            connected = True
+                existing_tables = set(inspect(connection).get_table_names())
+                missing_tables = sorted(set(Base.metadata.tables.keys()) - existing_tables)
+                database_connected = True
         except Exception:
-            connected = False
+            connection_error = True
+
+    schema_ready = database_connected and not missing_tables
+    admin_jwt_secret_valid = len(os.getenv("RAHGO_ADMIN_JWT_SECRET", "").strip()) >= 32
+    rate_limit_secret_valid = len(os.getenv("RAHGO_RATE_LIMIT_SECRET", "").strip()) >= 32
+    try:
+        Fernet(os.getenv("RAHGO_TOTP_ENCRYPTION_KEY", "").strip().encode())
+        totp_encryption_key_valid = True
+    except (TypeError, ValueError):
+        totp_encryption_key_valid = False
+    admin_security_configured = (
+        admin_jwt_secret_valid and rate_limit_secret_valid and totp_encryption_key_valid
+    )
+    bootstrap_configured = len(os.getenv("RAHGO_ADMIN_BOOTSTRAP_TOKEN", "").strip()) >= 32
+
+    if not database_configured:
+        reason = "DATABASE_URL is not configured."
+    elif connection_error:
+        reason = "PostgreSQL could not be reached. Check the server-only DATABASE_URL and database availability."
+    elif missing_tables:
+        reason = f"Database is connected, but the application schema is incomplete ({len(missing_tables)} tables missing). Run the reviewed Alembic migrations."
+    elif not admin_security_configured:
+        reason = "Database and schema are ready, but an administrator security secret is missing, too short, or the TOTP encryption key is not a valid Fernet key."
+    else:
+        reason = "Database connection, application schema, and administrator security configuration are ready."
+
     return {
-        "application":"RAHGO API",
-        "status":"healthy" if configured and connected else "degraded",
-        "database_configured":configured,
-        "database_connected":connected,
-        "tinyfish_configured":bool(os.getenv("TINYFISH_API_KEY")),
-        "admin_auth_configured":bool(os.getenv("RAHGO_ADMIN_JWT_SECRET")),
-        "ai_execution_enabled":False,
-        "public_opportunities_api":True,
-        "reason":("Database connection is ready." if connected else "DATABASE_URL is missing or PostgreSQL is unreachable. Public data and account operations are unavailable until the database is connected.")
+        "application": "RAHGO API",
+        "status": "healthy" if schema_ready and admin_security_configured else "degraded",
+        "database_configured": database_configured,
+        "database_connected": database_connected,
+        "schema_ready": schema_ready,
+        "missing_table_count": len(missing_tables),
+        "missing_tables": missing_tables[:20],
+        "admin_security_configured": admin_security_configured,
+        "admin_auth_configured": admin_security_configured,
+        "admin_totp_encryption_key_valid": totp_encryption_key_valid,
+        "admin_bootstrap_configured": bootstrap_configured,
+        "tinyfish_configured": bool(os.getenv("TINYFISH_API_KEY")),
+        "ai_execution_enabled": os.getenv("RAHGO_AI_EXECUTION_ENABLED", "false").lower() == "true",
+        "public_opportunities_api": True,
+        "reason": reason,
     }

@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWithNetworkDiagnostics } from "@/lib/rahgo-network";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Activity, ArrowLeft, BadgeCheck, Building2, CircleAlert, ClipboardList, FileCheck2, LogOut, RefreshCw, ShieldCheck, Users, Wallet, Search, CheckCircle2, XCircle, ExternalLink, LoaderCircle } from "lucide-react";
@@ -47,7 +49,7 @@ export function AdminWorkspace(){
 
   const request=useCallback(async(path:string,options:RequestInit={})=>{
     if(!apiBase)throw new Error("RAHGO API is not connected.");
-    const response=await fetch(apiBase+path,{...options,credentials:"include",headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})}});
+    const response=await fetchWithNetworkDiagnostics(apiBase+path,{...options,credentials:"include",headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})}});
     const data=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(typeof data.detail==="string"?data.detail:"Admin request failed with HTTP "+response.status+".");
     return data;

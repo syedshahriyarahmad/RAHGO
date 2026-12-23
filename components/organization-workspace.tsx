@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWithNetworkDiagnostics } from "@/lib/rahgo-network";
+
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowRight, Building2, CheckCircle2, LoaderCircle, Plus, RefreshCw } from "lucide-react";
@@ -23,7 +25,7 @@ export function OrganizationWorkspace({mode}:{mode:Mode}) {
 
   const request=useCallback(async(path:string,options:RequestInit={})=>{
     if(!apiBase)throw new Error("RAHGO API is not connected to this website yet.");
-    const response=await fetch(apiBase+path,{...options,credentials:"include",headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})}});
+    const response=await fetchWithNetworkDiagnostics(apiBase+path,{...options,credentials:"include",headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})}});
     const data=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(data.detail||"Organization request failed with HTTP "+response.status+".");
     return data;

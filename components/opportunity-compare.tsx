@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWithNetworkDiagnostics } from "@/lib/rahgo-network";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CircleAlert, RefreshCw } from "lucide-react";
@@ -49,7 +51,7 @@ export function OpportunityCompare({ids}:{ids:string[]}){
   if(ids.length<2||ids.length>3){setError("Select two or three opportunity listings to compare.");setLoading(false);return;}
   const controller=new AbortController();
   const query=ids.map(id=>"ids="+encodeURIComponent(id)).join("&");
-  fetch(base+"/api/v1/compare?"+query,{signal:controller.signal,cache:"no-store"})
+  fetchWithNetworkDiagnostics(base+"/api/v1/compare?"+query,{signal:controller.signal,cache:"no-store"})
    .then(async response=>{if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(data.detail||"Could not compare these listings.");}return response.json();})
    .then(data=>setItems(data.items||[]))
    .catch(reason=>{if(reason.name!=="AbortError")setError(reason.message||"Comparison failed.");})

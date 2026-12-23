@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWithNetworkDiagnostics } from "@/lib/rahgo-network";
+
 import { useEffect, useState } from "react";
 import { AlertCircle, FileText, LoaderCircle } from "lucide-react";
 
@@ -58,7 +60,7 @@ export function CmsPageFeed({
       return;
     }
     const controller = new AbortController();
-    fetch(apiBase + "/api/v1/pages/" + encodeURIComponent(slug), {
+    fetchWithNetworkDiagnostics(apiBase + "/api/v1/pages/" + encodeURIComponent(slug), {
       signal: controller.signal,
       cache: "no-store",
       headers: { Accept: "application/json" },

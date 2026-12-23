@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWithNetworkDiagnostics } from "@/lib/rahgo-network";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, CircleAlert, LoaderCircle } from "lucide-react";
@@ -15,7 +17,7 @@ export function NewsletterTokenAction({ mode, token }: { mode:"confirm"|"unsubsc
     try{
       if(!apiBase)throw new Error("Newsletter service is not connected to this website.");
       if(!token)throw new Error("The email link is missing its security token.");
-      const response=await fetch(apiBase+"/api/v1/newsletter/"+mode,{
+      const response=await fetchWithNetworkDiagnostics(apiBase+"/api/v1/newsletter/"+mode,{
         method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},
         body:JSON.stringify({token})
       });

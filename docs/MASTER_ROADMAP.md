@@ -84,3 +84,8 @@ Payment journey: Select plan/service → backend checkout → provider payment �
 ## First release acceptance test
 
 An administrator can securely sign in, create an opportunity, review the source and details, approve and publish it. A visitor can find it through search, open its details and follow the official application link. A registered user can save the listing and track their application. This flow is the foundation for later AI, payment and mobile phases.
+
+
+## Reviewed roadmap supplement — 23 December 2026
+
+The original 20-phase roadmap remains the broad product sequence. For the expanded requirements, corrected feature gaps, acceptance tests, and current infrastructure blockers, use [`REVIEWED_ROADMAP_AND_GAP_REGISTER.md`](./REVIEWED_ROADMAP_AND_GAP_REGISTER.md). For verified code-versus-service status, use [`IMPLEMENTATION_STATUS.md`](./IMPLEMENTATION_STATUS.md). The supplement prioritizes backend/database readiness, manual evidence-backed publishing, public discovery and secure student workflows before AI, payments or mobile release. The detailed payment design and acceptance gates are in [`PAYMENT_SYSTEM_ROADMAP.md`](./PAYMENT_SYSTEM_ROADMAP.md) and the implementation status/release blockers are tracked in [`PAYMENT_SYSTEM_IMPLEMENTATION.md`](./PAYMENT_SYSTEM_IMPLEMENTATION.md). It does not authorize deployment or paid services.

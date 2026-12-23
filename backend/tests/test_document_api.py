@@ -127,11 +127,32 @@ def test_complete_upload_accepts_matching_encrypted_object(monkeypatch):
         monkeypatch.setattr("app.document_api.head_object",lambda key:{
             "content_length":128,"content_type":"application/pdf","server_side_encryption":"AES256",
         })
+        monkeypatch.setattr("app.document_api.read_object",lambda key,max_bytes:b"%PDF-1.7\\n"+b"x"*120)
         response=client.post(f"/api/v1/documents/{record.id}/complete")
         assert response.status_code==200,response.json()
         db.refresh(record)
         assert record.upload_status=="uploaded"
         assert record.scan_status=="pending_scan"
         assert record.encrypted_at_rest is True
+    finally:
+        teardown(client,db)
+
+
+def test_complete_upload_rejects_fake_pdf_signature(monkeypatch):
+    client,db,owner,other=setup_client()
+    try:
+        record=make_document(db,owner,scan_status="pending_scan",upload_status="pending_upload")
+        monkeypatch.setattr("app.document_api.head_object",lambda key:{
+            "content_length":128,"content_type":"application/pdf","server_side_encryption":"AES256",
+        })
+        monkeypatch.setattr("app.document_api.read_object",lambda key,max_bytes:b"not a PDF"+b"x"*119)
+        deleted=[]
+        monkeypatch.setattr("app.document_api.delete_object",lambda key:deleted.append(key))
+        response=client.post(f"/api/v1/documents/{record.id}/complete")
+        assert response.status_code==422
+        assert deleted==[record.object_key]
+        db.refresh(record)
+        assert record.upload_status=="rejected"
+        assert record.scan_status=="rejected"
     finally:
         teardown(client,db)

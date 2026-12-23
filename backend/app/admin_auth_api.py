@@ -15,9 +15,10 @@ from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatc
 from cryptography.fernet import Fernet, InvalidToken
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
+from .cookie_settings import cookie_security_settings
 from .database import get_db
 from .models import (
     AdminAuthAttempt, AdminMfaChallenge, AdminPermission, AdminRolePermission,
@@ -113,8 +114,8 @@ def _check_origin(request: Request) -> None:
 def _set_cookie(response: Response, token: str) -> None:
     response.set_cookie(
         ADMIN_COOKIE, token, max_age=int(SESSION_LIFETIME.total_seconds()),
-        httponly=True, secure=os.getenv("RAHGO_COOKIE_SECURE", "true").lower() != "false",
-        samesite="strict", path="/",
+        httponly=True, secure=cookie_security_settings()[0],
+        samesite=cookie_security_settings()[1], path="/",
     )
 
 
@@ -161,18 +162,35 @@ def require_permission(permission_key: str, *, require_mfa: bool = True):
 def bootstrap_first_admin(payload: AdminBootstrapRequest, request: Request, db: Session = Depends(get_db)):
     """One-time first-admin setup protected by a temporary server-only secret."""
     _check_origin(request)
+    email = str(payload.email).strip().lower()
+    ip = request.client.host if request.client else "unknown"
+    ip_hash, email_hash = _check_rate(db, ip, email)
+
     configured_token = os.getenv("RAHGO_ADMIN_BOOTSTRAP_TOKEN", "").strip()
     supplied_token = request.headers.get("x-rahgo-bootstrap-token", "")
     if len(configured_token) < 32 or not hmac.compare_digest(configured_token, supplied_token):
+        db.add(AdminAuthAttempt(ip_hash=ip_hash, email_hash=email_hash, succeeded=False))
+        db.commit()
         raise HTTPException(status_code=404, detail="Bootstrap is unavailable.")
+
+    # Serialize first-admin creation on PostgreSQL so two simultaneous requests
+    # cannot both observe an empty administrator table and provision accounts.
+    if db.bind is not None and db.bind.dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(:lock_key)"), {"lock_key": 0x524148474F})
     existing_admins = db.scalar(select(func.count()).select_from(AdminUser)) or 0
     if existing_admins:
+        db.add(AdminAuthAttempt(ip_hash=ip_hash, email_hash=email_hash, succeeded=False))
+        db.commit()
         raise HTTPException(status_code=409, detail="Administrator bootstrap has already been completed.")
+
     password = payload.password
     if len(password) < 12 or not any(ch.islower() for ch in password) or not any(ch.isupper() for ch in password) or not any(ch.isdigit() for ch in password):
+        db.add(AdminAuthAttempt(ip_hash=ip_hash, email_hash=email_hash, succeeded=False))
+        db.commit()
         raise HTTPException(status_code=422, detail="Password must be at least 12 characters and include upper-case, lower-case and numeric characters.")
-    email = str(payload.email).strip().lower()
     if db.scalar(select(User.id).where(User.email == email)):
+        db.add(AdminAuthAttempt(ip_hash=ip_hash, email_hash=email_hash, succeeded=False))
+        db.commit()
         raise HTTPException(status_code=409, detail="This email address already belongs to an account.")
 
     user = User(
@@ -228,6 +246,7 @@ def bootstrap_first_admin(payload: AdminBootstrapRequest, request: Request, db: 
         action="admin.bootstrap", resource_type="admin_user",
         resource_id=admin.id, metadata_json={"role": "SUPER_ADMIN", "mfa_required_before_admin_actions": True},
     ))
+    db.add(AdminAuthAttempt(ip_hash=ip_hash, email_hash=email_hash, succeeded=True))
     try:
         db.commit()
     except Exception:
@@ -311,7 +330,8 @@ def logout(
         if session:
             session.revoked_at = _now()
             db.commit()
-    response.delete_cookie(ADMIN_COOKIE, path="/", httponly=True, secure=True, samesite="strict")
+    secure, same_site = cookie_security_settings()
+    response.delete_cookie(ADMIN_COOKIE, path="/", httponly=True, secure=secure, samesite=same_site)
     return {"message": "Administrator session closed."}
 
 
