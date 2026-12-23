@@ -240,7 +240,9 @@ def bootstrap_first_admin(payload: AdminBootstrapRequest, request: Request, db: 
         "mfa_enabled": False,
         "next_step": "Sign in once, enroll an authenticator using /api/v1/admin/auth/mfa/enroll, confirm the TOTP code, then remove RAHGO_ADMIN_BOOTSTRAP_TOKEN from the server environment.",
     }
-\n\n@router.post("/login")
+
+
+@router.post("/login")
 def login(payload: AdminLoginRequest, request: Request, response: Response, db: Session = Depends(get_db)):
     _check_origin(request)
     email = payload.email.strip().lower()
