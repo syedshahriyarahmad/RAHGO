@@ -78,6 +78,57 @@ function apiUrl(path: string) {
   return base ? base + path : "";
 }
 
+
+type CatalogOpportunity = {
+  id: string; slug: string; title: string; kind: string; provider_name: string;
+  country_code: string | null; location_text: string | null; description: string;
+  eligibility_summary: string | null; benefits: string[]; deadline: string | null;
+  deadline_timezone: string | null; official_url: string; source_url: string;
+  verification_status: string; publication_status: string; last_checked_at: string | null;
+};
+
+function supabaseCatalogConfig() {
+  return {
+    base: (process.env.NEXT_PUBLIC_SUPABASE_URL || "").replace(/\/$/, ""),
+    key: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || ""
+  };
+}
+
+function mapCatalogOpportunity(row: CatalogOpportunity): Opportunity {
+  return {
+    id: row.id, slug: row.slug, title: row.title, kind: row.kind,
+    provider_name: row.provider_name, country_code: row.country_code,
+    city: row.location_text, description: row.description,
+    benefits: row.benefits || [], deadline: row.deadline,
+    deadline_timezone: row.deadline_timezone, official_url: row.official_url,
+    original_source_url: row.source_url, verification_status: row.verification_status,
+    status: row.publication_status
+  };
+}
+
+async function fetchSupabaseCatalog(params: URLSearchParams, signal: AbortSignal): Promise<PageResponse<Opportunity>> {
+  const { base, key } = supabaseCatalogConfig();
+  if (!base || !key) throw new Error("Neither the RAHGO API nor its public catalog connection is configured.");
+  const kind = params.get("kind");
+  if (!kind) throw new Error("The fallback catalog requires a category filter.");
+  const query = new URLSearchParams({
+    select: "id,slug,title,kind,provider_name,country_code,location_text,description,eligibility_summary,benefits,deadline,deadline_timezone,official_url,source_url,verification_status,publication_status,last_checked_at",
+    kind: "eq." + kind,
+    order: "deadline.asc.nullslast"
+  });
+  const country = params.get("country");
+  if (country) query.set("country_code", "eq." + country.toUpperCase());
+  const excludedCountry = params.get("exclude_country");
+  if (excludedCountry) query.set("country_code", "neq." + excludedCountry.toUpperCase());
+  const response = await fetch(base + "/rest/v1/catalog_public_discovery?" + query.toString(), {
+    headers: { apikey: key, Authorization: "Bearer " + key, Accept: "application/json" },
+    cache: "no-store", signal
+  });
+  if (!response.ok) throw new Error("The public opportunity catalog returned HTTP " + response.status + ".");
+  const rows = await response.json() as CatalogOpportunity[];
+  return { items: rows.map(mapCatalogOpportunity), total: rows.length, page: 1, page_size: rows.length };
+}
+
 function prettyDate(value?: string | null, zone?: string | null) {
   if (!value) return "No deadline published";
   const date = new Date(value);
@@ -145,22 +196,35 @@ export function OpportunityFeed({ endpoint, label = "opportunities" }: { endpoin
   const url = useMemo(() => apiUrl(endpoint), [endpoint]);
 
   useEffect(() => {
-    if (!url) { setState("missing-config"); return; }
     const controller = new AbortController();
-    setState("loading");
-    fetch(url, { headers: { Accept: "application/json" }, signal: controller.signal, cache: "no-store" })
-      .then(async response => {
-        if (!response.ok) throw new Error(response.status === 503 ? "The RAHGO database is not connected." : "The opportunity service returned HTTP " + response.status + ".");
-        return response.json() as Promise<PageResponse<Opportunity>>;
-      })
-      .then(result => { setData(result); setState("ready"); setError(""); })
-      .catch((reason: unknown) => {
-        if (reason instanceof Error && reason.name === "AbortError") return;
-        setError(reason instanceof Error ? reason.message : "Could not load records.");
+    const load = async () => {
+      const params = new URLSearchParams(endpoint.split("?")[1] || "");
+      let apiError: unknown = null;
+      if (url) {
+        try {
+          const response = await fetch(url, { headers: { Accept: "application/json" }, signal: controller.signal, cache: "no-store" });
+          if (!response.ok) throw new Error(response.status === 503 ? "The RAHGO database is not connected." : "The opportunity service returned HTTP " + response.status + ".");
+          const result = await response.json() as PageResponse<Opportunity>;
+          setData(result); setState("ready"); setError(""); return;
+        } catch (reason) {
+          if (reason instanceof Error && reason.name === "AbortError") return;
+          apiError = reason;
+        }
+      }
+      try {
+        const result = await fetchSupabaseCatalog(params, controller.signal);
+        setData(result); setState("ready"); setError("");
+      } catch (fallbackError) {
+        if (fallbackError instanceof Error && fallbackError.name === "AbortError") return;
+        const message = fallbackError instanceof Error ? fallbackError.message : "Could not load the live catalog.";
+        setError(apiError instanceof Error ? message + " API: " + apiError.message : message);
         setState("error");
-      });
+      }
+    };
+    setState("loading");
+    void load();
     return () => controller.abort();
-  }, [url]);
+  }, [url, endpoint]);
 
   if (state === "checking" || state === "loading") return <div className="rahgo-feed-message"><RefreshCw size={17} className="rahgo-feed-spin"/> Connecting to the RAHGO opportunity database…</div>;
   if (state === "missing-config") return <div className="rahgo-feed-message"><CircleAlert size={18}/><div><strong>Live data service is not connected.</strong><p>Real {label} will appear here after the FastAPI service and PostgreSQL database are deployed and configured. No sample listings are displayed.</p></div></div>;
@@ -174,7 +238,7 @@ export function OpportunityFeed({ endpoint, label = "opportunities" }: { endpoin
         <article className="rahgo-live-card" key={item.id}>
           <div className="rahgo-live-card-icon"><GraduationCap size={20}/></div>
           <div className="rahgo-live-card-body">
-            <div className="rahgo-live-card-meta"><span>{item.subcategory || item.kind}</span>{item.verification_status === "verified" && <span className="rahgo-live-verified">Evidence checked</span>}</div>
+            <div className="rahgo-live-card-meta"><span>{item.subcategory || item.kind}</span>{item.verification_status === "verified" && <span className="rahgo-live-verified">Evidence checked</span>}{item.status === "pending_review" && <span className="rahgo-review-status">Discovery · pending review</span>}</div>
             <h3><Link href={"/opportunity/" + item.slug}>{item.title}</Link></h3>
             {item.provider_name && <div className="rahgo-live-provider">Provider: {item.provider_name}</div>}
             <div className="rahgo-live-facts">
