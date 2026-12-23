@@ -43,7 +43,9 @@ def build_admin_api():
         application_fee_status="unknown",compensation_status="unknown",
     )
     db.add(opportunity);db.commit()
-    app.dependency_overrides[get_db]=lambda: iter([db])
+    def override_db():
+        yield db
+    app.dependency_overrides[get_db]=override_db
     app.dependency_overrides[current_admin]=lambda: admin
     return TestClient(app,base_url="https://rahgo.test"),db,admin,opportunity
 
