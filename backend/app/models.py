@@ -326,6 +326,7 @@ class AgentTask(TimestampMixin, Base):
     source_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("sources.id", ondelete="SET NULL"))
     task_type: Mapped[str] = mapped_column(String(80), nullable=False)
     status: Mapped[str] = mapped_column(String(30), default="queued", nullable=False)
+    attempt_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     input_payload: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     output_payload: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     error_summary: Mapped[str | None] = mapped_column(Text)
