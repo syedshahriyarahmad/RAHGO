@@ -10,7 +10,7 @@ type Overview={users_total:number;users_active:number;users_pending_email:number
 type Row={id:string;title?:string;name?:string;slug?:string;kind?:string;publication_status?:string;verification_status?:string;approval_status?:string;permission_status?:string;official_domain?:string;canonical_url?:string;url?:string;domain?:string;country_code?:string|null;website_url?:string|null;ip_address?:string|null;action?:string;actor_type?:string;resource_type?:string;email?:string;full_name?:string;account_status?:string;verification_status_org?:string;created_at?:string;source_name?:string;summary?:string|null;status?:string;published_at_raw?:string|null;review_reason?:string|null;duplicate_of_opportunity_id?:string|null};
 type Review={opportunity:{id:string;title:string;kind:string;description?:string;official_url:string;original_source_url:string;deadline?:string;publication_status:string;verification_status:string;quality_flags:string[]};source?:{id:string;name:string;canonical_url:string;approval_status:string;permission_status:string;domain:string}|null;evidence:{id:string;field_name:string;checked_value?:string;evidence_url:string;result:string;review_notes?:string}[];reviews:unknown[]};
 
-const tabs=["Overview","Opportunity queue","Discovery candidates","Sources","Organizations","Users","Audit logs","Platform"] as const;
+const tabs=["Overview","Opportunity queue","Published","Discovery candidates","Sources","Organizations","Users","Audit logs","Platform"] as const;
 type Tab=(typeof tabs)[number];
 
 export function AdminWorkspace(){
@@ -21,6 +21,10 @@ export function AdminWorkspace(){
   const [tab,setTab]=useState<Tab>("Overview");
   const [rows,setRows]=useState<Row[]>([]);
   const [review,setReview]=useState<Review|null>(null);
+  const [editMode,setEditMode]=useState(false);
+  const [editTitle,setEditTitle]=useState("");
+  const [editDescription,setEditDescription]=useState("");
+  const [editDeadline,setEditDeadline]=useState("");
   const [activeId,setActiveId]=useState("");
   const [activeCandidateId,setActiveCandidateId]=useState("");
   const [candidateKind,setCandidateKind]=useState("scholarship");
@@ -64,7 +68,7 @@ export function AdminWorkspace(){
   const loadRows=useCallback(async(selected:Tab)=>{
     setBusy(true);setError("");setRows([]);setReview(null);
     try{
-      const paths:Record<Tab,string>={"Overview":"/api/v1/admin/overview","Opportunity queue":"/api/v1/admin/opportunities?status=pending_review","Discovery candidates":"/api/v1/admin/discoveries?status=pending_review","Sources":"/api/v1/admin/sources?status=pending_review","Organizations":"/api/v1/admin/organizations?status=pending","Users":"/api/v1/admin/users","Audit logs":"/api/v1/admin/audit-logs","Platform":"/api/v1/admin/pages"};
+      const paths:Record<Tab,string>={"Overview":"/api/v1/admin/overview","Opportunity queue":"/api/v1/admin/opportunities?status=pending_review","Published":"/api/v1/admin/opportunities?status=published","Discovery candidates":"/api/v1/admin/discoveries?status=pending_review","Sources":"/api/v1/admin/sources?status=pending_review","Organizations":"/api/v1/admin/organizations?status=pending","Users":"/api/v1/admin/users","Audit logs":"/api/v1/admin/audit-logs","Platform":"/api/v1/admin/pages"};
       const data=await request(paths[selected]);
       setRows(data.items||[]);
     }catch(e){setError(e instanceof Error?e.message:"Could not load records.");}
@@ -76,8 +80,35 @@ export function AdminWorkspace(){
 
   const openReview=async(id:string)=>{
     setActiveId(id);setReview(null);setError("");
-    try{setReview(await request("/api/v1/admin/opportunities/"+id+"/review"));}
+    try{const result=await request("/api/v1/admin/opportunities/"+id+"/review");setReview(result);setEditTitle(result.opportunity.title||"");setEditDescription(result.opportunity.description||"");setEditDeadline(result.opportunity.deadline?new Date(result.opportunity.deadline).toISOString().slice(0,16):"");setEditMode(false);}
     catch(e){setError(e instanceof Error?e.message:"Review detail failed.");}
+  };
+
+
+  const saveOpportunityEdit=async()=>{
+    if(!activeId||!editTitle.trim()){setError("Opportunity title is required.");return;}
+    setBusy(true);setError("");setNotice("");
+    try{
+      const payload:Record<string,unknown>={title:editTitle.trim(),description:editDescription||null};
+      if(editDeadline)payload.deadline=new Date(editDeadline).toISOString();
+      else payload.deadline=null;
+      await request("/api/v1/admin/opportunities/"+activeId,{method:"PATCH",body:JSON.stringify(payload)});
+      setNotice("Opportunity updated and returned to review. Its previous verification has been invalidated; record fresh evidence before republishing.");
+      setEditMode(false);setReview(null);setActiveId("");await loadRows(tab);await refresh();
+    }catch(e){setError(e instanceof Error?e.message:"Could not update opportunity.");}
+    finally{setBusy(false);}
+  };
+
+  const archiveOpportunity=async()=>{
+    if(!activeId)return;
+    if(!window.confirm("Archive this opportunity? It will be removed from the public catalogue and search index."))return;
+    setBusy(true);setError("");setNotice("");
+    try{
+      await request("/api/v1/admin/opportunities/"+activeId+"/archive",{method:"POST"});
+      setNotice("Opportunity archived and search-index removal queued.");
+      setReview(null);setActiveId("");await loadRows(tab);await refresh();
+    }catch(e){setError(e instanceof Error?e.message:"Could not archive opportunity.");}
+    finally{setBusy(false);}
   };
 
   const submitEvidence=async()=>{
@@ -202,7 +233,7 @@ export function AdminWorkspace(){
     <aside className="rahgo-admin-sidebar">
       <a className="rahgo-admin-brand" href="/"><span>R</span><div><strong>RAHGO</strong><small>ADMIN CONSOLE</small></div></a>
       <div className="rahgo-admin-sidebar-label">WORKSPACE</div>
-      {tabs.map((item,index)=><button key={item} className={tab===item?"active":""} onClick={()=>{setTab(item);setReview(null);}}><span>{[<Activity size={16}/>,<ClipboardList size={16}/>,<Search size={16}/>,<FileCheck2 size={16}/>,<Building2 size={16}/>,<Users size={16}/>,<ShieldCheck size={16}/>,<Wallet size={16}/>][index]}</span>{item}</button>)}
+      {tabs.map((item,index)=><button key={item} className={tab===item?"active":""} onClick={()=>{setTab(item);setReview(null);}}><span>{[<Activity size={16}/>,<ClipboardList size={16}/>,<BadgeCheck size={16}/>,<Search size={16}/>,<FileCheck2 size={16}/>,<Building2 size={16}/>,<Users size={16}/>,<ShieldCheck size={16}/>,<Wallet size={16}/>][index]}</span>{item}</button>)}
       <div className="rahgo-admin-sidebar-bottom"><small>{profile.name}</small><small>{profile.roles.join(", ")||"Admin"}</small><button onClick={logout}><LogOut size={14}/> Sign out</button></div>
     </aside>
     <main className="rahgo-admin-main">
@@ -214,9 +245,11 @@ export function AdminWorkspace(){
       {tab==="Overview"&&overview&&<div className="rahgo-admin-stats">
         {Object.entries({"Total users":overview.users_total,"Active users":overview.users_active,"Unverified email":overview.users_pending_email,"All opportunities":overview.opportunities_total,"Pending review":overview.opportunities_pending,"Published":overview.opportunities_published,"Expired":overview.opportunities_expired,"Source records":overview.sources_total,"Sources pending":overview.sources_pending,"Organizations":overview.organizations_total,"Organizations pending":overview.organizations_pending}).map(([label,value])=><article key={label}><span>{label}</span><strong>{value.toLocaleString()}</strong></article>)}
       </div>}
-      {tab==="Opportunity queue"&&<div className="rahgo-admin-queue-layout"><section className="rahgo-admin-card"><div className="rahgo-admin-card-head"><h2>Pending opportunities</h2><span>{rows.length} loaded</span></div>{busy?<p>Loading queue…</p>:rows.length===0?<p>No pending opportunities currently.</p>:rows.map(row=><button className={"rahgo-admin-queue-row "+(activeId===row.id?"selected":"")} key={row.id} onClick={()=>void openReview(row.id)}><span><strong>{row.title}</strong><small>{row.kind} · {row.slug}</small></span><span className="rahgo-admin-pending-label">{row.publication_status}</span></button>)}</section>
+      {(tab==="Opportunity queue"||tab==="Published")&&<div className="rahgo-admin-queue-layout"><section className="rahgo-admin-card"><div className="rahgo-admin-card-head"><h2>{tab==="Published"?"Published opportunities":"Pending opportunities"}</h2><span>{rows.length} loaded</span></div>{busy?<p>Loading queue…</p>:rows.length===0?<p>tab==="Published"?"No published opportunities currently.":"No pending opportunities currently."</p>:rows.map(row=><button className={"rahgo-admin-queue-row "+(activeId===row.id?"selected":"")} key={row.id} onClick={()=>void openReview(row.id)}><span><strong>{row.title}</strong><small>{row.kind} · {row.slug}</small></span><span className="rahgo-admin-pending-label">{row.publication_status}</span></button>)}</section>
         <section className="rahgo-admin-card">{!review?<div className="rahgo-admin-empty-review"><FileCheck2 size={24}/><strong>Select an opportunity to review</strong><p>Review its source, evidence and quality flags.</p></div>:<>
           <div className="rahgo-admin-card-head"><h2>{review.opportunity.title}</h2><span>{review.opportunity.kind}</span></div>
+          {tab==="Published"&&<div className="rahgo-admin-published-tools"><button onClick={()=>setEditMode(v=>!v)} disabled={busy}>Edit listing</button><button className="danger" onClick={archiveOpportunity} disabled={busy||!profile.mfa_enabled}>Archive</button></div>}
+          {editMode&&<div className="rahgo-admin-evidence-form"><strong>Edit opportunity details</strong><label>Title<input value={editTitle} onChange={e=>setEditTitle(e.target.value)}/></label><label>Description<textarea rows={5} value={editDescription} onChange={e=>setEditDescription(e.target.value)}/></label><label>Deadline<input type="datetime-local" value={editDeadline} onChange={e=>setEditDeadline(e.target.value)}/></label><div className="rahgo-admin-review-actions"><button onClick={()=>setEditMode(false)} disabled={busy}>Cancel</button><button className="primary" onClick={saveOpportunityEdit} disabled={busy||!profile.mfa_enabled}>Save correction and send to review</button></div><small>Saving any correction clears the previous verification and returns the listing to pending review.</small></div>}
           <p>{review.opportunity.description||"No description submitted."}</p>
           <div className="rahgo-admin-source-links"><a href={review.opportunity.official_url} target="_blank" rel="noreferrer">Official page <ExternalLink size={12}/></a><a href={review.opportunity.original_source_url} target="_blank" rel="noreferrer">Original source <ExternalLink size={12}/></a></div>
           <h3>Evidence checks</h3>
@@ -227,7 +260,7 @@ export function AdminWorkspace(){
             <label>Value checked<input value={evidenceValue} onChange={e=>setEvidenceValue(e.target.value)} placeholder="Exact value confirmed"/></label>
             <label>Review note<input value={evidenceNote} onChange={e=>setEvidenceNote(e.target.value)} placeholder="Why this evidence confirms the field"/></label>
           </div><button onClick={submitEvidence} disabled={busy}>Record confirmed evidence</button></div>
-          <div className="rahgo-admin-review-actions"><button className="danger" onClick={reject} disabled={busy}><XCircle size={14}/> Reject</button><button className="primary" onClick={publish} disabled={busy||!profile.mfa_enabled}><BadgeCheck size={14}/> Approve and publish</button></div>
+          {tab==="Opportunity queue"&&<div className="rahgo-admin-review-actions"><button className="danger" onClick={reject} disabled={busy}><XCircle size={14}/> Reject</button><button className="primary" onClick={publish} disabled={busy||!profile.mfa_enabled}><BadgeCheck size={14}/> Approve and publish</button></div>}
         </>}</section></div>}
 
       {tab==="Discovery candidates"&&<div className="rahgo-admin-queue-layout">
