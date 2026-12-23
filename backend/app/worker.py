@@ -5,10 +5,10 @@ import asyncio
 from datetime import datetime, timezone
 import hashlib
 import secrets
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit, urlunsplit
 
 from celery import Celery
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 
 from app.database import get_session_factory
 from app.integrations.source_connectors import PublicSourceConnector, SourceConnectorError
@@ -16,7 +16,7 @@ from app.integrations.search_index import MeiliSearchAdapter, SearchIndexError
 from app.integrations.document_scanner import DocumentScanError, InfectedDocument, ScannerNotConfigured, scan_with_clamav, validate_document_bytes
 from app.storage import StorageNotConfigured, StorageOperationError, read_object
 from app.services.auth import _send_email, hash_secret
-from app.models import AgentRun, AgentTask, ApplicationDocument, BackgroundJobLog, Opportunity, Source, NewsletterCampaign, NewsletterSubscriber, SystemSetting
+from app.models import AgentRun, AgentTask, ApplicationDocument, BackgroundJobLog, Opportunity, Source, NewsletterCampaign, NewsletterSubscriber, SystemSetting, SourceDiscoveryCandidate
 
 import os
 
@@ -60,12 +60,12 @@ def collect_approved_rss_sources() -> dict:
     """Collect approved RSS source entries into private AgentTask outputs only."""
     factory = get_session_factory()
     connector = PublicSourceConnector()
-    summary = {"sources_checked": 0, "entries_found": 0, "failures": 0}
+    summary = {"sources_checked": 0, "entries_found": 0, "candidates_added": 0, "duplicates_flagged": 0, "failures": 0}
     with factory() as db:
         discovery_setting = db.get(SystemSetting, "agent-control:discovery")
         discovery_status = discovery_setting.value.get("status", "paused") if discovery_setting and isinstance(discovery_setting.value, dict) else "paused"
         if discovery_status != "running":
-            return {"sources_checked": 0, "entries_found": 0, "failures": 0, "skipped": True, "reason": "Discovery agent is paused."}
+            return {"sources_checked": 0, "entries_found": 0, "candidates_added": 0, "duplicates_flagged": 0, "failures": 0, "skipped": True, "reason": "Discovery agent is paused."}
         sources = db.scalars(select(Source).where(
             Source.approval_status == "approved",
             Source.permission_status == "approved",
@@ -87,27 +87,75 @@ def collect_approved_rss_sources() -> dict:
             started = datetime.now(timezone.utc)
             try:
                 entries = asyncio.run(connector.fetch_rss(source))
-                private_candidates = [
-                    {
-                        "title": entry.title,
-                        "url": entry.url,
-                        "summary": entry.summary,
-                        "published_at": entry.published_at,
-                        "source_url": entry.source_url,
-                        "discovered_at": started.isoformat(),
-                    }
-                    for entry in entries[:100]
-                ]
+                private_candidates = []
+                newly_added = 0
+                duplicates_flagged = 0
+                now = datetime.now(timezone.utc)
+                for entry in entries[:100]:
+                    parsed = urlsplit(entry.url)
+                    canonical_url = urlunsplit((
+                        parsed.scheme.lower(),
+                        (parsed.hostname or "").lower() + ((":" + str(parsed.port)) if parsed.port else ""),
+                        parsed.path.rstrip("/") or "/",
+                        parsed.query,
+                        "",
+                    ))
+                    normalized_title = " ".join(entry.title.lower().split())[:320]
+                    existing_candidate = db.scalar(select(SourceDiscoveryCandidate).where(
+                        SourceDiscoveryCandidate.canonical_url == canonical_url
+                    ))
+                    if existing_candidate is not None:
+                        existing_candidate.last_seen_at = now
+                        continue
+
+                    duplicate = db.scalar(select(Opportunity).where(or_(
+                        Opportunity.official_url == canonical_url,
+                        Opportunity.original_source_url == canonical_url,
+                        func.lower(Opportunity.title) == normalized_title,
+                    )).limit(1))
+                    candidate = SourceDiscoveryCandidate(
+                        source_id=source.id,
+                        agent_task_id=task.id,
+                        title=entry.title[:320],
+                        normalized_title=normalized_title,
+                        canonical_url=canonical_url,
+                        summary=(entry.summary or "")[:12000] or None,
+                        published_at_raw=(entry.published_at or "")[:180] or None,
+                        discovered_at=now,
+                        last_seen_at=now,
+                        status="duplicate" if duplicate else "pending_review",
+                        duplicate_of_opportunity_id=duplicate.id if duplicate else None,
+                        review_reason="Matched existing opportunity by official URL or exact normalized title." if duplicate else None,
+                    )
+                    db.add(candidate)
+                    db.flush()
+                    private_candidates.append({
+                        "candidate_id": str(candidate.id),
+                        "title": candidate.title,
+                        "url": candidate.canonical_url,
+                        "summary": candidate.summary,
+                        "published_at": candidate.published_at_raw,
+                        "status": candidate.status,
+                    })
+                    if duplicate:
+                        duplicates_flagged += 1
+                    else:
+                        newly_added += 1
+
                 task.status = "completed"
                 task.output_payload = {
                     "candidate_count": len(private_candidates),
+                    "new_candidates": newly_added,
+                    "duplicates_flagged": duplicates_flagged,
                     "candidates": private_candidates,
                     "publication_status": "pending_human_review",
                 }
                 source.health_status = "healthy"
-                source.last_success_at = datetime.now(timezone.utc)
-                source.last_checked_at = datetime.now(timezone.utc)
-                summary["entries_found"] += len(private_candidates)
+                source.last_success_at = now
+                source.last_checked_at = now
+                summary["entries_found"] += len(entries[:100])
+                summary["candidates_added"] += newly_added
+                summary["duplicates_flagged"] += duplicates_flagged
             except SourceConnectorError as exc:
                 task.status = "failed"
                 task.error_summary = str(exc)[:1000]
