@@ -5,6 +5,7 @@ import { ArrowRight, ShieldCheck, Search, Building2, ClipboardCheck, FileSearch 
 import { OpportunityFeed, ProgrammeFeed, UniversityDirectoryFeed, UniversityDetailFeed, OpportunityDetailFeed, CountryInfoFeed } from "@/components/opportunity-feed";
 import { AuthForms } from "@/components/auth-forms";
 import { NewsletterTokenAction } from "@/components/newsletter-token-action";
+import { CmsPageFeed } from "@/components/cms-page-feed";
 import { studyDestinations, opportunityModules } from "@/config/platform-catalog";
 
 type Card = { title: string; description: string; href?: string; status?: string };
@@ -624,6 +625,10 @@ export default async function RoutedPage({
 
           {path === "newsletter/confirm" && <section className="route-section"><NewsletterTokenAction mode="confirm" token={readParam(queryValues.token)} /></section>}
           {path === "newsletter/unsubscribe" && <section className="route-section"><NewsletterTokenAction mode="unsubscribe" token={readParam(queryValues.token)} /></section>}
+
+          {info.section === "content" && path !== "newsletter/confirm" && path !== "newsletter/unsubscribe" && (
+            <section className="route-section"><CmsPageFeed slug={path} title={info.title} summary={info.description} isPolicy={["privacy","terms","cookies","refund-policy","verification-policy","advertising-policy"].includes(path)}/></section>
+          )}
 
           {info.section === "content" && !info.notice && (
             <section className="route-section">
