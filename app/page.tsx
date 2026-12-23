@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { NewsletterSignup } from "@/components/newsletter-signup";
 import { useState } from "react";
 import {
   ArrowRight, ArrowUpRight, Search, GraduationCap, BriefcaseBusiness, Laptop,
