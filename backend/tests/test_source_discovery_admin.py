@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from uuid import UUID
+
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
@@ -94,7 +96,7 @@ def test_admin_converts_candidate_to_private_unverified_opportunity_draft():
         })
         assert response.status_code==201,response.json()
         body=response.json()
-        opportunity=db.get(Opportunity,body["opportunity_id"])
+        opportunity=db.get(Opportunity,UUID(body["opportunity_id"]))
         assert opportunity is not None
         assert opportunity.title=="Fully funded research scholarship"
         assert opportunity.official_url==candidate.canonical_url
