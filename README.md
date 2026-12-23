@@ -62,29 +62,21 @@ A successful CI run checks the source tree. It does not provision production inf
 
 ## Production status and required connections
 
-Production website: https://rahgo.vercel.app
+Production website domain: https://rahgo.vercel.app
 
-The Vercel project currently has no environment variables and is not linked to this GitHub repository. Therefore the public frontend is not connected to the FastAPI backend, and Git pushes do not automatically deploy the website.
+Current infrastructure status (23 December 2026):
 
-## $0 hosting strategy
+- GitHub repository: private, branch `main`.
+- Frontend: Vercel Hobby project `rahgo`; the last observed production deployment failed on an older commit because `components/cms-page-feed.tsx` was missing at that commit. The component has since been added to the repository. A newer deployment must pass before the public site can be called healthy.
+- Backend: separate Vercel project `rahgo-api`, root directory `backend`; its latest observed production deployment reached READY. This does not prove database-backed endpoints are healthy.
+- Database: Supabase Free project `rahgo` in Mumbai is active and healthy. The public catalog has three approved and verified opportunity records at the time of the last database check.
+- Frontend environment: Supabase project URL, publishable key and FastAPI base URL are configured for Production, Preview and Development. Public catalog access is restricted to approved/verified records through the public discovery view and database grants.
+- Backend environment: CORS origin, public app URL and AI-off switch are configured. `DATABASE_URL` and the admin JWT secret are still missing. The FastAPI service therefore cannot yet provide database-backed account, admin, organization or private-workspace functionality.
+- Email, private document storage, malware scanning, scheduled ingestion and paid services are not connected. AI execution remains disabled to preserve the $0 budget.
 
-The current target is a strict $0/month deployment. No paid resource or metered overage may be enabled without separate approval.
+The homepage now requests approved scholarships and internships from the FastAPI API and falls back to the restricted Supabase public catalog when the API cannot serve the feed. This public-feed fallback does not replace the missing backend database connection and does not enable login, registration, saved items, applications or admin workflows.
 
-- Web frontend: existing Vercel Hobby project.
-- API: planned separate Vercel Hobby project using the FastAPI Python runtime and the `backend` repository root.
-- PostgreSQL: planned Neon Free database (quota-limited; compute suspends if monthly free limits are exhausted).
-- Private document storage: planned Cloudflare R2 Standard free allowance (10 GB-month, 1 million Class A and 10 million Class B operations monthly).
-- Search: PostgreSQL full-text search first; no paid/always-on Meilisearch host.
-- Scheduled refresh: bounded GitHub Actions schedule or secured Vercel Cron route; no always-running Celery worker on Vercel.
-- Email, private storage, database and API are not connected until their provider accounts, secrets and live tests are complete.
-
-See [docs/FREE_HOSTING_AND_LIVE_DATA.md](docs/FREE_HOSTING_AND_LIVE_DATA.md) for exact limits, setup gates and data-source rules.
-
-The current Vercel project has no environment variables and is not linked to this GitHub repository. The API, database, email, private storage, search index, workers and live opportunity feeds are not yet connected. Do not describe the public frontend as the complete platform.
-
-Do not commit real credentials, put secrets in NEXT_PUBLIC_* variables, publish unverified opportunity data, or enable any resource that can generate charges.
-
-Do not commit real credentials, put secrets in NEXT_PUBLIC_* variables, or publish unverified opportunity data.
+Never commit real credentials, place secrets in `NEXT_PUBLIC_*` variables, publish pending/unverified records, or enable a resource that can generate charges. A deployment marked READY is not equivalent to a fully connected production platform.
 
 ## Product rules
 
