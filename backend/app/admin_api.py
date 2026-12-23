@@ -13,14 +13,14 @@ from .database import get_db
 from .models import (
     AdminUser, AuditLog, Country, Opportunity, Organization, University,
     OrganizationVerification, PublishingReview, Source, User,
-    VerificationRecord, AgentTask, AgentRun, SystemSetting,
+    VerificationRecord, AgentTask, AgentRun, SystemSetting, SourceDiscoveryCandidate,
 )
 from .schemas import PublicOpportunity
 from .services.publishing import PublishingRejected, approve_and_publish
 from .admin_schemas import (
     AdminOpportunityCreate, AdminOpportunityUpdate, AdminRejectRequest, FieldEvidenceReviewRequest, OrganizationReviewRequest,
     SourceApprovalRequest, SourceCreateRequest, SourceUpdateRequest,
-    UserStatusRequest,
+    UserStatusRequest, DiscoveredCandidateDraftRequest,
 )
 
 router = APIRouter(prefix="/api/v1/admin", tags=["admin-management"])
@@ -802,3 +802,141 @@ def retry_agent_task(
     _audit(db, admin, "agent.task.retry", "agent_task", task.id, request, {"agent_id":task.agent_id,"attempt_count":task.attempt_count})
     db.commit()
     return {"id":str(task.id),"status":task.status,"attempt_count":task.attempt_count}
+
+
+@router.get("/discoveries")
+def list_source_discoveries(
+    status: str | None = "pending_review",
+    limit: int = Query(default=100, ge=1, le=300),
+    admin: AdminUser = Depends(require_permission("agents.read")),
+    db: Session = Depends(get_db),
+):
+    query = select(SourceDiscoveryCandidate, Source).join(
+        Source, SourceDiscoveryCandidate.source_id == Source.id
+    )
+    if status and status != "all":
+        query = query.where(SourceDiscoveryCandidate.status == status)
+    rows = db.execute(query.order_by(SourceDiscoveryCandidate.last_seen_at.desc()).limit(limit)).all()
+    return {"items": [{
+        "id": str(candidate.id),
+        "source_id": str(source.id),
+        "source_name": source.name,
+        "source_domain": source.domain,
+        "title": candidate.title,
+        "url": candidate.canonical_url,
+        "summary": candidate.summary,
+        "published_at_raw": candidate.published_at_raw,
+        "discovered_at": candidate.discovered_at.isoformat(),
+        "last_seen_at": candidate.last_seen_at.isoformat(),
+        "status": candidate.status,
+        "duplicate_of_opportunity_id": str(candidate.duplicate_of_opportunity_id) if candidate.duplicate_of_opportunity_id else None,
+        "created_opportunity_id": str(candidate.created_opportunity_id) if candidate.created_opportunity_id else None,
+        "review_reason": candidate.review_reason,
+    } for candidate, source in rows]}
+
+
+@router.post("/discoveries/{candidate_id}/create-draft", status_code=201)
+def create_opportunity_draft_from_discovery(
+    candidate_id: UUID,
+    payload: DiscoveredCandidateDraftRequest,
+    request: Request,
+    admin: AdminUser = Depends(require_permission("opportunities.create")),
+    db: Session = Depends(get_db),
+):
+    candidate = db.get(SourceDiscoveryCandidate, candidate_id)
+    if candidate is None:
+        raise HTTPException(status_code=404, detail="Discovery candidate not found.")
+    if candidate.status != "pending_review":
+        raise HTTPException(status_code=409, detail="Only non-duplicate candidates awaiting review can be converted to a draft.")
+    source = db.get(Source, candidate.source_id)
+    if source is None or source.approval_status != "approved" or source.permission_status != "approved":
+        raise HTTPException(status_code=409, detail="Source approval or collection permission is no longer active.")
+    if payload.country_code and db.get(Country, payload.country_code.upper()) is None:
+        raise HTTPException(status_code=422, detail="Country code is not in the country directory.")
+    if payload.deadline and payload.deadline.tzinfo is None:
+        raise HTTPException(status_code=422, detail="Deadline must include a time zone.")
+    application_url = str(payload.application_url) if payload.application_url else None
+    if application_url and not application_url.startswith("https://"):
+        raise HTTPException(status_code=422, detail="Application URL must use HTTPS.")
+
+    from re import sub
+    from uuid import uuid4
+    base_slug = sub(r"[^a-z0-9]+", "-", candidate.title.lower()).strip("-")[:280] or "opportunity"
+    slug = f"{base_slug}-{uuid4().hex[:8]}"
+    opportunity = Opportunity(
+        title=candidate.title,
+        slug=slug,
+        kind=payload.kind,
+        subcategory=payload.subcategory,
+        country_code=payload.country_code.upper() if payload.country_code else None,
+        city=payload.city,
+        description=(payload.description or candidate.summary),
+        degree_level=payload.degree_level,
+        field_of_study=payload.field_of_study,
+        funding_type=payload.funding_type,
+        opening_date=None,
+        deadline=payload.deadline,
+        deadline_timezone=payload.deadline_timezone,
+        official_url=candidate.canonical_url,
+        application_url=application_url,
+        original_source_url=candidate.canonical_url,
+        source_id=source.id,
+        source_type="approved_rss",
+        status="open",
+        verification_status="unverified",
+        publication_status="pending_review",
+        quality_flags=["rss_discovered", "requires_field_verification"],
+        update_history=[{
+            "event":"created_from_discovery_candidate",
+            "at":datetime.now(timezone.utc).isoformat(),
+            "candidate_id":str(candidate.id),
+            "reviewer_admin_id":str(admin.user_id),
+            "reviewer_notes":payload.reviewer_notes,
+        }],
+    )
+    db.add(opportunity)
+    db.flush()
+    db.add(PublishingReview(
+        opportunity_id=opportunity.id,
+        status="pending_review",
+        reviewer_id=admin.user_id,
+        decision=None,
+        decision_reason="RSS candidate converted to private draft. Required fields still need independent evidence checks.",
+    ))
+    candidate.status = "draft_created"
+    candidate.created_opportunity_id = opportunity.id
+    candidate.reviewer_admin_id = admin.user_id
+    candidate.review_reason = payload.reviewer_notes
+    _audit(db,admin,"discovery.candidate.convert","source_discovery_candidate",candidate.id,request,{
+        "opportunity_id":str(opportunity.id),"kind":payload.kind,"source_id":str(source.id)
+    })
+    db.commit()
+    return {
+        "candidate_id":str(candidate.id),
+        "opportunity_id":str(opportunity.id),
+        "slug":opportunity.slug,
+        "publication_status":opportunity.publication_status,
+        "verification_status":opportunity.verification_status,
+        "message":"Private draft created. Complete field-level evidence checks and a separate publication approval before it can appear publicly.",
+    }
+
+
+@router.post("/discoveries/{candidate_id}/reject")
+def reject_source_discovery_candidate(
+    candidate_id: UUID,
+    payload: AdminRejectRequest,
+    request: Request,
+    admin: AdminUser = Depends(require_permission("opportunities.reject")),
+    db: Session = Depends(get_db),
+):
+    candidate = db.get(SourceDiscoveryCandidate, candidate_id)
+    if candidate is None:
+        raise HTTPException(status_code=404, detail="Discovery candidate not found.")
+    if candidate.status in {"draft_created","rejected"}:
+        raise HTTPException(status_code=409, detail="This discovery candidate has already been processed.")
+    candidate.status = "rejected"
+    candidate.reviewer_admin_id = admin.user_id
+    candidate.review_reason = payload.reason
+    _audit(db,admin,"discovery.candidate.reject","source_discovery_candidate",candidate.id,request,{"reason":payload.reason})
+    db.commit()
+    return {"id":str(candidate.id),"status":candidate.status}
