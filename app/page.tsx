@@ -315,6 +315,8 @@ export default function HomePage() {
           </div>
         </section>
 
+        <NewsletterSignup />
+
         {/* 9. Final call to action */}
         <section className="rahgo-final-section">
           <div className="container rahgo-final-panel">
