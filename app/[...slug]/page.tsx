@@ -64,7 +64,7 @@ const staticPages: Record<string, RouteInfo> = {
   accessibility: { title: "Accessibility", kicker: "Inclusive access", description: "RAHGO is being built for keyboard navigation, visible focus, readable contrast, responsive layouts and reduced-motion preferences.", section: "content" },
   about: { title: "About RAHGO", kicker: "Our mission", description: "RAHGO is being designed as a transparent global discovery and career management platform. It helps people find opportunities and continue to the original provider.", section: "content" },
   contact: { title: "Contact RAHGO", kicker: "Get in touch", description: "Contact the RAHGO support team by email, phone or WhatsApp. Choose the channel that works best for you.", section: "content" },
-  help: { title: "Help centre", kicker: "Support", description: "Guidance for searching, checking original sources, saving opportunities and managing an application journey.", section: "content" },
+  help: { title: "Help centre", kicker: "Support", description: "Guidance for searching, checking original sources, saving opportunities and managing an application journey. Contact RAHGO support by email, phone or WhatsApp if you need assistance.", section: "content" },
   faq: { title: "Frequently asked questions", kicker: "Help and guidance", description: "Answers about listings, verification, eligibility, deadlines, accounts and applying through official providers.", section: "content" },
   guides: { title: "Career and application guides", kicker: "Learn", description: "Practical guides for eligibility checks, application preparation, CVs, interviews and opportunity safety.", section: "content" },
   pricing: { title: "Plans and services", kicker: "Transparent pricing", description: "Free discovery is the starting point. Optional user and organization plans will be configurable and will not be activated until payment providers are approved.", section: "content" },
@@ -641,7 +641,7 @@ export default async function RoutedPage({
             </section>
           )}
 
-          {path === "contact" && <section className="route-section"><SupportContactPanel /></section>}
+          {(path === "contact" || path === "help") && <section className="route-section"><SupportContactPanel /></section>}
 
           {path === "newsletter/confirm" && <section className="route-section"><NewsletterTokenAction mode="confirm" token={readParam(queryValues.token)} /></section>}
           {path === "newsletter/unsubscribe" && <section className="route-section"><NewsletterTokenAction mode="unsubscribe" token={readParam(queryValues.token)} /></section>}
