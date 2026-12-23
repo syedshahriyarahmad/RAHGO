@@ -18,7 +18,9 @@ if database_url:
         database_url = database_url.replace("postgres://", "postgresql+psycopg://", 1)
     elif database_url.startswith("postgresql://"):
         database_url = database_url.replace("postgresql://", "postgresql+psycopg://", 1)
-    config.set_main_option("sqlalchemy.url", database_url)
+    # ConfigParser treats '%' as interpolation syntax. Escape it here so
+    # percent-encoded credentials in DATABASE_URL survive unchanged.
+    config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 
 target_metadata = Base.metadata
 
