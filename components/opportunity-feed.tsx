@@ -129,6 +129,24 @@ async function fetchSupabaseCatalog(params: URLSearchParams, signal: AbortSignal
   return { items: rows.map(mapCatalogOpportunity), total: rows.length, page: 1, page_size: rows.length };
 }
 
+
+async function fetchSupabaseCatalogBySlug(slug: string, signal: AbortSignal): Promise<Opportunity | null> {
+  const { base, key } = supabaseCatalogConfig();
+  if (!base || !key) throw new Error("The public opportunity catalog is not configured.");
+  const query = new URLSearchParams({
+    select: "id,slug,title,kind,provider_name,country_code,location_text,description,eligibility_summary,benefits,deadline,deadline_timezone,official_url,source_url,verification_status,publication_status,last_checked_at",
+    slug: "eq." + slug,
+    limit: "1"
+  });
+  const response = await fetch(base + "/rest/v1/catalog_public_discovery?" + query.toString(), {
+    headers: { apikey: key, Authorization: "Bearer " + key, Accept: "application/json" },
+    cache: "no-store", signal
+  });
+  if (!response.ok) throw new Error("The public opportunity catalog returned HTTP " + response.status + ".");
+  const rows = await response.json() as CatalogOpportunity[];
+  return rows[0] ? mapCatalogOpportunity(rows[0]) : null;
+}
+
 function prettyDate(value?: string | null, zone?: string | null) {
   if (!value) return "No deadline published";
   const date = new Date(value);
@@ -233,7 +251,7 @@ export function OpportunityFeed({ endpoint, label = "opportunities" }: { endpoin
 
   return (
     <div className="rahgo-live-feed" aria-live="polite">
-      <div className="rahgo-feed-toolbar"><div className="rahgo-feed-count">{data.total.toLocaleString()} published record{data.total === 1 ? "" : "s"}</div>{selectedIds.length>0&&<div className="rahgo-compare-selection"><span>{selectedIds.length} selected</span>{selectedIds.length>=2&&<Link href={"/compare?"+selectedIds.slice(0,3).map(id=>"ids="+encodeURIComponent(id)).join("&")}>Compare selected <ArrowUpRight size={13}/></Link>}</div>}</div>
+      <div className="rahgo-feed-toolbar"><div className="rahgo-feed-count">{data.total.toLocaleString()} matching record{data.total === 1 ? "" : "s"}</div>{selectedIds.length>0&&<div className="rahgo-compare-selection"><span>{selectedIds.length} selected</span>{selectedIds.length>=2&&<Link href={"/compare?"+selectedIds.slice(0,3).map(id=>"ids="+encodeURIComponent(id)).join("&")}>Compare selected <ArrowUpRight size={13}/></Link>}</div>}</div>
       {data.items.map(item => (
         <article className="rahgo-live-card" key={item.id}>
           <div className="rahgo-live-card-icon"><GraduationCap size={20}/></div>
@@ -393,21 +411,27 @@ export function OpportunityDetailFeed({ slug }: { slug: string }) {
   const [state,setState]=useState<"loading"|"missing"|"ready"|"not-found"|"error">("loading");
   useEffect(()=>{
     const base=(process.env.NEXT_PUBLIC_RAHGO_API_URL||"").replace(/\/$/,"");
-    if(!base){setState("missing");return;}
     const controller=new AbortController();
-    fetch(base+"/api/v1/opportunities/"+encodeURIComponent(slug),{signal:controller.signal,cache:"no-store"})
-      .then(async response=>{
-        if(response.status===404){setState("not-found");return null;}
-        if(!response.ok)throw new Error("Opportunity service returned HTTP "+response.status+".");
-        return response.json();
-      })
-      .then((value)=>{
+    const load=async()=>{
+      if(base){
+        try{
+          const response=await fetch(base+"/api/v1/opportunities/"+encodeURIComponent(slug),{signal:controller.signal,cache:"no-store"});
+          if(response.ok){const value=await response.json();setItem(value);setState("ready");return;}
+          if(response.status===404){setState("not-found");return;}
+        }catch(error){
+          if(error instanceof Error&&error.name==="AbortError")return;
+        }
+      }
+      try{
+        const value=await fetchSupabaseCatalogBySlug(slug,controller.signal);
         if(value){setItem(value);setState("ready");}
-      })
-      .catch((error: unknown)=>{
-        if(error instanceof Error && error.name==="AbortError")return;
+        else setState("not-found");
+      }catch(error){
+        if(error instanceof Error&&error.name==="AbortError")return;
         setState("error");
-      });
+      }
+    };
+    void load();
     return ()=>controller.abort();
   },[slug]);
 
