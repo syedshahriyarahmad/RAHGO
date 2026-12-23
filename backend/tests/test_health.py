@@ -7,6 +7,8 @@ def test_health_reports_missing_database_as_degraded(monkeypatch):
     monkeypatch.delenv("TINYFISH_API_KEY", raising=False)
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("RAHGO_ADMIN_JWT_SECRET", raising=False)
+    monkeypatch.delenv("RAHGO_RATE_LIMIT_SECRET", raising=False)
+    monkeypatch.delenv("RAHGO_TOTP_ENCRYPTION_KEY", raising=False)
 
     response = TestClient(app).get("/api/v1/health")
 
@@ -17,13 +19,18 @@ def test_health_reports_missing_database_as_degraded(monkeypatch):
     assert body["tinyfish_configured"] is False
     assert body["database_configured"] is False
     assert body["database_connected"] is False
+    assert body["schema_ready"] is False
     assert body["admin_auth_configured"] is False
     assert body["ai_execution_enabled"] is False
     assert "DATABASE_URL" in body["reason"]
 
 
-def test_health_reports_configured_database_connection(monkeypatch):
+def test_health_reports_ready_database_and_complete_schema(monkeypatch):
     import app.main as main_module
+
+    class FakeInspector:
+        def get_table_names(self):
+            return list(main_module.Base.metadata.tables.keys())
 
     class FakeConnection:
         def __enter__(self):
@@ -39,11 +46,73 @@ def test_health_reports_configured_database_connection(monkeypatch):
         def connect(self):
             return FakeConnection()
 
-    monkeypatch.setenv("DATABASE_URL","postgresql+psycopg://test:test@localhost/rahgo")
-    monkeypatch.setattr(main_module,"get_engine",lambda:FakeEngine())
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://test:test@localhost/rahgo")
+    monkeypatch.setenv("RAHGO_ADMIN_JWT_SECRET", "x" * 40)
+    monkeypatch.setenv("RAHGO_RATE_LIMIT_SECRET", "y" * 40)
+    monkeypatch.setenv("RAHGO_TOTP_ENCRYPTION_KEY", "z" * 40)
+    monkeypatch.setattr(main_module, "get_engine", lambda: FakeEngine())
+    monkeypatch.setattr(main_module, "inspect", lambda _connection: FakeInspector())
+
     response = TestClient(app).get("/api/v1/health")
     body = response.json()
+
     assert response.status_code == 200
     assert body["status"] == "healthy"
     assert body["database_configured"] is True
     assert body["database_connected"] is True
+    assert body["schema_ready"] is True
+    assert body["missing_table_count"] == 0
+    assert body["admin_security_configured"] is True
+
+
+def test_health_reports_missing_application_tables_as_degraded(monkeypatch):
+    import app.main as main_module
+
+    class FakeInspector:
+        def get_table_names(self):
+            return ["users", "opportunities"]
+
+    class FakeConnection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def execute(self, _statement):
+            return 1
+
+    class FakeEngine:
+        def connect(self):
+            return FakeConnection()
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://test:test@localhost/rahgo")
+    monkeypatch.setenv("RAHGO_ADMIN_JWT_SECRET", "x" * 40)
+    monkeypatch.setenv("RAHGO_RATE_LIMIT_SECRET", "y" * 40)
+    monkeypatch.setenv("RAHGO_TOTP_ENCRYPTION_KEY", "z" * 40)
+    monkeypatch.setattr(main_module, "get_engine", lambda: FakeEngine())
+    monkeypatch.setattr(main_module, "inspect", lambda _connection: FakeInspector())
+
+    response = TestClient(app).get("/api/v1/health")
+    body = response.json()
+
+    assert response.status_code == 200
+    assert body["status"] == "degraded"
+    assert body["database_connected"] is True
+    assert body["schema_ready"] is False
+    assert body["missing_table_count"] > 0
+    assert "schema is incomplete" in body["reason"]
+
+
+def test_admin_bootstrap_header_is_allowed_by_cors():
+    client = TestClient(app)
+    response = client.options(
+        "/api/v1/admin/auth/bootstrap",
+        headers={
+            "Origin": "https://rahgo.vercel.app",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type,x-rahgo-bootstrap-token",
+        },
+    )
+    assert response.status_code == 200
+    assert "x-rahgo-bootstrap-token" in response.headers.get("access-control-allow-headers", "").lower()
