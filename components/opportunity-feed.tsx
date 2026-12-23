@@ -418,7 +418,9 @@ export function OpportunityDetailFeed({ slug }: { slug: string }) {
         try{
           const response=await fetch(base+"/api/v1/opportunities/"+encodeURIComponent(slug),{signal:controller.signal,cache:"no-store"});
           if(response.ok){const value=await response.json();setItem(value);setState("ready");return;}
-          if(response.status===404){\n            // The FastAPI database may not contain this record yet; try the public catalog below.\n          }
+          if(response.status===404){
+            // The FastAPI database may not contain this record yet; try the public catalog below.
+          }
         }catch(error){
           if(error instanceof Error&&error.name==="AbortError")return;
         }
@@ -449,7 +451,8 @@ export function OpportunityDetailFeed({ slug }: { slug: string }) {
         <div><span className="rahgo-live-card-meta"><span>{item.subcategory||item.kind}</span>{item.verification_status==="verified"&&<span className="rahgo-live-verified">Evidence checked</span>}</span><h2>{item.title}</h2><p>{[item.provider_name,item.city,item.country_code,item.degree_level].filter(Boolean).join(" · ")}</p></div>
         <span className={"rahgo-detail-status "+(item.status==="open"?"open":"neutral")}>{item.status === "pending_review" ? "Pending review · not verified" : item.status}</span>
       </div>
-      {item.description&&<section><h3>About this opportunity</h3><p>{item.description}</p></section>}\n      {item.eligibility_summary&&<section><h3>Eligibility summary</h3><p>{item.eligibility_summary}</p></section>}
+      {item.description&&<section><h3>About this opportunity</h3><p>{item.description}</p></section>}
+      {item.eligibility_summary&&<section><h3>Eligibility summary</h3><p>{item.eligibility_summary}</p></section>}
       <section><h3>Key details</h3><div className="rahgo-detail-grid">
         {fact("Category",item.subcategory||item.kind)}
         {fact("Country",item.country_code)}
