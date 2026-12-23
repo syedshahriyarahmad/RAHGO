@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from .database import get_db
 from .models import (
     AdminAuthAttempt, AdminMfaChallenge, AdminPermission, AdminRolePermission,
-    AdminSession, AdminUser, AdminUserRole, AdminRole, AdminPermission, AdminRolePermission, AuditLog, User,
+    AdminSession, AdminUser, AdminUserRole, AdminRole, AuditLog, User,
 )
 
 router = APIRouter(prefix="/api/v1/admin/auth", tags=["admin-auth"])
