@@ -1,3 +1,4 @@
+from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -49,7 +50,7 @@ def test_health_reports_ready_database_and_complete_schema(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://test:test@localhost/rahgo")
     monkeypatch.setenv("RAHGO_ADMIN_JWT_SECRET", "x" * 40)
     monkeypatch.setenv("RAHGO_RATE_LIMIT_SECRET", "y" * 40)
-    monkeypatch.setenv("RAHGO_TOTP_ENCRYPTION_KEY", "z" * 40)
+    monkeypatch.setenv("RAHGO_TOTP_ENCRYPTION_KEY", Fernet.generate_key().decode())
     monkeypatch.setattr(main_module, "get_engine", lambda: FakeEngine())
     monkeypatch.setattr(main_module, "inspect", lambda _connection: FakeInspector())
 
@@ -63,6 +64,7 @@ def test_health_reports_ready_database_and_complete_schema(monkeypatch):
     assert body["schema_ready"] is True
     assert body["missing_table_count"] == 0
     assert body["admin_security_configured"] is True
+    assert body["admin_totp_encryption_key_valid"] is True
 
 
 def test_health_reports_missing_application_tables_as_degraded(monkeypatch):
@@ -116,3 +118,41 @@ def test_admin_bootstrap_header_is_allowed_by_cors():
     )
     assert response.status_code == 200
     assert "x-rahgo-bootstrap-token" in response.headers.get("access-control-allow-headers", "").lower()
+
+
+
+def test_health_rejects_invalid_totp_encryption_key(monkeypatch):
+    import app.main as main_module
+
+    class FakeInspector:
+        def get_table_names(self):
+            return list(main_module.Base.metadata.tables.keys())
+
+    class FakeConnection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def execute(self, _statement):
+            return 1
+
+    class FakeEngine:
+        def connect(self):
+            return FakeConnection()
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://test:test@localhost/rahgo")
+    monkeypatch.setenv("RAHGO_ADMIN_JWT_SECRET", "x" * 40)
+    monkeypatch.setenv("RAHGO_RATE_LIMIT_SECRET", "y" * 40)
+    monkeypatch.setenv("RAHGO_TOTP_ENCRYPTION_KEY", "not-a-valid-fernet-key")
+    monkeypatch.setattr(main_module, "get_engine", lambda: FakeEngine())
+    monkeypatch.setattr(main_module, "inspect", lambda _connection: FakeInspector())
+
+    body = TestClient(app).get("/api/v1/health").json()
+
+    assert body["database_connected"] is True
+    assert body["schema_ready"] is True
+    assert body["admin_security_configured"] is False
+    assert body["admin_totp_encryption_key_valid"] is False
+    assert "Fernet key" in body["reason"]
