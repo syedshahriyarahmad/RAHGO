@@ -23,6 +23,7 @@ def build_agent_admin():
     admin=AdminUser(user_id=user.id,status="active",mfa_enabled=True)
     role=AdminRole(name="AGENT_OPERATOR")
     db.add_all([admin,role]);db.flush()
+    db.add(AdminUserRole(admin_user_id=admin.id,role_id=role.id));db.flush()
     for key in ("agents.read","agents.control"):
         permission=AdminPermission(permission_key=key)
         db.add(permission);db.flush()
