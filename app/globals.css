@@ -2056,3 +2056,8 @@ img, svg { max-width: 100%; }
 .rahgo-agent-attempts{color:#8998aa;font-size:8px;white-space:nowrap}
 @media(max-width:900px){.rahgo-agent-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.rahgo-agent-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.rahgo-agent-grid{grid-template-columns:1fr}.rahgo-agent-topline{flex-direction:column}.rahgo-agent-task{grid-template-columns:1fr auto}.rahgo-agent-task-main{grid-column:1/-1}}
+
+.rahgo-admin-form-grid .wide{grid-column:1/-1}
+.rahgo-admin-source-links a{display:inline-flex;align-items:center;gap:5px}
+.rahgo-admin-evidence-form>small{display:block;margin-top:9px;color:#8594a7;font-size:8px;line-height:1.5}
+@media(max-width:620px){.rahgo-admin-form-grid .wide{grid-column:auto}}
