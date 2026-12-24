@@ -171,3 +171,14 @@ def test_publishing_requires_field_level_evidence(session):
     session.flush()
     with pytest.raises(PublishingRejected, match="provider"):
         approve_and_publish(session, opportunity_id=opportunity.id, reviewer_admin_id=admin.id)
+
+
+
+def test_publishing_rejects_source_url_outside_approved_domain(session):
+    admin = setup_admin(session)
+    opportunity, _ = setup_draft(session)
+    opportunity.original_source_url = "https://unapproved.example.net/opportunities/1"
+    session.flush()
+
+    with pytest.raises(PublishingRejected, match="Original source URL must match"):
+        approve_and_publish(session, opportunity_id=opportunity.id, reviewer_admin_id=admin.id)
