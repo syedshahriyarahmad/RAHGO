@@ -57,6 +57,19 @@ def session():
                 FOREIGN KEY (source_url) REFERENCES catalog_sources(canonical_url)
             )
         """))
+        connection.execute(text("""
+            CREATE VIEW catalog_public_discovery AS
+            SELECT o.id, o.slug, o.title, o.kind, o.provider_name, o.country_code,
+                   o.location_text, o.description, o.eligibility_summary, o.benefits,
+                   o.deadline, o.deadline_timezone, o.official_url, o.source_url,
+                   o.discovered_at, o.last_checked_at, o.verification_status, o.publication_status
+            FROM catalog_opportunities o
+            JOIN catalog_sources s ON s.canonical_url = o.source_url
+            WHERE o.publication_status = 'approved'
+              AND o.verification_status = 'verified'
+              AND s.approval_status = 'approved'
+              AND s.permission_status = 'allowed'
+        """))
     with Session(engine) as db:
         yield db
 
@@ -136,6 +149,8 @@ def test_approved_mfa_admin_can_publish_evidence_backed_record(session):
     assert catalogue["source_url"] == opportunity.original_source_url
     assert catalogue["verification_status"] == "verified"
     assert catalogue["publication_status"] == "approved"
+    public_count = session.execute(text("SELECT count(*) FROM catalog_public_discovery")).scalar_one()
+    assert public_count == 1
     catalogue_source = session.execute(
         text("SELECT approval_status, permission_status FROM catalog_sources WHERE canonical_url = :url"),
         {"url": opportunity.original_source_url},
