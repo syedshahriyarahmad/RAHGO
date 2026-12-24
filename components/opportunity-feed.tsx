@@ -122,7 +122,7 @@ async function fetchSupabaseCatalog(params: URLSearchParams, signal: AbortSignal
     select: "id,slug,title,kind,provider_name,country_code,location_text,description,eligibility_summary,benefits,deadline,deadline_timezone,official_url,source_url,verification_status,publication_status,last_checked_at",
     order: "deadline.asc.nullslast"
   });
-  const safeFilter = (value: string) => value.replace(/[(),.*\\%_"]/g, " ").replace(/\\s+/g, " ").trim();
+  const safeFilter = (value: string) => value.replace(/[(),.*\\%_"]/g, " ").replace(/\s+/g, " ").trim();
   const kind = safeFilter(params.get("kind") || "").toLowerCase();
   if (kind && /^[a-z_]+$/.test(kind)) query.set("kind", "eq." + kind);
   const page = Math.max(1, Number.parseInt(params.get("page") || "1", 10) || 1);
