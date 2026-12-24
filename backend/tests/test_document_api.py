@@ -68,9 +68,12 @@ def test_upload_url_creates_owner_scoped_pending_document(monkeypatch):
         teardown(client,db)
 
 
-def test_upload_rejects_mime_extension_mismatch():
+def test_upload_rejects_mime_extension_mismatch(monkeypatch):
     client,db,owner,other=setup_client()
     try:
+        monkeypatch.setenv("RAHGO_DOCUMENT_UPLOADS_ENABLED", "true")
+        monkeypatch.setenv("CLAMD_HOST", "clamd")
+        monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
         response=client.post("/api/v1/documents/upload-url",json={
             "filename":"fake.pdf","mime_type":"image/png","file_size_bytes":128,"document_type":"cv"
         })
