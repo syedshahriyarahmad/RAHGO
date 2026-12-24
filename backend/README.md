@@ -26,11 +26,17 @@ FastAPI backend for RAHGO web and mobile clients.
 6. Bootstrap the first Super Admin once from a backend shell: `python -m scripts.bootstrap_super_admin`. Enter the configured one-time secret at the prompt, then remove bootstrap secret/confirmation/initial password from the environment. Sign in and enroll MFA.
 7. Open `http://localhost:8000/docs` for the API contract.
 
-## Important operational boundaries
+## Production status — checked 24 December 2026
 
-- This backend code is committed but is not yet deployed to a public production API. A production PostgreSQL, Redis/worker, Meilisearch, private encrypted object store, SMTP, ClamAV and secrets must be provisioned and tested.
-- A missing DB or storage config fails closed with 503. A missing ClamAV service leaves documents pending scan; they cannot be downloaded.
-- Local MinIO uses a static KMS key only for local testing/evaluation. Do not use this static key in production. Production must use managed KMS/server-side encryption, private bucket policy and exact-origin CORS.
-- No real opportunity or university records are included; the seed script only creates reference data and source candidates. Official source permissions must be reviewed before collection.
-- The TinyFish integration remains a read-only adapter; AI agent scheduling/extraction/eligibility/duplicate/translation/recommendation orchestration is not fully operational yet.
-- Payments, complete CMS/SEO/admin settings controls, organization billing, complete translations/RTL, mobile Expo app, secure document retention/restore workflow and full deployment are still unfinished.
+- The FastAPI backend is deployed on Vercel Hobby. Its latest production deployment is READY; the live health endpoint previously confirmed PostgreSQL connectivity and a complete application schema. The production deployment still runs the pre-repair commit until this repair branch is reviewed and merged.
+- The Supabase Free project is active. The database contains 17 catalogue records: 9 are approved and verified for public discovery, and 8 remain pending review and unverified. The public API must read only the restricted `catalog_public_discovery` view.
+- The database currently contains 0 registered users and 0 administrator accounts. First-admin bootstrap has not been completed.
+- The frontend has a configured public FastAPI base URL. A production frontend release has not been re-verified as part of this backend repair.
+- The private Supabase Storage bucket and server-side S3 credentials are configured. The S3 adapter has been corrected in the repair branch to avoid unsupported AWS SSE request headers. A real upload/readback test against production has not yet been completed.
+- SMTP environment variables are not configured. Registration, email verification, password-reset delivery and newsletter delivery therefore cannot be treated as operational.
+- ClamAV is not configured in the Vercel runtime. The backend correctly fails closed: documents remain unavailable until malware scanning is completed.
+- The Celery worker/beat, Redis broker and Meilisearch are not deployed as persistent production services. Their code exists in the repository but scheduled collection, reminders, scanning and search indexing are not running in production.
+- AI execution remains disabled; TinyFish is not configured. Payments and checkout remain disabled. No AI-discovered opportunity is automatically published.
+- Supabase project encryption at rest and private-bucket access controls do not replace application-level owner checks, malware scanning, retention policies or backup/recovery testing.
+
+A deployment marked READY proves that Vercel built and deployed the selected source revision. It does not prove that every external integration or workflow is operational. Do not announce RAHGO as fully production-ready until the remaining checks above have passed.
