@@ -27,7 +27,8 @@ def main() -> int:
     try:
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))
-            actual = set(inspect(connection).get_table_names())
+            inspector = inspect(connection)
+            actual = set(inspector.get_table_names())
             expected = set(Base.metadata.tables)
             missing = sorted(expected - actual)
             if missing:
@@ -77,9 +78,60 @@ def main() -> int:
                     print(f"- {table}")
                 return 1
 
+            # The opportunity RLS policy checks catalog_sources in an EXISTS
+            # subquery. The public roles need SELECT on that table, but its own
+            # RLS policy must continue to expose approved + allowed sources only.
+            catalog_source_access = connection.execute(
+                text(
+                    """
+                    SELECT c.relrowsecurity AS rls_enabled,
+                           has_table_privilege('anon', 'public.catalog_sources', 'SELECT') AS anon_select,
+                           has_table_privilege('authenticated', 'public.catalog_sources', 'SELECT') AS authenticated_select
+                    FROM pg_class AS c
+                    JOIN pg_namespace AS n ON n.oid = c.relnamespace
+                    WHERE n.nspname = 'public' AND c.relname = 'catalog_sources'
+                    """
+                )
+            ).mappings().one_or_none()
+            if catalog_source_access is None:
+                print("ERROR: public.catalog_sources is missing.")
+                return 1
+            if not catalog_source_access["rls_enabled"] or not catalog_source_access["anon_select"] or not catalog_source_access["authenticated_select"]:
+                print("ERROR: catalog_sources must keep RLS enabled and grant SELECT to anon/authenticated for the opportunity source policy.")
+                return 1
+
+            # Security-invoker views preserve the underlying RLS policies.
+            view_security = connection.execute(
+                text(
+                    """
+                    SELECT c.relname, COALESCE(c.reloptions @> ARRAY['security_invoker=true'], false) AS security_invoker
+                    FROM pg_class AS c
+                    JOIN pg_namespace AS n ON n.oid = c.relnamespace
+                    WHERE n.nspname = 'public'
+                      AND c.relkind = 'v'
+                      AND c.relname IN ('catalog_public_counts', 'catalog_public_discovery')
+                    """
+                )
+            ).mappings().all()
+            secure_views = {row["relname"] for row in view_security if row["security_invoker"]}
+            if secure_views != {"catalog_public_counts", "catalog_public_discovery"}:
+                print("ERROR: public catalog views must exist with security_invoker=true.")
+                return 1
+
+            # Exercise the real public role, not just the database owner. This
+            # catches missing grants or policy subquery permission errors.
+            try:
+                connection.execute(text("SET LOCAL ROLE anon"))
+                connection.execute(text("SELECT COUNT(*) FROM public.catalog_public_counts")).scalar_one()
+                connection.execute(text("SELECT COUNT(*) FROM public.catalog_public_discovery")).scalar_one()
+                connection.execute(text("RESET ROLE"))
+            except Exception as exc:
+                print(f"ERROR: public anon role cannot read the restricted catalog views: {type(exc).__name__}.")
+                return 1
+
             print(
                 f"OK: PostgreSQL is reachable; all {len(expected)} application tables and the Alembic version table exist, "
-                "RLS is enabled, and anon/authenticated have no direct table privileges."
+                "RLS is enabled, application tables are private, and the public catalog views pass an anon-role read test."
             )
             print("Alembic revision(s): " + ", ".join(sorted(revisions)))
             return 0
