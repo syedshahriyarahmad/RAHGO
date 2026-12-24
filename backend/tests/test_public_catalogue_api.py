@@ -44,7 +44,7 @@ def test_public_catalogue_query_requires_official_and_source_urls():
 
     assert "official_url IS NOT NULL" in where
     assert "source_url IS NOT NULL" in where
-    assert "title ILIKE :q" in where
+    assert "lower(title) LIKE lower(:q)" in where
     assert params["q"] == "%research%"
     assert params["kind"] == "internship"
     assert params["country"] == "DE"
