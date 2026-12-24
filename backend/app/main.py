@@ -99,6 +99,10 @@ def health() -> dict[str, object]:
     )
     document_scanning_configured = bool(os.getenv("CLAMD_HOST", "").strip())
     redis_broker_configured = bool(os.getenv("REDIS_URL", "").strip())
+    document_uploads_enabled = (
+        os.getenv("RAHGO_DOCUMENT_UPLOADS_ENABLED", "false").lower() == "true"
+        and document_scanning_configured and redis_broker_configured
+    )
     search_index_configured = bool(
         os.getenv("MEILI_HOST", "").strip() and os.getenv("MEILI_MASTER_KEY", "").strip()
     )
@@ -131,6 +135,7 @@ def health() -> dict[str, object]:
             "document_storage_configured": document_storage_configured,
             "document_scanning_configured": document_scanning_configured,
             "redis_broker_configured": redis_broker_configured,
+            "document_uploads_enabled": document_uploads_enabled,
             "search_index_configured": search_index_configured,
         },
         "tinyfish_configured": bool(os.getenv("TINYFISH_API_KEY")),
