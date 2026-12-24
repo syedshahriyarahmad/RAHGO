@@ -1,4 +1,4 @@
-"""Verify the RAHGO application schema and its Supabase access controls.
+""""Verify the RAHGO application schema and its Supabase access controls.
 
 This command never prints DATABASE_URL or credentials.
 """
@@ -45,6 +45,9 @@ def main() -> int:
                 print("ERROR: no Alembic revision is recorded.")
                 return 1
 
+            # The Alembic version table is outside SQLAlchemy Base.metadata,
+            # but it is still in the exposed public schema and must be private.
+            protected_tables = expected | {"alembic_version"}
             insecure_tables: list[str] = []
             access_check = text(
                 """
@@ -63,19 +66,19 @@ def main() -> int:
                 WHERE n.nspname = 'public' AND c.relname = :table_name
                 """
             )
-            for table_name in sorted(expected):
+            for table_name in sorted(protected_tables):
                 row = connection.execute(access_check, {"table_name": table_name}).mappings().one()
                 if not row["rls_enabled"] or row["exposed_to_api_roles"]:
                     insecure_tables.append(table_name)
 
             if insecure_tables:
-                print("ERROR: application tables are missing RLS or have grants to anon/authenticated:")
+                print("ERROR: protected tables are missing RLS or have grants to anon/authenticated:")
                 for table in insecure_tables:
                     print(f"- {table}")
                 return 1
 
             print(
-                f"OK: PostgreSQL is reachable; all {len(expected)} application tables exist, "
+                f"OK: PostgreSQL is reachable; all {len(expected)} application tables and the Alembic version table exist, "
                 "RLS is enabled, and anon/authenticated have no direct table privileges."
             )
             print("Alembic revision(s): " + ", ".join(sorted(revisions)))
