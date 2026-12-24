@@ -141,7 +141,7 @@ def test_approved_mfa_admin_can_publish_evidence_backed_record(session):
         {"url": opportunity.original_source_url},
     ).mappings().one()
     assert catalogue_source["approval_status"] == "approved"
-    assert catalogue_source["permission_status"] == "approved"
+    assert catalogue_source["permission_status"] == "allowed"
 
 
 @pytest.mark.parametrize("options, message", [
