@@ -100,7 +100,7 @@ def _catalogue_public_query(filters: SearchFilters) -> tuple[str, dict[str, Any]
         clauses.append("upper(country_code) = :country")
         params["country"] = filters.country.upper()
     if filters.city:
-        clauses.append("location_text ILIKE :city")
+        clauses.append("lower(location_text) LIKE lower(:city)")
         params["city"] = "%" + filters.city.strip() + "%"
     if filters.exclude_country:
         clauses.append("upper(country_code) <> :exclude_country")
@@ -187,7 +187,7 @@ def list_opportunities(
 def get_opportunity(slug: str, db: Session = Depends(get_db)):
     row = db.execute(
         text(
-            "SELECT id, slug, title, kind, provider_name, country_code, description, benefits, "
+            "SELECT id, slug, title, kind, provider_name, country_code, location_text, description, eligibility_summary, benefits, "
             "deadline, deadline_timezone, official_url, source_url, last_checked_at, verification_status "
             "FROM catalog_public_discovery "
             "WHERE slug = :slug AND official_url IS NOT NULL AND trim(official_url) <> '' "
