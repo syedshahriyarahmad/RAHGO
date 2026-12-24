@@ -16,6 +16,7 @@ type Opportunity = {
   status?: string;
   country_code?: string | null;
   city?: string | null;
+  location_text?: string | null;
   description?: string | null;
   eligibility_summary?: string | null;
   degree_level?: string | null;
@@ -83,9 +84,9 @@ function apiUrl(path: string) {
 
 
 type CatalogOpportunity = {
-  id: string; slug: string; title: string; kind: string; provider_name: string;
-  country_code: string | null; location_text: string | null; description: string;
-  eligibility_summary: string | null; benefits: string[]; deadline: string | null;
+  id: string; slug: string; title: string; kind: string; provider_name: string | null;
+  country_code: string | null; location_text: string | null; description: string | null;
+  eligibility_summary: string | null; benefits: string[] | null; deadline: string | null;
   deadline_timezone: string | null; official_url: string; source_url: string;
   verification_status: string; publication_status: string; last_checked_at: string | null;
 };
@@ -101,7 +102,7 @@ function mapCatalogOpportunity(row: CatalogOpportunity): Opportunity {
   return {
     id: row.id, slug: row.slug, title: row.title, kind: row.kind,
     provider_name: row.provider_name, country_code: row.country_code,
-    city: row.location_text, description: row.description, eligibility_summary: row.eligibility_summary,
+    location_text: row.location_text, description: row.description, eligibility_summary: row.eligibility_summary,
     benefits: row.benefits || [], deadline: row.deadline,
     deadline_timezone: row.deadline_timezone, official_url: row.official_url,
     original_source_url: row.source_url, verification_status: row.verification_status,
@@ -274,7 +275,7 @@ export function OpportunityFeed({ endpoint, label = "opportunities" }: { endpoin
             <h3><Link href={"/opportunity/" + item.slug}>{item.title}</Link></h3>
             {item.provider_name && <div className="rahgo-live-provider">Provider: {item.provider_name}</div>}
             <div className="rahgo-live-facts">
-              {(item.city || item.country_code) && <span><MapPin size={13}/>{[item.city,item.country_code].filter(Boolean).join(", ")}</span>}
+              {(item.location_text || item.city || item.country_code) && <span><MapPin size={13}/>{[item.location_text || item.city,item.country_code].filter(Boolean).join(", ")}</span>}
               {item.degree_level && <span><Building2 size={13}/>{item.degree_level}</span>}
               {item.funding_type && <span>{item.funding_type}</span>}
               {item.compensation_status === "paid" && <span>Paid / stipend</span>}
@@ -461,7 +462,7 @@ export function OpportunityDetailFeed({ slug }: { slug: string }) {
   return (
     <article className="rahgo-opportunity-detail">
       <div className="rahgo-detail-heading">
-        <div><span className="rahgo-live-card-meta"><span>{item.subcategory||item.kind}</span>{item.verification_status==="verified"&&<span className="rahgo-live-verified">Evidence checked</span>}</span><h2>{item.title}</h2><p>{[item.provider_name,item.city,item.country_code,item.degree_level].filter(Boolean).join(" · ")}</p></div>
+        <div><span className="rahgo-live-card-meta"><span>{item.subcategory||item.kind}</span>{item.verification_status==="verified"&&<span className="rahgo-live-verified">Evidence checked</span>}</span><h2>{item.title}</h2><p>{[item.provider_name,item.location_text || item.city,item.country_code,item.degree_level].filter(Boolean).join(" · ")}</p></div>
         <span className={"rahgo-detail-status "+(item.status==="open"?"open":"neutral")}>{item.status === "pending_review" ? "Pending review · not verified" : item.status}</span>
       </div>
       {item.description&&<section><h3>About this opportunity</h3><p>{item.description}</p></section>}
@@ -469,7 +470,7 @@ export function OpportunityDetailFeed({ slug }: { slug: string }) {
       <section><h3>Key details</h3><div className="rahgo-detail-grid">
         {fact("Category",item.subcategory||item.kind)}
         {fact("Country",item.country_code)}
-        {fact("City",item.city)}
+        {fact("Location",item.location_text || item.city)}
         {fact("Degree level",item.degree_level)}
         {fact("Funding",item.funding_type)}
         {fact("Tuition coverage",item.tuition_coverage)}
