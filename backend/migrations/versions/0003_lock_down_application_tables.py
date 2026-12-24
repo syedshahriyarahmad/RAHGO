@@ -1,6 +1,6 @@
 """Lock down the private RAHGO application tables in Supabase.
 
-Revision ID: 0003_lock_down_application_tables
+Revision ID: 0003_lockdown_app_tables
 Revises: 0002_additive_schema
 
 The public catalog tables are deliberately not included: this migration only
@@ -12,7 +12,7 @@ from alembic import op
 
 from app.models import Base
 
-revision = "0003_lock_down_application_tables"
+revision = "0003_lockdown_app_tables"
 down_revision = "0002_additive_schema"
 branch_labels = None
 depends_on = None
