@@ -235,7 +235,7 @@ export default async function RoutedPage({
   searchParams
 }: {
   params: Promise<{ slug: string[] }>;
-  searchParams?: Promise<{ token?: string | string[]; q?: string | string[]; country?: string | string[]; level?: string | string[]; funding?: string | string[]; deadline?: string | string[]; paid?: string | string[]; visa_sponsorship?: string | string[]; free_application?: string | string[]; paid_application?: string | string[]; no_ielts?: string | string[]; no_entrance_exam?: string | string[]; english_taught?: string | string[]; tuition_free?: string | string[]; low_tuition_max?: string | string[]; low_tuition_currency?: string | string[]; closing_soon_days?: string | string[]; sort?: string | string[] }>;
+  searchParams?: Promise<{ token?: string | string[]; q?: string | string[]; category?: string | string[]; country?: string | string[]; level?: string | string[]; funding?: string | string[]; deadline?: string | string[]; paid?: string | string[]; visa_sponsorship?: string | string[]; free_application?: string | string[]; paid_application?: string | string[]; no_ielts?: string | string[]; no_entrance_exam?: string | string[]; english_taught?: string | string[]; tuition_free?: string | string[]; low_tuition_max?: string | string[]; low_tuition_currency?: string | string[]; closing_soon_days?: string | string[]; sort?: string | string[] }>;
 }) {
   const { slug } = await params;
   const path = slug.join("/");
