@@ -19,6 +19,8 @@ def session(monkeypatch):
     monkeypatch.setenv("SMTP_HOST", "smtp.test")
     monkeypatch.setenv("SMTP_PORT", "587")
     monkeypatch.setenv("SMTP_FROM", "no-reply@rahgo.test")
+    monkeypatch.setenv("SMTP_USERNAME", "test-smtp-user")
+    monkeypatch.setenv("SMTP_PASSWORD", "test-smtp-password")
     monkeypatch.setenv("RAHGO_PUBLIC_APP_URL", "https://rahgo.test")
     with Session(engine) as db:
         yield db
