@@ -6,6 +6,8 @@ from app.main import app
 
 def test_health_reports_missing_database_as_degraded(monkeypatch):
     monkeypatch.delenv("TINYFISH_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setenv("RAHGO_AI_EXECUTION_ENABLED", "false")
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("RAHGO_ADMIN_JWT_SECRET", raising=False)
     monkeypatch.delenv("RAHGO_RATE_LIMIT_SECRET", raising=False)
