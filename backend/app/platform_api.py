@@ -29,7 +29,7 @@ from .platform_schemas import (
     AdvertisementCreate, LanguageUpsert, NewsletterSubscribeRequest,
     NewsletterTokenRequest, PlanUpsert, PublicLanguage, PublicPageResponse,
     SupportTicketCreate, SupportTicketStatusUpdate, TranslationMap,
-    TranslationUpsert,
+    TranslationUpsert, WebsitePageUpsert,
     NewsletterCampaignCreate,
 )
 from .services.auth import AuthError, _as_utc, _send_email, _smtp_config, hash_secret, now_utc
