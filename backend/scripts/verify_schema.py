@@ -49,14 +49,14 @@ def main() -> int:
             access_check = text(
                 """
                 SELECT c.relrowsecurity AS rls_enabled,
-                       has_table_privilege('anon', format('%I.%I', 'public', :table_name), 'SELECT')
-                           OR has_table_privilege('anon', format('%I.%I', 'public', :table_name), 'INSERT')
-                           OR has_table_privilege('anon', format('%I.%I', 'public', :table_name), 'UPDATE')
-                           OR has_table_privilege('anon', format('%I.%I', 'public', :table_name), 'DELETE')
-                           OR has_table_privilege('authenticated', format('%I.%I', 'public', :table_name), 'SELECT')
-                           OR has_table_privilege('authenticated', format('%I.%I', 'public', :table_name), 'INSERT')
-                           OR has_table_privilege('authenticated', format('%I.%I', 'public', :table_name), 'UPDATE')
-                           OR has_table_privilege('authenticated', format('%I.%I', 'public', :table_name), 'DELETE')
+                       has_table_privilege('anon', format('%I.%I', 'public', CAST(:table_name AS text)), 'SELECT')
+                           OR has_table_privilege('anon', format('%I.%I', 'public', CAST(:table_name AS text)), 'INSERT')
+                           OR has_table_privilege('anon', format('%I.%I', 'public', CAST(:table_name AS text)), 'UPDATE')
+                           OR has_table_privilege('anon', format('%I.%I', 'public', CAST(:table_name AS text)), 'DELETE')
+                           OR has_table_privilege('authenticated', format('%I.%I', 'public', CAST(:table_name AS text)), 'SELECT')
+                           OR has_table_privilege('authenticated', format('%I.%I', 'public', CAST(:table_name AS text)), 'INSERT')
+                           OR has_table_privilege('authenticated', format('%I.%I', 'public', CAST(:table_name AS text)), 'UPDATE')
+                           OR has_table_privilege('authenticated', format('%I.%I', 'public', CAST(:table_name AS text)), 'DELETE')
                            AS exposed_to_api_roles
                 FROM pg_class AS c
                 JOIN pg_namespace AS n ON n.oid = c.relnamespace
