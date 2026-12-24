@@ -88,6 +88,21 @@ def health() -> dict[str, object]:
     )
     bootstrap_configured = len(os.getenv("RAHGO_ADMIN_BOOTSTRAP_TOKEN", "").strip()) >= 32
 
+    email_delivery_configured = bool(
+        os.getenv("SMTP_HOST", "").strip()
+        and os.getenv("SMTP_FROM", "").strip()
+        and os.getenv("RAHGO_PUBLIC_APP_URL", "").strip().startswith("https://")
+    )
+    document_storage_configured = all(
+        os.getenv(name, "").strip()
+        for name in ("S3_ENDPOINT_URL", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "S3_DOCUMENTS_BUCKET")
+    )
+    document_scanning_configured = bool(os.getenv("CLAMD_HOST", "").strip())
+    redis_broker_configured = bool(os.getenv("REDIS_URL", "").strip())
+    search_index_configured = bool(
+        os.getenv("MEILI_HOST", "").strip() and os.getenv("MEILI_MASTER_KEY", "").strip()
+    )
+
     if not database_configured:
         reason = "DATABASE_URL is not configured."
     elif connection_error:
@@ -111,6 +126,13 @@ def health() -> dict[str, object]:
         "admin_auth_configured": admin_security_configured,
         "admin_totp_encryption_key_valid": totp_encryption_key_valid,
         "admin_bootstrap_configured": bootstrap_configured,
+        "feature_readiness": {
+            "email_delivery_configured": email_delivery_configured,
+            "document_storage_configured": document_storage_configured,
+            "document_scanning_configured": document_scanning_configured,
+            "redis_broker_configured": redis_broker_configured,
+            "search_index_configured": search_index_configured,
+        },
         "tinyfish_configured": bool(os.getenv("TINYFISH_API_KEY")),
         "ai_execution_enabled": os.getenv("RAHGO_AI_EXECUTION_ENABLED", "false").lower() == "true",
         "public_opportunities_api": True,
