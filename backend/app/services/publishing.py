@@ -124,7 +124,7 @@ def sync_catalog_opportunity(db: Session, *, opportunity: Opportunity, source: S
             updated_at = CURRENT_TIMESTAMP
     """).bindparams(bindparam("benefits", type_=JSON))
     db.execute(statement, {
-        "id": opportunity.id,
+        "id": str(opportunity.id),
         "slug": opportunity.slug,
         "title": opportunity.title,
         "kind": opportunity.kind,
@@ -161,7 +161,7 @@ def update_catalog_publication_state(
         {
             "publication_status": publication_status,
             "verification_status": verification_status,
-            "opportunity_id": opportunity_id,
+            "opportunity_id": str(opportunity_id),
         },
     )
 
