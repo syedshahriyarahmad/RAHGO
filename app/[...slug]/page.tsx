@@ -239,6 +239,9 @@ export default async function RoutedPage({
 }) {
   const { slug } = await params;
   const path = slug.join("/");
+  const usesProgrammeFeed = ["university-admissions", "admissions"].includes(path);
+  const isRemoteOnlyCategory = ["remote-jobs", "remote-internships"].includes(path);
+  const isFieldSpecificCategory = slug[0] === "fields";
   const info = resolveRoute(slug);
   if (!info) notFound();
 
@@ -274,23 +277,11 @@ export default async function RoutedPage({
   if (moduleKind && path !== "universities" && path !== "university-admissions" && path !== "countries") opportunityParams.set("kind", moduleKind);
   if (path === "pakistan-jobs" || path === "pakistan-internships") opportunityParams.set("country", "PK");
   if (path === "international-jobs" || path === "international-internships") opportunityParams.set("exclude_country", "PK");
-  if (path === "remote-jobs" || path === "remote-internships") opportunityParams.set("work_arrangement", "remote");
   if (selectedCountry) opportunityParams.set("country", selectedCountry.code);
   else if (filters.country && /^[A-Za-z]{2}$/.test(filters.country)) opportunityParams.set("country", filters.country.toUpperCase());
-  if (filters.level) opportunityParams.set("degree_level", filters.level);
-  if (filters.funding) opportunityParams.set("funding_type", filters.funding);
-  if (filters.paid) opportunityParams.set("paid", filters.paid === "yes" ? "true" : "false");
-  if (filters.visa) opportunityParams.set("visa_sponsorship", filters.visa === "yes" ? "true" : "false");
-  if (filters.freeApplication) opportunityParams.set("free_application", "true");
-  if (filters.paidApplication) opportunityParams.set("paid_application", "true");
-  if (filters.noIelts) opportunityParams.set("no_ielts", "true");
-  if (filters.noEntranceExam) opportunityParams.set("no_entrance_exam", "true");
-  if (filters.englishTaught) opportunityParams.set("english_taught", "true");
-  if (filters.tuitionFree) opportunityParams.set("tuition_free", "true");
   if (filters.deadline === "open") opportunityParams.set("open_now", "true");
   if (filters.deadline === "closing-soon") opportunityParams.set("closing_soon_days", "30");
   if (filters.closingSoon) opportunityParams.set("closing_soon_days", filters.closingSoon);
-  if (slug[0] === "fields" && slug[1]) opportunityParams.set("field", slug[1].replace(/-/g, " "));
 
   // Keep category pages scoped to their actual record type. The API remains the
   // source of truth; these parameters do not create or fabricate listings.
@@ -308,6 +299,8 @@ export default async function RoutedPage({
     "youth-exchange": "exchange", teaching: "job", creative: "other", sports: "other"
   };
   const categoryKind = categoryKindByPath[path] || opportunityModules.find(module => module.slug === path)?.kind;
+  const supportedCatalogueKinds = new Set(["scholarship", "internship", "job", "fellowship", "grant", "research", "admission", "course", "competition", "conference", "other"]);
+  const unsupportedCatalogueCategory = isRemoteOnlyCategory || isFieldSpecificCategory || Boolean(categoryKind && !supportedCatalogueKinds.has(categoryKind));
   if (categoryKind) opportunityParams.set("kind", categoryKind);
 
   if (["pakistan-jobs", "jobs/pakistan", "pakistan-internships", "internships/pakistan"].includes(path)) {
@@ -315,9 +308,6 @@ export default async function RoutedPage({
   }
   if (["international-jobs", "jobs/international", "international-internships", "internships/international"].includes(path)) {
     opportunityParams.set("exclude_country", "PK");
-  }
-  if (["remote-jobs", "remote-internships"].includes(path)) {
-    opportunityParams.set("work_arrangement", "remote");
   }
   const feedEndpoint = "/api/v1/opportunities?" + opportunityParams.toString();
   const directoryParams = new URLSearchParams();
