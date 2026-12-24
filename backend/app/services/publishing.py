@@ -213,6 +213,12 @@ def approve_and_publish(
         raise PublishingRejected("Source record does not exist.")
     if source.approval_status != "approved" or source.permission_status != "approved":
         raise PublishingRejected("Source and collection permission must be approved.")
+    official_host = urlsplit(opportunity.official_url).hostname
+    source_host = urlsplit(opportunity.original_source_url).hostname
+    if not official_host or official_host.lower() != source.domain.lower():
+        raise PublishingRejected("Official opportunity URL must match the approved source domain.")
+    if not source_host or source_host.lower() != source.domain.lower():
+        raise PublishingRejected("Original source URL must match the approved source domain.")
 
     evidence = db.scalars(
         select(VerificationRecord).where(
