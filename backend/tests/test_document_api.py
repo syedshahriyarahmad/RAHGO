@@ -47,6 +47,9 @@ def make_document(db,user,*,scan_status="pending_scan",upload_status="uploaded")
 def test_upload_url_creates_owner_scoped_pending_document(monkeypatch):
     client,db,owner,other=setup_client()
     try:
+        monkeypatch.setenv("RAHGO_DOCUMENT_UPLOADS_ENABLED", "true")
+        monkeypatch.setenv("CLAMD_HOST", "clamd")
+        monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
         monkeypatch.setattr("app.document_api.presign_upload",lambda *args,**kwargs:{
             "url":"https://storage.example.test/upload","headers":{"Content-Type":"application/pdf"},"expires_in_seconds":300
         })
@@ -156,5 +159,23 @@ def test_complete_upload_rejects_fake_pdf_signature(monkeypatch):
         db.refresh(record)
         assert record.upload_status=="rejected"
         assert record.scan_status=="rejected"
+    finally:
+        teardown(client,db)
+
+
+def test_upload_url_fails_closed_when_scanner_worker_is_not_enabled(monkeypatch):
+    client,db,owner,other=setup_client()
+    try:
+        monkeypatch.delenv("RAHGO_DOCUMENT_UPLOADS_ENABLED", raising=False)
+        monkeypatch.delenv("CLAMD_HOST", raising=False)
+        monkeypatch.delenv("REDIS_URL", raising=False)
+        called=[]
+        monkeypatch.setattr("app.document_api.presign_upload",lambda *args,**kwargs:called.append(args))
+        response=client.post("/api/v1/documents/upload-url",json={
+            "filename":"cv.pdf","mime_type":"application/pdf","file_size_bytes":128,"document_type":"cv"
+        })
+        assert response.status_code==503
+        assert called==[]
+        assert db.query(ApplicationDocument).count()==0
     finally:
         teardown(client,db)
