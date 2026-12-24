@@ -34,6 +34,7 @@ def test_health_reports_missing_database_as_degraded(monkeypatch):
         "document_storage_configured": False,
         "document_scanning_configured": False,
         "redis_broker_configured": False,
+        "document_uploads_enabled": False,
         "search_index_configured": False,
     }
     assert "DATABASE_URL" in body["reason"]
