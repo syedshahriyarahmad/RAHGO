@@ -154,7 +154,8 @@ function prettyDate(value?: string | null, zone?: string | null) {
   if (!value) return "No deadline published";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  const formatted = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", ...(zone ? { timeZone: zone } : {}) }).format(date);
+  const options: Intl.DateTimeFormatOptions = zone ? { dateStyle: "medium", timeStyle: "short", timeZone: zone } : { dateStyle: "medium", timeZone: "UTC" };
+  const formatted = new Intl.DateTimeFormat("en", options).format(date);
   return zone ? formatted + " (" + zone + ")" : formatted;
 }
 
