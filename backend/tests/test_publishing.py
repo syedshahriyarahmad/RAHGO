@@ -217,3 +217,22 @@ def test_catalogue_visibility_is_removed_when_admin_reopens_review(session):
     ).mappings().one()
     assert row["publication_status"] == "pending_review"
     assert row["verification_status"] == "unverified"
+
+
+
+def test_publishing_does_not_override_restricted_catalogue_source(session):
+    admin = setup_admin(session)
+    opportunity, _ = setup_draft(session)
+    session.execute(
+        text("""
+            INSERT INTO catalog_sources
+                (name, canonical_url, domain, source_type, permission_status, approval_status, health_status)
+            VALUES
+                ('Restricted source', :url, 'provider.example.org', 'official', 'restricted', 'approved', 'not_tested')
+        """),
+        {"url": opportunity.original_source_url},
+    )
+    session.flush()
+
+    with pytest.raises(PublishingRejected, match="Catalogue source permission"):
+        approve_and_publish(session, opportunity_id=opportunity.id, reviewer_admin_id=admin.id)
