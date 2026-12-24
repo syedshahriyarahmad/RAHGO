@@ -37,7 +37,7 @@ def _check_browser_origin(request: Request) -> None:
         return
     allowed = {
         value.strip().rstrip("/")
-        for value in os.getenv("RAHGO_CORS_ORIGINS", "https://rahgo.vercel.app").split(",")
+        for value in os.getenv("RAHGO_CORS_ORIGINS", "https://rahgo.vercel.app,https://rahgo-syedshahriyarahmad.vercel.app").split(",")
         if value.strip()
     }
     if origin.rstrip("/") not in allowed:
