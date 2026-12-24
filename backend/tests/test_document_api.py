@@ -48,7 +48,7 @@ def test_upload_url_creates_owner_scoped_pending_document(monkeypatch):
     client,db,owner,other=setup_client()
     try:
         monkeypatch.setattr("app.document_api.presign_upload",lambda *args,**kwargs:{
-            "url":"https://storage.example.test/upload","headers":{"Content-Type":"application/pdf","x-amz-server-side-encryption":"AES256"},"expires_in_seconds":300
+            "url":"https://storage.example.test/upload","headers":{"Content-Type":"application/pdf"},"expires_in_seconds":300
         })
         response=client.post("/api/v1/documents/upload-url",json={
             "filename":"cv.pdf","mime_type":"application/pdf","file_size_bytes":128,"document_type":"cv"
@@ -102,7 +102,7 @@ def test_user_cannot_download_another_accounts_document(monkeypatch):
         teardown(client,db)
 
 
-def test_complete_upload_requires_confirmed_server_side_encryption(monkeypatch):
+def test_complete_upload_accepts_supabase_managed_encryption_without_sse_header(monkeypatch):
     client,db,owner,other=setup_client()
     try:
         record=make_document(db,owner,scan_status="pending_scan",upload_status="pending_upload")
@@ -111,11 +111,13 @@ def test_complete_upload_requires_confirmed_server_side_encryption(monkeypatch):
         monkeypatch.setattr("app.document_api.head_object",lambda key:{
             "content_length":128,"content_type":"application/pdf","server_side_encryption":None,
         })
+        monkeypatch.setattr("app.document_api.read_object",lambda key,max_bytes:b"%PDF-1.7\\n"+b"x"*120)
         response=client.post(f"/api/v1/documents/{record.id}/complete")
-        assert response.status_code==422
+        assert response.status_code==200,response.json()
         db.refresh(record)
-        assert record.upload_status=="rejected"
-        assert record.scan_status=="rejected"
+        assert record.upload_status=="uploaded"
+        assert record.scan_status=="pending_scan"
+        assert record.encrypted_at_rest is True
     finally:
         teardown(client,db)
 
@@ -125,7 +127,7 @@ def test_complete_upload_accepts_matching_encrypted_object(monkeypatch):
     try:
         record=make_document(db,owner,scan_status="pending_scan",upload_status="pending_upload")
         monkeypatch.setattr("app.document_api.head_object",lambda key:{
-            "content_length":128,"content_type":"application/pdf","server_side_encryption":"AES256",
+            "content_length":128,"content_type":"application/pdf","server_side_encryption":None,
         })
         monkeypatch.setattr("app.document_api.read_object",lambda key,max_bytes:b"%PDF-1.7\\n"+b"x"*120)
         response=client.post(f"/api/v1/documents/{record.id}/complete")
