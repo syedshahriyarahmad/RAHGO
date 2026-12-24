@@ -4,8 +4,8 @@ import { SiteFooter, SiteHeader } from "@/components/site-shell";
 
 const studentPlans = [
   { name: "Free", price: "Rs. 0", period: "always", description: "The essential RAHGO experience.", features: ["Search public opportunities", "Open official application links", "Create a student account", "Save opportunities", "Basic application tracker", "Basic profile"], featured: false },
-  { name: "RAHGO Plus", price: "Rs. 499", period: "per month · proposed", description: "More tools for organizing your opportunity search.", features: ["Advanced opportunity filters", "Personalized matching", "Deadline reminders", "Application readiness checklist", "University comparison", "Additional document organization"], featured: true },
-  { name: "RAHGO Pro", price: "Rs. 999", period: "per month · proposed", description: "More support for a structured application journey.", features: ["Everything proposed in Plus", "Advanced application planning", "Multiple CV versions", "Enhanced career profile", "Application progress analytics", "Priority support"], featured: false },
+  { name: "RAHGO Plus", price: "Rs. 499", period: "per month · proposed", description: "More tools for organizing your opportunity search.", features: ["Advanced opportunity filters", "Personalized matching", "Deadline reminders", "Application readiness checklist", "University comparison", "Limited monthly AI assistant access", "Additional document organization"], featured: true },
+  { name: "RAHGO Ultra Plus", price: "Rs. 999", period: "per month · proposed", description: "More support for a complete study and career journey.", features: ["Everything proposed in Plus", "Higher monthly AI assistant allowance", "Advanced application planning", "CV and motivation-letter feedback", "Multiple CV versions", "Application progress analytics", "Priority support"], featured: false },
 ];
 
 const services = [
