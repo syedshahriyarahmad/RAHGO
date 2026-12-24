@@ -1,4 +1,4 @@
-""""Verify the RAHGO application schema and its Supabase access controls.
+"""Verify the RAHGO application schema and its Supabase access controls.
 
 This command never prints DATABASE_URL or credentials.
 """
