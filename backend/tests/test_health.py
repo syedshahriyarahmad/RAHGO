@@ -176,3 +176,11 @@ def test_health_rejects_invalid_totp_encryption_key(monkeypatch):
     assert body["admin_security_configured"] is False
     assert body["admin_totp_encryption_key_valid"] is False
     assert "Fernet key" in body["reason"]
+
+
+def test_openapi_schema_is_generated_and_includes_student_assistant():
+    response = TestClient(app).get("/openapi.json")
+    assert response.status_code == 200
+    schema = response.json()
+    assert schema["openapi"].startswith("3.")
+    assert "/api/v1/ai/assistant" in schema["paths"]
