@@ -10,6 +10,12 @@ def test_health_reports_missing_database_as_degraded(monkeypatch):
     monkeypatch.delenv("RAHGO_ADMIN_JWT_SECRET", raising=False)
     monkeypatch.delenv("RAHGO_RATE_LIMIT_SECRET", raising=False)
     monkeypatch.delenv("RAHGO_TOTP_ENCRYPTION_KEY", raising=False)
+    for key in (
+        "SMTP_HOST", "SMTP_FROM", "S3_ENDPOINT_URL", "S3_ACCESS_KEY_ID",
+        "S3_SECRET_ACCESS_KEY", "S3_DOCUMENTS_BUCKET", "CLAMD_HOST",
+        "REDIS_URL", "MEILI_HOST", "MEILI_MASTER_KEY",
+    ):
+        monkeypatch.delenv(key, raising=False)
 
     response = TestClient(app).get("/api/v1/health")
 
@@ -23,6 +29,13 @@ def test_health_reports_missing_database_as_degraded(monkeypatch):
     assert body["schema_ready"] is False
     assert body["admin_auth_configured"] is False
     assert body["ai_execution_enabled"] is False
+    assert body["feature_readiness"] == {
+        "email_delivery_configured": False,
+        "document_storage_configured": False,
+        "document_scanning_configured": False,
+        "redis_broker_configured": False,
+        "search_index_configured": False,
+    }
     assert "DATABASE_URL" in body["reason"]
 
 
