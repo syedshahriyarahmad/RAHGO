@@ -44,14 +44,16 @@ def test_public_opportunity_is_mapped_from_verified_catalogue_fields_only():
 
 
 def test_public_catalogue_query_requires_official_and_source_urls():
-    where, params = _catalogue_public_query(SearchFilters(q="research", kind="internship", country="DE"))
+    where, params = _catalogue_public_query(SearchFilters(q="research", kind="internship", country="DE", city="Berlin"))
 
     assert "official_url IS NOT NULL" in where
     assert "source_url IS NOT NULL" in where
     assert "lower(title) LIKE lower(:q)" in where
+    assert "lower(location_text) LIKE lower(:city)" in where
     assert params["q"] == "%research%"
     assert params["kind"] == "internship"
     assert params["country"] == "DE"
+    assert params["city"] == "%Berlin%"
 
 
 def test_public_catalogue_rejects_filters_without_verified_source_fields():
