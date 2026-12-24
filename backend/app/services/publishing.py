@@ -7,9 +7,10 @@ admin with the explicit opportunities.publish permission.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from urllib.parse import urlsplit
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import JSON, bindparam, inspect, select, text
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -28,6 +29,141 @@ from app.models import (
 
 class PublishingRejected(RuntimeError):
     pass
+
+
+def sync_catalog_opportunity(db: Session, *, opportunity: Opportunity, source: Source, provider_name: str) -> None:
+    """Mirror a fully approved legacy admin record into the restricted public catalogue.
+
+    The public API and browser fallback read catalog_public_discovery. Admin review
+    currently edits the legacy opportunities table, so publication must write both
+    representations in the same database transaction.
+    """
+    allowed_kinds = {
+        "scholarship", "internship", "job", "fellowship", "grant",
+        "research", "admission", "course", "competition", "conference", "other",
+    }
+    if opportunity.kind not in allowed_kinds:
+        raise PublishingRejected("Opportunity kind is not supported by the public catalogue.")
+
+    source_url = opportunity.original_source_url
+    parsed_source_url = urlsplit(source_url)
+    if parsed_source_url.scheme != "https" or not parsed_source_url.hostname:
+        raise PublishingRejected("A valid HTTPS source URL is required for the public catalogue.")
+
+    # catalog_opportunities.source_url references catalog_sources.canonical_url.
+    # Store the exact evidence URL as an approved catalogue source so the public
+    # listing retains a working source link rather than a fabricated root URL.
+    db.execute(
+        text("""
+            INSERT INTO catalog_sources
+                (name, canonical_url, domain, source_type, permission_status, approval_status, health_status)
+            VALUES
+                (:name, :canonical_url, :domain, :source_type, 'approved', 'approved', :health_status)
+            ON CONFLICT (canonical_url) DO UPDATE SET
+                name = EXCLUDED.name,
+                domain = EXCLUDED.domain,
+                source_type = EXCLUDED.source_type,
+                permission_status = 'approved',
+                approval_status = 'approved',
+                health_status = EXCLUDED.health_status
+        """),
+        {
+            "name": source.name,
+            "canonical_url": source_url,
+            "domain": parsed_source_url.hostname.lower(),
+            "source_type": source.source_type or "official",
+            "health_status": source.health_status or "not_tested",
+        },
+    )
+
+    existing = db.execute(
+        text("SELECT id FROM catalog_opportunities WHERE slug = :slug"),
+        {"slug": opportunity.slug},
+    ).first()
+    if existing is not None and str(existing[0]) != str(opportunity.id):
+        raise PublishingRejected("A different public catalogue record already uses this slug.")
+
+    country_code = opportunity.country_code.upper() if opportunity.country_code else None
+    if country_code:
+        country_exists = db.execute(
+            text("SELECT 1 FROM catalog_countries WHERE code = :code"),
+            {"code": country_code},
+        ).first()
+        if country_exists is None:
+            country_code = None
+
+    statement = text("""
+        INSERT INTO catalog_opportunities (
+            id, slug, title, kind, provider_name, country_code, location_text,
+            description, eligibility_summary, benefits, deadline, deadline_timezone,
+            official_url, source_url, discovered_at, last_checked_at,
+            verification_status, publication_status
+        ) VALUES (
+            :id, :slug, :title, :kind, :provider_name, :country_code, :location_text,
+            :description, :eligibility_summary, :benefits, :deadline, :deadline_timezone,
+            :official_url, :source_url, :discovered_at, :last_checked_at,
+            'verified', 'approved'
+        )
+        ON CONFLICT (id) DO UPDATE SET
+            slug = EXCLUDED.slug,
+            title = EXCLUDED.title,
+            kind = EXCLUDED.kind,
+            provider_name = EXCLUDED.provider_name,
+            country_code = EXCLUDED.country_code,
+            location_text = EXCLUDED.location_text,
+            description = EXCLUDED.description,
+            eligibility_summary = EXCLUDED.eligibility_summary,
+            benefits = EXCLUDED.benefits,
+            deadline = EXCLUDED.deadline,
+            deadline_timezone = EXCLUDED.deadline_timezone,
+            official_url = EXCLUDED.official_url,
+            source_url = EXCLUDED.source_url,
+            last_checked_at = EXCLUDED.last_checked_at,
+            verification_status = 'verified',
+            publication_status = 'approved',
+            updated_at = CURRENT_TIMESTAMP
+    """).bindparams(bindparam("benefits", type_=JSON))
+    db.execute(statement, {
+        "id": opportunity.id,
+        "slug": opportunity.slug,
+        "title": opportunity.title,
+        "kind": opportunity.kind,
+        "provider_name": provider_name,
+        "country_code": country_code,
+        "location_text": opportunity.city,
+        "description": opportunity.description or "",
+        "eligibility_summary": None,
+        "benefits": opportunity.benefits or [],
+        "deadline": opportunity.deadline,
+        "deadline_timezone": opportunity.deadline_timezone,
+        "official_url": opportunity.official_url,
+        "source_url": source_url,
+        "discovered_at": opportunity.discovered_at,
+        "last_checked_at": datetime.now(timezone.utc),
+    })
+
+
+def update_catalog_publication_state(
+    db: Session, *, opportunity_id: UUID, publication_status: str, verification_status: str
+) -> None:
+    """Remove changed, rejected or archived legacy records from public discovery."""
+    bind = db.get_bind()
+    if bind.dialect.name == "sqlite" and not inspect(bind).has_table("catalog_opportunities"):
+        return
+    db.execute(
+        text("""
+            UPDATE catalog_opportunities
+            SET publication_status = :publication_status,
+                verification_status = :verification_status,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = :opportunity_id
+        """),
+        {
+            "publication_status": publication_status,
+            "verification_status": verification_status,
+            "opportunity_id": opportunity_id,
+        },
+    )
 
 
 def _has_publish_permission(db: Session, admin: AdminUser) -> bool:
@@ -153,6 +289,10 @@ def approve_and_publish(
     opportunity.last_verified_at = now
     opportunity.last_checked_at = now
     opportunity.published_at = now
+
+    sync_catalog_opportunity(
+        db, opportunity=opportunity, source=source, provider_name=str(provider_name)
+    )
 
     db.add(PublishingReview(
         opportunity_id=opportunity.id,
