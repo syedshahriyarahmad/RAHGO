@@ -248,6 +248,7 @@ export default async function RoutedPage({
   const queryValues = searchParams ? await searchParams : {};
   const readParam = (value?: string | string[]) => Array.isArray(value) ? value[0] || "" : value || "";
   const query = readParam(queryValues.q);
+  const selectedSearchCategory = readParam(queryValues.category);
   const filters = {
     country: readParam(queryValues.country),
     level: readParam(queryValues.level),
@@ -274,6 +275,14 @@ export default async function RoutedPage({
   const selectedCountry = slug[0] === "countries" && slug[1] ? studyDestinations.find((country) => slugify(country.name) === slug[1]) : undefined;
   const opportunityParams = new URLSearchParams();
   if (query) opportunityParams.set("q", query);
+  if (path === "search" && selectedSearchCategory && selectedSearchCategory !== "all") {
+    const searchCategoryKinds: Record<string, string> = {
+      scholarships: "scholarship", jobs: "job", internships: "internship",
+      fellowships: "fellowship", grants: "grant", courses: "course"
+    };
+    const selectedKind = searchCategoryKinds[selectedSearchCategory];
+    if (selectedKind) opportunityParams.set("kind", selectedKind);
+  }
   if (moduleKind && path !== "universities" && path !== "university-admissions" && path !== "countries") opportunityParams.set("kind", moduleKind);
   if (path === "pakistan-jobs" || path === "pakistan-internships") opportunityParams.set("country", "PK");
   if (path === "international-jobs" || path === "international-internships") opportunityParams.set("exclude_country", "PK");
