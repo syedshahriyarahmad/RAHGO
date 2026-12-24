@@ -13,7 +13,7 @@ FastAPI backend for RAHGO web and mobile clients.
 - Publication gate requiring an active MFA administrator, publish permission, approved source/collection permission, and verified field values before a listing can be published.
 - Approved HTTPS RSS/public API source connector and Meilisearch index adapter; index writes are queued only after publication and results are rechecked against PostgreSQL.
 - Celery workers for approved RSS candidate collection, deadline expiry, search-index outbox processing and private document malware scans.
-- Private S3-compatible document upload/download/delete APIs. Presigned uploads are short-lived and owner-scoped; downloads are blocked until server-side encryption is confirmed and ClamAV marks the file clean.
+- Private S3-compatible document upload/download/delete APIs. Presigned uploads are short-lived and owner-scoped; Supabase-managed encryption at rest is used, and downloads remain blocked until ClamAV marks the file clean.
 - Local Docker stack for PostgreSQL, Redis, Meilisearch, MinIO, FastAPI, Celery worker/beat and optional ClamAV.
 
 ## Backend setup
