@@ -562,10 +562,15 @@ export default async function RoutedPage({
                       <Link className="secondary-filter-link" href={"/" + path}>Clear filters</Link>
                     </div>
                   </form>
+                  {!usesProgrammeFeed && (
+                    <p className="route-alert">For live opportunities, keyword, country and deadline filters are supported. Funding, salary, eligibility, remote-only and sorting filters stay disabled until those details are verified in the public catalogue.</p>
+                  )}
                   {slug[0] === "countries" ? null : path === "universities" ? (
                     <UniversityDirectoryFeed endpoint={universityEndpoint} />
                   ) : ["university-admissions", "admissions"].includes(path) ? (
                     <ProgrammeFeed endpoint={programmeEndpoint} />
+                  ) : unsupportedCatalogueCategory ? (
+                    <div className="route-alert">This category cannot be filtered safely from the current verified catalogue yet. No unverified or guessed listings are shown.</div>
                   ) : (
                     <OpportunityFeed endpoint={feedEndpoint} label={info.title.toLowerCase()} />
                   )}
