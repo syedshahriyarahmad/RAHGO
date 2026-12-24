@@ -475,7 +475,7 @@ export default async function RoutedPage({
                       </label>
                       <label className="filter-field">
                         <span>Education level</span>
-                        <select name="level" defaultValue={filters.level}>
+                        <select name="level" defaultValue={filters.level} disabled={!usesProgrammeFeed}>
                           <option value="">Any level</option>
                           <option value="School">School</option>
                           <option value="Intermediate">Intermediate</option>
@@ -490,7 +490,7 @@ export default async function RoutedPage({
                       </label>
                       <label className="filter-field">
                         <span>Funding</span>
-                        <select name="funding" defaultValue={filters.funding}>
+                        <select name="funding" defaultValue={filters.funding} disabled={!usesProgrammeFeed}>
                           <option value="">Any funding</option>
                           <option value="Fully Funded">Fully funded</option>
                           <option value="Partially Funded">Partially funded</option>
@@ -505,52 +505,52 @@ export default async function RoutedPage({
                           <option value="">Any deadline</option>
                           <option value="open">Open now</option>
                           <option value="closing-soon">Closing soon</option>
-                          <option value="rolling">Rolling applications</option>
+                          <option value="rolling" disabled>Rolling applications (not available)</option>
                         </select>
                       </label>
                       <label className="filter-field">
                         <span>Paid opportunity</span>
-                        <select name="paid" defaultValue={filters.paid}><option value="">Any</option><option value="yes">Paid</option><option value="no">Unpaid</option></select>
+                        <select name="paid" defaultValue={filters.paid} disabled={!usesProgrammeFeed}><option value="">Any</option><option value="yes">Paid</option><option value="no">Unpaid</option></select>
                       </label>
                       <label className="filter-field">
                         <span>Visa sponsorship</span>
-                        <select name="visa_sponsorship" defaultValue={filters.visa}><option value="">Any</option><option value="yes">Confirmed yes</option><option value="no">Confirmed no</option></select>
+                        <select name="visa_sponsorship" defaultValue={filters.visa} disabled={!usesProgrammeFeed}><option value="">Any</option><option value="yes">Confirmed yes</option><option value="no">Confirmed no</option></select>
                       </label>
                       <label className="filter-field">
                         <span>Application fee</span>
-                        <select name="free_application" defaultValue={filters.freeApplication}><option value="">Any</option><option value="true">Free application fee</option></select>
+                        <select name="free_application" defaultValue={filters.freeApplication} disabled={!usesProgrammeFeed}><option value="">Any</option><option value="true">Free application fee</option></select>
                       </label>
                       <label className="filter-field">
                         <span>Paid application fee</span>
-                        <select name="paid_application" defaultValue={filters.paidApplication}><option value="">Any</option><option value="true">Paid application fee</option></select>
+                        <select name="paid_application" defaultValue={filters.paidApplication} disabled={!usesProgrammeFeed}><option value="">Any</option><option value="true">Paid application fee</option></select>
                       </label>
                       <label className="filter-field">
                         <span>No IELTS</span>
-                        <select name="no_ielts" defaultValue={filters.noIelts}><option value="">Any</option><option value="true">No IELTS (officially confirmed)</option></select>
+                        <select name="no_ielts" defaultValue={filters.noIelts} disabled={!usesProgrammeFeed}><option value="">Any</option><option value="true">No IELTS (officially confirmed)</option></select>
                       </label>
                       <label className="filter-field">
                         <span>No entrance exam</span>
-                        <select name="no_entrance_exam" defaultValue={filters.noEntranceExam}><option value="">Any</option><option value="true">No exam (officially confirmed)</option></select>
+                        <select name="no_entrance_exam" defaultValue={filters.noEntranceExam} disabled={!usesProgrammeFeed}><option value="">Any</option><option value="true">No exam (officially confirmed)</option></select>
                       </label>
                       <label className="filter-field">
                         <span>English taught</span>
-                        <select name="english_taught" defaultValue={filters.englishTaught}><option value="">Any</option><option value="true">English-taught</option></select>
+                        <select name="english_taught" defaultValue={filters.englishTaught} disabled={!usesProgrammeFeed}><option value="">Any</option><option value="true">English-taught</option></select>
                       </label>
                       <label className="filter-field">
                         <span>Tuition-free</span>
-                        <select name="tuition_free" defaultValue={filters.tuitionFree}><option value="">Any</option><option value="true">Tuition-free (confirmed)</option></select>
+                        <select name="tuition_free" defaultValue={filters.tuitionFree} disabled={!usesProgrammeFeed}><option value="">Any</option><option value="true">Tuition-free (confirmed)</option></select>
                       </label>
                       <label className="filter-field">
                         <span>Maximum annual tuition</span>
-                        <input name="low_tuition_max" type="number" min="0" step="0.01" defaultValue={filters.lowTuition} placeholder="Any amount" />
+                        <input name="low_tuition_max" type="number" min="0" step="0.01" defaultValue={filters.lowTuition} placeholder="Any amount" disabled={!usesProgrammeFeed} />
                       </label>
                       <label className="filter-field">
                         <span>Tuition currency</span>
-                        <input name="low_tuition_currency" maxLength={3} defaultValue={filters.lowTuitionCurrency} placeholder="e.g. EUR" />
+                        <input name="low_tuition_currency" maxLength={3} defaultValue={filters.lowTuitionCurrency} placeholder="e.g. EUR" disabled={!usesProgrammeFeed} />
                       </label>
                       <label className="filter-field">
                         <span>Sort by</span>
-                        <select name="sort" defaultValue={filters.sort}>
+                        <select name="sort" defaultValue={filters.sort} disabled>
                           <option value="relevance">Relevance</option>
                           <option value="deadline">Deadline</option>
                           <option value="newest">Recently added</option>
