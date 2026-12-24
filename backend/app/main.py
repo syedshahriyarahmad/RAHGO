@@ -93,6 +93,8 @@ def health() -> dict[str, object]:
     email_delivery_configured = bool(
         os.getenv("SMTP_HOST", "").strip()
         and os.getenv("SMTP_FROM", "").strip()
+        and os.getenv("SMTP_USERNAME", "").strip()
+        and os.getenv("SMTP_PASSWORD", "")
         and os.getenv("RAHGO_PUBLIC_APP_URL", "").strip().startswith("https://")
     )
     document_storage_configured = all(
