@@ -300,7 +300,7 @@ export default async function RoutedPage({
   };
   const categoryKind = categoryKindByPath[path] || opportunityModules.find(module => module.slug === path)?.kind;
   const supportedCatalogueKinds = new Set(["scholarship", "internship", "job", "fellowship", "grant", "research", "admission", "course", "competition", "conference", "other"]);
-  const unsupportedCatalogueCategory = isRemoteOnlyCategory || isFieldSpecificCategory || Boolean(categoryKind && !supportedCatalogueKinds.has(categoryKind));
+  const unsupportedCatalogueCategory = isRemoteOnlyCategory || isFieldSpecificCategory || Boolean(categoryKind && (!supportedCatalogueKinds.has(categoryKind) || ["volunteering", "exchange"].includes(categoryKind))) || ["apprenticeships", "creative", "sports"].includes(path);
   if (categoryKind) opportunityParams.set("kind", categoryKind);
 
   if (["pakistan-jobs", "jobs/pakistan", "pakistan-internships", "internships/pakistan"].includes(path)) {
