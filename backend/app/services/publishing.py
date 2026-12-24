@@ -59,13 +59,7 @@ def sync_catalog_opportunity(db: Session, *, opportunity: Opportunity, source: S
                 (name, canonical_url, domain, source_type, permission_status, approval_status, health_status)
             VALUES
                 (:name, :canonical_url, :domain, :source_type, 'allowed', 'approved', :health_status)
-            ON CONFLICT (canonical_url) DO UPDATE SET
-                name = EXCLUDED.name,
-                domain = EXCLUDED.domain,
-                source_type = EXCLUDED.source_type,
-                permission_status = 'allowed',
-                approval_status = 'approved',
-                health_status = EXCLUDED.health_status
+            ON CONFLICT (canonical_url) DO NOTHING
         """),
         {
             "name": source.name,
@@ -75,6 +69,17 @@ def sync_catalog_opportunity(db: Session, *, opportunity: Opportunity, source: S
             "health_status": source.health_status or "not_tested",
         },
     )
+    catalogue_source = db.execute(
+        text("SELECT domain, approval_status, permission_status FROM catalog_sources WHERE canonical_url = :url"),
+        {"url": source_url},
+    ).mappings().first()
+    if (
+        catalogue_source is None
+        or catalogue_source["domain"].lower() != parsed_source_url.hostname.lower()
+        or catalogue_source["approval_status"] != "approved"
+        or catalogue_source["permission_status"] != "allowed"
+    ):
+        raise PublishingRejected("Catalogue source permission is not approved and allowed.")
 
     existing = db.execute(
         text("SELECT id FROM catalog_opportunities WHERE slug = :slug"),
