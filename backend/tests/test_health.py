@@ -13,7 +13,7 @@ def test_health_reports_missing_database_as_degraded(monkeypatch):
     monkeypatch.delenv("RAHGO_RATE_LIMIT_SECRET", raising=False)
     monkeypatch.delenv("RAHGO_TOTP_ENCRYPTION_KEY", raising=False)
     for key in (
-        "SMTP_HOST", "SMTP_FROM", "S3_ENDPOINT_URL", "S3_ACCESS_KEY_ID",
+        "SMTP_HOST", "SMTP_FROM", "SMTP_USERNAME", "SMTP_PASSWORD", "S3_ENDPOINT_URL", "S3_ACCESS_KEY_ID",
         "S3_SECRET_ACCESS_KEY", "S3_DOCUMENTS_BUCKET", "CLAMD_HOST",
         "REDIS_URL", "MEILI_HOST", "MEILI_MASTER_KEY",
     ):
