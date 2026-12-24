@@ -58,12 +58,12 @@ def sync_catalog_opportunity(db: Session, *, opportunity: Opportunity, source: S
             INSERT INTO catalog_sources
                 (name, canonical_url, domain, source_type, permission_status, approval_status, health_status)
             VALUES
-                (:name, :canonical_url, :domain, :source_type, 'approved', 'approved', :health_status)
+                (:name, :canonical_url, :domain, :source_type, 'allowed', 'approved', :health_status)
             ON CONFLICT (canonical_url) DO UPDATE SET
                 name = EXCLUDED.name,
                 domain = EXCLUDED.domain,
                 source_type = EXCLUDED.source_type,
-                permission_status = 'approved',
+                permission_status = 'allowed',
                 approval_status = 'approved',
                 health_status = EXCLUDED.health_status
         """),
