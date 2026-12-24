@@ -3,7 +3,7 @@ from __future__ import annotations
 from uuid import UUID
 
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
@@ -20,6 +20,19 @@ from app.models import (
 def build_discovery_admin():
     engine=create_engine("sqlite+pysqlite:///:memory:",connect_args={"check_same_thread":False},poolclass=StaticPool)
     Base.metadata.create_all(engine)
+    # Production uses the Supabase view that exposes only approved, verified
+    # catalogue rows. This empty SQLite view preserves that public boundary
+    # while testing that newly created unverified drafts remain private.
+    with engine.begin() as connection:
+        connection.execute(text("""
+            CREATE VIEW catalog_public_discovery AS
+            SELECT id, slug, title, kind, provider_name, country_code,
+                   NULL AS location_text, description, NULL AS eligibility_summary,
+                   benefits, deadline, NULL AS deadline_timezone, official_url,
+                   original_source_url AS source_url, created_at AS discovered_at,
+                   last_checked_at, verification_status, publication_status
+            FROM opportunities WHERE 1 = 0
+        """))
     db=Session(engine)
     user=User(full_name="Discovery Reviewer",email="discovery-reviewer@example.com",password_hash="hash",account_status="active")
     db.add(user);db.flush()
