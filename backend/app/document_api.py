@@ -141,11 +141,6 @@ def complete_document_upload(
         row.scan_status = "rejected"
         db.commit()
         raise HTTPException(status_code=422, detail="Uploaded object size or MIME type did not match the upload request.")
-    if not head["server_side_encryption"]:
-        row.upload_status = "rejected"
-        row.scan_status = "rejected"
-        db.commit()
-        raise HTTPException(status_code=422, detail="Storage did not confirm server-side encryption.")
     try:
         content = read_object(row.object_key, max_bytes=MAX_DOCUMENT_SIZE)
         validate_document_bytes(row.original_filename, row.mime_type, content)
