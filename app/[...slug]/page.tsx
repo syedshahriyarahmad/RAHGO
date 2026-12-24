@@ -490,7 +490,7 @@ export default async function RoutedPage({
                       </label>
                       <label className="filter-field">
                         <span>Funding</span>
-                        <select name="funding" defaultValue={filters.funding} disabled={!usesProgrammeFeed}>
+                        <select name="funding" defaultValue={filters.funding} disabled>
                           <option value="">Any funding</option>
                           <option value="Fully Funded">Fully funded</option>
                           <option value="Partially Funded">Partially funded</option>
@@ -501,7 +501,7 @@ export default async function RoutedPage({
                       </label>
                       <label className="filter-field">
                         <span>Deadline</span>
-                        <select name="deadline" defaultValue={filters.deadline}>
+                        <select name="deadline" defaultValue={filters.deadline} disabled={usesProgrammeFeed}>
                           <option value="">Any deadline</option>
                           <option value="open">Open now</option>
                           <option value="closing-soon">Closing soon</option>
@@ -510,11 +510,11 @@ export default async function RoutedPage({
                       </label>
                       <label className="filter-field">
                         <span>Paid opportunity</span>
-                        <select name="paid" defaultValue={filters.paid} disabled={!usesProgrammeFeed}><option value="">Any</option><option value="yes">Paid</option><option value="no">Unpaid</option></select>
+                        <select name="paid" defaultValue={filters.paid} disabled><option value="">Any</option><option value="yes">Paid</option><option value="no">Unpaid</option></select>
                       </label>
                       <label className="filter-field">
                         <span>Visa sponsorship</span>
-                        <select name="visa_sponsorship" defaultValue={filters.visa} disabled={!usesProgrammeFeed}><option value="">Any</option><option value="yes">Confirmed yes</option><option value="no">Confirmed no</option></select>
+                        <select name="visa_sponsorship" defaultValue={filters.visa} disabled><option value="">Any</option><option value="yes">Confirmed yes</option><option value="no">Confirmed no</option></select>
                       </label>
                       <label className="filter-field">
                         <span>Application fee</span>
