@@ -9,7 +9,7 @@ from app.models import (
     AdminPermission, AdminRole, AdminRolePermission, AdminUser, AdminUserRole,
     Base, Opportunity, Source, University, VerificationRecord,
 )
-from app.services.publishing import PublishingRejected, approve_and_publish
+from app.services.publishing import PublishingRejected, approve_and_publish, update_catalog_publication_state
 
 
 @pytest.fixture()
@@ -182,3 +182,23 @@ def test_publishing_rejects_source_url_outside_approved_domain(session):
 
     with pytest.raises(PublishingRejected, match="Original source URL must match"):
         approve_and_publish(session, opportunity_id=opportunity.id, reviewer_admin_id=admin.id)
+
+
+
+def test_catalogue_visibility_is_removed_when_admin_reopens_review(session):
+    admin = setup_admin(session)
+    opportunity, _ = setup_draft(session)
+    approve_and_publish(session, opportunity_id=opportunity.id, reviewer_admin_id=admin.id)
+
+    update_catalog_publication_state(
+        session,
+        opportunity_id=opportunity.id,
+        publication_status="pending_review",
+        verification_status="unverified",
+    )
+    row = session.execute(
+        text("SELECT publication_status, verification_status FROM catalog_opportunities WHERE id = :id"),
+        {"id": str(opportunity.id)},
+    ).mappings().one()
+    assert row["publication_status"] == "pending_review"
+    assert row["verification_status"] == "unverified"
