@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from sqlalchemy import JSON, bindparam, inspect, select, text
+from sqlalchemy import JSON, bindparam, select, text
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -153,8 +153,12 @@ def update_catalog_publication_state(
 ) -> None:
     """Remove changed, rejected or archived legacy records from public discovery."""
     bind = db.get_bind()
-    if bind.dialect.name == "sqlite" and not inspect(bind).has_table("catalog_opportunities"):
-        return
+    if bind.dialect.name == "sqlite":
+        table_exists = db.execute(
+            text("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'catalog_opportunities'")
+        ).first()
+        if table_exists is None:
+            return
     db.execute(
         text("""
             UPDATE catalog_opportunities
