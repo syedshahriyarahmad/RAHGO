@@ -71,7 +71,10 @@ def _catalogue_public_query(filters: SearchFilters) -> tuple[str, dict[str, Any]
         "english_taught": filters.english_taught,
         "tuition_free": filters.tuition_free,
     }
-    requested = [name for name, value in unsupported.items() if value is not None and value is not False and value != ""]
+    requested = [
+        name for name, value in unsupported.items()
+        if value is not None and (name in {"visa_sponsorship", "paid"} or (value is not False and value != ""))
+    ]
     if requested:
         raise HTTPException(
             status_code=422,
