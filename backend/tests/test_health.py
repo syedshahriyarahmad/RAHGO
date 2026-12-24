@@ -29,6 +29,8 @@ def test_health_reports_missing_database_as_degraded(monkeypatch):
     assert body["schema_ready"] is False
     assert body["admin_auth_configured"] is False
     assert body["ai_execution_enabled"] is False
+    assert body["openai_api_configured"] is False
+    assert body["openai_assistant_enabled"] is False
     assert body["feature_readiness"] == {
         "email_delivery_configured": False,
         "document_storage_configured": False,
@@ -36,6 +38,8 @@ def test_health_reports_missing_database_as_degraded(monkeypatch):
         "redis_broker_configured": False,
         "document_uploads_enabled": False,
         "search_index_configured": False,
+        "openai_api_configured": False,
+        "openai_assistant_enabled": False,
     }
     assert "DATABASE_URL" in body["reason"]
 
