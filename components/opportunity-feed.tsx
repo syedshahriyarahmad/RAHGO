@@ -112,13 +112,16 @@ function mapCatalogOpportunity(row: CatalogOpportunity): Opportunity {
 async function fetchSupabaseCatalog(params: URLSearchParams, signal: AbortSignal): Promise<PageResponse<Opportunity>> {
   const { base, key } = supabaseCatalogConfig();
   if (!base || !key) throw new Error("Neither the RAHGO API nor its public catalog connection is configured.");
+  const supportedFilters = new Set(["kind", "country", "exclude_country"]);
+  if ([...params.keys()].some((key) => !supportedFilters.has(key))) {
+    throw new Error("The public catalog fallback cannot apply every requested filter yet.");
+  }
   const kind = params.get("kind");
-  if (!kind) throw new Error("The fallback catalog requires a category filter.");
   const query = new URLSearchParams({
     select: "id,slug,title,kind,provider_name,country_code,location_text,description,eligibility_summary,benefits,deadline,deadline_timezone,official_url,source_url,verification_status,publication_status,last_checked_at",
-    kind: "eq." + kind,
     order: "deadline.asc.nullslast"
   });
+  if (kind) query.set("kind", "eq." + kind);
   const country = params.get("country");
   if (country) query.set("country_code", "eq." + country.toUpperCase());
   const excludedCountry = params.get("exclude_country");
@@ -154,7 +157,8 @@ function prettyDate(value?: string | null, zone?: string | null) {
   if (!value) return "No deadline published";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  const formatted = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", ...(zone ? { timeZone: zone } : {}) }).format(date);
+  const options: Intl.DateTimeFormatOptions = zone ? { dateStyle: "medium", timeStyle: "short", timeZone: zone } : { dateStyle: "medium", timeZone: "UTC" };
+  const formatted = new Intl.DateTimeFormat("en", options).format(date);
   return zone ? formatted + " (" + zone + ")" : formatted;
 }
 
@@ -226,7 +230,14 @@ export function OpportunityFeed({ endpoint, label = "opportunities" }: { endpoin
           const response = await fetchWithNetworkDiagnostics(url, { headers: { Accept: "application/json" }, signal: controller.signal, cache: "no-store" });
           if (!response.ok) throw new Error(response.status === 503 ? "The RAHGO database is not connected." : "The opportunity service returned HTTP " + response.status + ".");
           const result = await response.json() as PageResponse<Opportunity>;
-          setData(result); setState("ready"); setError(""); return;
+          if (result.items?.length || [...params.keys()].some((key) => !["kind", "country", "exclude_country"].includes(key))) {
+            setData(result); setState("ready"); setError(""); return;
+          }
+          // The legacy FastAPI opportunity table can be empty while the
+          // approved catalogue has live records. Fall back only for filters
+          // the catalogue view can enforce exactly.
+          apiError = new Error("The legacy opportunity table returned no records; checking the approved catalog.");
+
         } catch (reason) {
           if (reason instanceof Error && reason.name === "AbortError") return;
           apiError = reason;
