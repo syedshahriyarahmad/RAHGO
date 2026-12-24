@@ -10,6 +10,7 @@ from sqlalchemy import inspect, text
 
 from .api import router
 from .auth_api import router as auth_router
+from .ai_api import router as ai_router
 from .user_api import router as user_router
 from .organization_api import router as organization_router
 from .admin_auth_api import router as admin_auth_router
@@ -48,6 +49,7 @@ app.add_middleware(
 
 app.include_router(router)
 app.include_router(auth_router)
+app.include_router(ai_router)
 app.include_router(user_router)
 app.include_router(organization_router)
 app.include_router(admin_auth_router)
@@ -106,6 +108,10 @@ def health() -> dict[str, object]:
     search_index_configured = bool(
         os.getenv("MEILI_HOST", "").strip() and os.getenv("MEILI_MASTER_KEY", "").strip()
     )
+    openai_api_configured = bool(os.getenv("OPENAI_API_KEY", "").strip())
+    openai_assistant_enabled = (
+        openai_api_configured and os.getenv("RAHGO_AI_EXECUTION_ENABLED", "false").lower() == "true"
+    )
 
     if not database_configured:
         reason = "DATABASE_URL is not configured."
@@ -137,7 +143,11 @@ def health() -> dict[str, object]:
             "redis_broker_configured": redis_broker_configured,
             "document_uploads_enabled": document_uploads_enabled,
             "search_index_configured": search_index_configured,
+            "openai_api_configured": openai_api_configured,
+            "openai_assistant_enabled": openai_assistant_enabled,
         },
+        "openai_api_configured": openai_api_configured,
+        "openai_assistant_enabled": openai_assistant_enabled,
         "tinyfish_configured": bool(os.getenv("TINYFISH_API_KEY")),
         "ai_execution_enabled": os.getenv("RAHGO_AI_EXECUTION_ENABLED", "false").lower() == "true",
         "public_opportunities_api": True,
