@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -16,6 +16,47 @@ from app.services.publishing import PublishingRejected, approve_and_publish
 def session():
     engine = create_engine("sqlite+pysqlite:///:memory:")
     Base.metadata.create_all(engine)
+    with engine.begin() as connection:
+        connection.execute(text("""
+            CREATE TABLE catalog_sources (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                canonical_url TEXT NOT NULL UNIQUE,
+                domain TEXT NOT NULL,
+                source_type TEXT NOT NULL,
+                permission_status TEXT NOT NULL,
+                approval_status TEXT NOT NULL,
+                health_status TEXT NOT NULL,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+        """))
+        connection.execute(text("CREATE TABLE catalog_countries (code CHAR(2) PRIMARY KEY)"))
+        connection.execute(text("INSERT INTO catalog_countries (code) VALUES ('PK')"))
+        connection.execute(text("""
+            CREATE TABLE catalog_opportunities (
+                id TEXT PRIMARY KEY,
+                slug TEXT NOT NULL UNIQUE,
+                title TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                provider_name TEXT NOT NULL,
+                country_code CHAR(2),
+                location_text TEXT,
+                description TEXT NOT NULL,
+                eligibility_summary TEXT,
+                benefits JSON NOT NULL DEFAULT '[]',
+                deadline DATETIME,
+                deadline_timezone TEXT,
+                official_url TEXT NOT NULL,
+                source_url TEXT NOT NULL,
+                discovered_at DATETIME NOT NULL,
+                last_checked_at DATETIME,
+                verification_status TEXT NOT NULL,
+                publication_status TEXT NOT NULL,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (source_url) REFERENCES catalog_sources(canonical_url)
+            )
+        """))
     with Session(engine) as db:
         yield db
 
@@ -86,6 +127,21 @@ def test_approved_mfa_admin_can_publish_evidence_backed_record(session):
     assert result.publication_status == "published"
     assert result.verification_status == "verified"
     assert result.published_at is not None
+    catalogue = session.execute(
+        text("SELECT slug, provider_name, source_url, verification_status, publication_status FROM catalog_opportunities WHERE id = :id"),
+        {"id": str(opportunity.id)},
+    ).mappings().one()
+    assert catalogue["slug"] == opportunity.slug
+    assert catalogue["provider_name"] == "Official provider"
+    assert catalogue["source_url"] == opportunity.original_source_url
+    assert catalogue["verification_status"] == "verified"
+    assert catalogue["publication_status"] == "approved"
+    catalogue_source = session.execute(
+        text("SELECT approval_status, permission_status FROM catalog_sources WHERE canonical_url = :url"),
+        {"url": opportunity.original_source_url},
+    ).mappings().one()
+    assert catalogue_source["approval_status"] == "approved"
+    assert catalogue_source["permission_status"] == "approved"
 
 
 @pytest.mark.parametrize("options, message", [
