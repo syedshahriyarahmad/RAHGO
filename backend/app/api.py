@@ -130,7 +130,9 @@ def _public_catalogue_opportunity(row: Any) -> PublicOpportunity:
         "kind": data["kind"],
         "provider_name": data.get("provider_name"),
         "country_code": str(data["country_code"]).strip() if data.get("country_code") else None,
+        "location_text": data.get("location_text"),
         "description": data.get("description"),
+        "eligibility_summary": data.get("eligibility_summary"),
         "benefits": benefits,
         "deadline": data.get("deadline"),
         "deadline_timezone": data.get("deadline_timezone"),
@@ -151,7 +153,7 @@ def _page_opportunities(db: Session, filters: SearchFilters, page: int, page_siz
     ).scalar_one()
     rows = db.execute(
         text(
-            "SELECT id, slug, title, kind, provider_name, country_code, description, benefits, "
+            "SELECT id, slug, title, kind, provider_name, country_code, location_text, description, eligibility_summary, benefits, "
             "deadline, deadline_timezone, official_url, source_url, last_checked_at, verification_status "
             "FROM catalog_public_discovery WHERE " + where_sql +
             " ORDER BY deadline ASC NULLS LAST, discovered_at DESC "
