@@ -29,7 +29,7 @@ app = FastAPI(
 
 origins = [
     value.strip().rstrip("/")
-    for value in os.getenv("RAHGO_CORS_ORIGINS", "https://rahgo.vercel.app").split(",")
+    for value in os.getenv("RAHGO_CORS_ORIGINS", "https://rahgo.vercel.app,https://rahgo-syedshahriyarahmad.vercel.app").split(",")
     if value.strip()
 ]
 app.add_middleware(
