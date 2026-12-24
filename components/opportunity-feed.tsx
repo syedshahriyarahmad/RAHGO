@@ -122,20 +122,20 @@ async function fetchSupabaseCatalog(params: URLSearchParams, signal: AbortSignal
     select: "id,slug,title,kind,provider_name,country_code,location_text,description,eligibility_summary,benefits,deadline,deadline_timezone,official_url,source_url,verification_status,publication_status,last_checked_at",
     order: "deadline.asc.nullslast"
   });
-  const kind = params.get("kind");
-  if (kind) query.set("kind", "eq." + kind);
+  const safeFilter = (value: string) => value.replace(/[(),.*\\%_"]/g, " ").replace(/\\s+/g, " ").trim();
+  const kind = safeFilter(params.get("kind") || "").toLowerCase();
+  if (kind && /^[a-z_]+$/.test(kind)) query.set("kind", "eq." + kind);
   const page = Math.max(1, Number.parseInt(params.get("page") || "1", 10) || 1);
   const pageSize = Math.min(100, Math.max(1, Number.parseInt(params.get("page_size") || "20", 10) || 20));
   query.set("limit", String(pageSize));
   query.set("offset", String((page - 1) * pageSize));
 
   const andConditions: string[] = [];
-  const country = params.get("country");
-  if (country) andConditions.push("country_code.eq." + country.toUpperCase());
-  const excludedCountry = params.get("exclude_country");
-  if (excludedCountry) andConditions.push("country_code.neq." + excludedCountry.toUpperCase());
+  const country = (params.get("country") || "").toUpperCase();
+  if (/^[A-Z]{2}$/.test(country)) andConditions.push("country_code.eq." + country);
+  const excludedCountry = (params.get("exclude_country") || "").toUpperCase();
+  if (/^[A-Z]{2}$/.test(excludedCountry)) andConditions.push("country_code.neq." + excludedCountry);
 
-  const safeFilter = (value: string) => value.replace(/[(),.*]/g, " ").trim();
   const searchTerm = safeFilter(params.get("q") || "");
   if (searchTerm) {
     andConditions.push("or(title.ilike.*" + searchTerm + "*,provider_name.ilike.*" + searchTerm + "*,description.ilike.*" + searchTerm + "*,eligibility_summary.ilike.*" + searchTerm + "*)");
