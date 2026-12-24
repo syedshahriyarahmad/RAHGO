@@ -83,14 +83,14 @@ def _catalogue_public_query(filters: SearchFilters) -> tuple[str, dict[str, Any]
 
     clauses = [
         "official_url IS NOT NULL",
-        "btrim(official_url) <> ''",
+        "trim(official_url) <> ''",
         "source_url IS NOT NULL",
-        "btrim(source_url) <> ''",
+        "trim(source_url) <> ''",
     ]
     params: dict[str, Any] = {}
     if filters.q:
         clauses.append(
-            "(title ILIKE :q OR provider_name ILIKE :q OR description ILIKE :q OR eligibility_summary ILIKE :q)"
+            "(lower(title) LIKE lower(:q) OR lower(provider_name) LIKE lower(:q) OR lower(description) LIKE lower(:q) OR lower(eligibility_summary) LIKE lower(:q))"
         )
         params["q"] = "%" + filters.q.strip() + "%"
     if filters.kind:
@@ -146,14 +146,14 @@ def _public_catalogue_opportunity(row: Any) -> PublicOpportunity:
 def _page_opportunities(db: Session, filters: SearchFilters, page: int, page_size: int):
     where_sql, params = _catalogue_public_query(filters)
     total = db.execute(
-        text("SELECT count(*) FROM public.catalog_public_discovery WHERE " + where_sql),
+        text("SELECT count(*) FROM catalog_public_discovery WHERE " + where_sql),
         params,
     ).scalar_one()
     rows = db.execute(
         text(
             "SELECT id, slug, title, kind, provider_name, country_code, description, benefits, "
             "deadline, deadline_timezone, official_url, source_url, last_checked_at, verification_status "
-            "FROM public.catalog_public_discovery WHERE " + where_sql +
+            "FROM catalog_public_discovery WHERE " + where_sql +
             " ORDER BY deadline ASC NULLS LAST, discovered_at DESC "
             "OFFSET :offset LIMIT :limit"
         ),
@@ -187,9 +187,9 @@ def get_opportunity(slug: str, db: Session = Depends(get_db)):
         text(
             "SELECT id, slug, title, kind, provider_name, country_code, description, benefits, "
             "deadline, deadline_timezone, official_url, source_url, last_checked_at, verification_status "
-            "FROM public.catalog_public_discovery "
-            "WHERE slug = :slug AND official_url IS NOT NULL AND btrim(official_url) <> '' "
-            "AND source_url IS NOT NULL AND btrim(source_url) <> ''"
+            "FROM catalog_public_discovery "
+            "WHERE slug = :slug AND official_url IS NOT NULL AND trim(official_url) <> '' "
+            "AND source_url IS NOT NULL AND trim(source_url) <> ''"
         ),
         {"slug": slug},
     ).mappings().first()
