@@ -106,7 +106,7 @@ def _check_origin(request: Request) -> None:
     origin = request.headers.get("origin")
     if not origin:
         return
-    allowed = {v.strip().rstrip("/") for v in os.getenv("RAHGO_CORS_ORIGINS", "https://rahgo.vercel.app").split(",") if v.strip()}
+    allowed = {v.strip().rstrip("/") for v in os.getenv("RAHGO_CORS_ORIGINS", "https://rahgo.vercel.app,https://rahgo-syedshahriyarahmad.vercel.app").split(",") if v.strip()}
     if origin.rstrip("/") not in allowed:
         raise HTTPException(status_code=403, detail="Request origin is not allowed.")
 
