@@ -19,7 +19,9 @@ def test_public_opportunity_is_mapped_from_verified_catalogue_fields_only():
         "kind": "internship",
         "provider_name": "Official Provider",
         "country_code": "DE",
+        "location_text": "Berlin, Germany",
         "description": "A source-backed opportunity.",
+        "eligibility_summary": "Open to international applicants.",
         "benefits": ["Monthly stipend"],
         "deadline": None,
         "deadline_timezone": None,
@@ -31,6 +33,8 @@ def test_public_opportunity_is_mapped_from_verified_catalogue_fields_only():
 
     assert opportunity.id == identifier
     assert opportunity.kind == "internship"
+    assert opportunity.location_text == "Berlin, Germany"
+    assert opportunity.eligibility_summary == "Open to international applicants."
     assert opportunity.benefits == ["Monthly stipend"]
     assert opportunity.application_fee_status == "unknown"
     assert opportunity.compensation_status == "unknown"
