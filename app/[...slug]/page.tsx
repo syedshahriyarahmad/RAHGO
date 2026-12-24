@@ -448,7 +448,7 @@ export default async function RoutedPage({
           {path === "search" && (
             <section className="route-section">
               <form className="route-search" action="/search" method="get"><Search size={18} /><label className="visually-hidden" htmlFor="route-search-input">Search opportunities</label><input id="route-search-input" name="q" defaultValue={query || ""} placeholder="Search categories, countries and fields..." /><button type="submit">Search</button></form>
-              <div className="empty-opportunity"><span className="empty-icon"><FileSearch size={22} /></span><div><h3>No live search results yet</h3><p>{query ? "The requested search cannot return live records because the opportunity database and search index are not connected." : "The search interface is ready for the future approved opportunity index. No placeholder listings are shown."}</p><span className="status-note">Search backend not connected</span></div></div>
+              <OpportunityFeed endpoint={feedEndpoint} label="search results" />
             </section>
           )}
 
