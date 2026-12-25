@@ -87,6 +87,6 @@ export function AdminLoginForm() {
       {needsTotp&&<label>Authenticator code<input inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={totp} onChange={e=>setTotp(e.target.value.replace(/\D/g,""))} required disabled={!apiBase||loading} placeholder="6-digit code"/></label>}
       <button type="submit" disabled={!apiBase||loading}>{loading?<><LoaderCircle className="rahgo-admin-spin" size={16}/> Checking API…</>:<><LockKeyhole size={16}/> Administrator sign in</>}</button>
     </form>
-    <div className="rahgo-admin-login-links"><a href="/admin/forgot-password">Forgot administrator password?</a></div><small>Separate admin session · HttpOnly cookie · MFA required for sensitive controls</small>
+    <div className="rahgo-admin-login-links"><a href="/admin/forgot-password">Forgot administrator password?</a><span aria-hidden="true"> · </span><a href="/admin/setup">First-time Super Admin setup</a></div><small>Separate admin session · HttpOnly cookie · MFA required for sensitive controls</small>
   </div>;
 }
