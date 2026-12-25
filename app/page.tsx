@@ -4,17 +4,14 @@ import Link from "next/link";
 import { NewsletterSignup } from "@/components/newsletter-signup";
 import { useState } from "react";
 import {
-  ArrowRight, ArrowUpRight, Search, GraduationCap, BriefcaseBusiness, Laptop,
+  ArrowRight, ArrowUpRight, Search, Laptop,
   Trophy, Medal, CalendarDays, HandCoins, BookOpen, Globe2, ShieldCheck,
   Users, Zap, Bell, Microscope, CheckCircle2, UserRoundPlus
 } from "lucide-react";
 import { SiteFooter, SiteHeader } from "@/components/site-shell";
 import { HeroArtwork } from "@/components/hero-artwork";
-import { OpportunityFeed } from "@/components/opportunity-feed";
 
 const categories = [
-  { name: "Scholarships", href: "/scholarships", icon: GraduationCap, tone: "blue" },
-  { name: "Jobs", href: "/jobs", icon: BriefcaseBusiness, tone: "orange" },
   { name: "Internships", href: "/internships", icon: Laptop, tone: "cyan" },
   { name: "Fellowships", href: "/fellowships", icon: Medal, tone: "pink" },
   { name: "Competitions", href: "/competitions", icon: Trophy, tone: "gold" },
@@ -24,7 +21,7 @@ const categories = [
 ];
 
 const popular = [
-  "Fully Funded Scholarships", "Study in Europe", "Remote Jobs",
+  "Study in Europe", "Career Growth",
   "Research Fellowships", "Internships", "Online Courses"
 ];
 
@@ -42,7 +39,7 @@ export default function HomePage() {
           <div className="container rahgo-reference-hero-inner">
             <div className="rahgo-reference-copy">
               <h1>One Search.<br /><em>A World of Opportunities.</em></h1>
-              <p>Discover global scholarships, jobs, internships, fellowships and more.<br className="desktop-break" /> Find opportunities that move your future forward.</p>
+              <p>Explore learning, research and career pathways from trusted providers.<br className="desktop-break" /> Find opportunities that move your future forward.</p>
               <form className="rahgo-reference-search" action="/search" method="get">
                 <Search size={23} aria-hidden="true" />
                 <label className="visually-hidden" htmlFor="home-search">What opportunity are you looking for?</label>
@@ -50,8 +47,6 @@ export default function HomePage() {
                 <label className="visually-hidden" htmlFor="home-category">All categories</label>
                 <select id="home-category" name="category" value={category} onChange={e => setCategory(e.target.value)}>
                   <option value="all">All Categories</option>
-                  <option value="scholarships">Scholarships</option>
-                  <option value="jobs">Jobs</option>
                   <option value="internships">Internships</option>
                   <option value="fellowships">Fellowships</option>
                   <option value="grants">Grants</option>
@@ -60,8 +55,6 @@ export default function HomePage() {
                 <button type="submit"><Search size={16}/> Search</button>
               </form>
               <div className="rahgo-reference-quick-links">
-                <Link href="/scholarships">🔥 Scholarships</Link>
-                <Link href="/jobs">💼 Jobs</Link>
                 <Link href="/internships">🎓 Internships</Link>
                 <Link href="/remote-jobs">💻 Remote Work</Link>
                 <Link href="/fellowships">🏆 Fellowships</Link>
@@ -69,8 +62,6 @@ export default function HomePage() {
             </div>
             <div className="rahgo-reference-art" aria-label="Global opportunities illustration">
               <HeroArtwork />
-              <span className="rahgo-reference-float float-scholar"><GraduationCap size={18}/><span>Scholarships<small>Study Abroad</small></span></span>
-              <span className="rahgo-reference-float float-jobs"><BriefcaseBusiness size={18}/><span>Jobs<small>Global Career</small></span></span>
               <span className="rahgo-reference-float float-intern"><Users size={18}/><span>Internships<small>Gain Experience</small></span></span>
               <span className="rahgo-reference-float float-fellow"><Microscope size={18}/><span>Fellowships<small>Research &amp; Innovate</small></span></span>
             </div>
@@ -91,22 +82,6 @@ export default function HomePage() {
               </Link>)}
             </div>
           </div>
-        </section>
-
-        <section className="container rahgo-reference-discovery rahgo-home-live-section" aria-labelledby="rahgo-live-scholarships">
-          <div className="rahgo-reference-popular">
-            <h2 id="rahgo-live-scholarships">Latest verified scholarships</h2>
-            <p>Only records approved by RAHGO and checked against their original provider sources appear here.</p>
-          </div>
-          <OpportunityFeed endpoint="/api/v1/opportunities?kind=scholarship" label="scholarships" />
-        </section>
-
-        <section className="container rahgo-reference-discovery rahgo-home-live-section" aria-labelledby="rahgo-live-internships">
-          <div className="rahgo-reference-popular">
-            <h2 id="rahgo-live-internships">Latest verified internships</h2>
-            <p>Review the provider, eligibility and deadline, then continue through the official application link.</p>
-          </div>
-          <OpportunityFeed endpoint="/api/v1/opportunities?kind=internship" label="internships" />
         </section>
 
         <section className="container rahgo-reference-trust" aria-label="RAHGO platform features">
