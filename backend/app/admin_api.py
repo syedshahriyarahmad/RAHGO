@@ -16,7 +16,7 @@ from .models import (
     VerificationRecord, AgentTask, AgentRun, SystemSetting, SourceDiscoveryCandidate,
 )
 from .schemas import PublicOpportunity
-from .services.publishing import PublishingRejected, approve_and_publish
+from .services.publishing import PublishingRejected, approve_and_publish, update_catalog_publication_state
 from .admin_schemas import (
     AdminOpportunityCreate, AdminOpportunityUpdate, AdminRejectRequest, FieldEvidenceReviewRequest, OrganizationReviewRequest,
     SourceApprovalRequest, SourceCreateRequest, SourceUpdateRequest,
@@ -342,6 +342,9 @@ def reject_opportunity(
         raise HTTPException(status_code=409, detail="Published opportunities must be unpublished through the separate moderation action.")
     record.publication_status = "rejected"
     record.verification_status = "rejected"
+    update_catalog_publication_state(
+        db, opportunity_id=record.id, publication_status="rejected", verification_status="rejected"
+    )
     db.add(PublishingReview(
         opportunity_id=record.id, status="rejected", reviewer_id=admin.user_id,
         decision="reject", decision_reason=payload.reason, decided_at=datetime.now(timezone.utc),
@@ -608,6 +611,9 @@ def update_opportunity_draft(
     # must be checked again before a human reviewer can publish it.
     row.publication_status = "pending_review"
     row.verification_status = "needs_recheck"
+    update_catalog_publication_state(
+        db, opportunity_id=row.id, publication_status="pending_review", verification_status="unverified"
+    )
     row.last_verified_at = None
     row.last_checked_at = None
     row.published_at = None
@@ -648,6 +654,9 @@ def archive_opportunity(
     row.publication_status = "archived"
     row.status = "closed"
     row.archived_at = datetime.now(timezone.utc)
+    update_catalog_publication_state(
+        db, opportunity_id=row.id, publication_status="archived", verification_status="verified"
+    )
     row.update_history = (row.update_history or []) + [{
         "event": "admin_archive",
         "at": row.archived_at.isoformat(),

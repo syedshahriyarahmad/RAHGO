@@ -62,21 +62,19 @@ A successful CI run checks the source tree. It does not provision production inf
 
 ## Production status and required connections
 
-Production website domain: https://rahgo.vercel.app
-
-Current infrastructure status (23 December 2026):
+Checked 24 December 2026:
 
 - GitHub repository: private, branch `main`.
-- Frontend: Vercel Hobby project `rahgo`; the last observed production deployment failed on an older commit because `components/cms-page-feed.tsx` was missing at that commit. The component has since been added to the repository. A newer deployment must pass before the public site can be called healthy.
-- Backend: separate Vercel project `rahgo-api`, root directory `backend`; its latest observed production deployment reached READY. This does not prove database-backed endpoints are healthy.
-- Database: Supabase Free project `rahgo` in Mumbai is active and healthy. The public catalog has three approved and verified opportunity records at the time of the last database check.
-- Frontend environment: Supabase project URL, publishable key and FastAPI base URL are configured for Production, Preview and Development. Public catalog access is restricted to approved/verified records through the public discovery view and database grants.
-- Backend environment: CORS origin, public app URL and AI-off switch are configured. `DATABASE_URL` and the admin JWT secret are still missing. The FastAPI service therefore cannot yet provide database-backed account, admin, organization or private-workspace functionality.
-- Email, private document storage, malware scanning, scheduled ingestion and paid services are not connected. AI execution remains disabled to preserve the $0 budget.
+- Backend: Vercel Hobby deployment is READY and the live health endpoint has confirmed database connectivity and a complete schema. The latest production deployment still uses the current `main` commit; repair-branch changes are not in production.
+- Database: Supabase Free project `rahgo` in Mumbai is active. It contains 17 catalogue records: 9 approved and verified for public discovery, and 8 pending review/unverified.
+- Frontend: the production and preview environments have a FastAPI base URL configured. The production frontend has not been re-verified as part of the current backend repair.
+- Accounts: the database currently has 0 registered users and 0 administrator accounts. The one-time Super Admin bootstrap has not been completed.
+- Private documents: the private Supabase bucket and server-side S3 credentials are configured. A code repair is in progress for Supabase S3 compatibility; production upload/readback is not yet verified. Malware scanning is not configured, so documents must remain unavailable until ClamAV is operational.
+- Email: SMTP is not configured, so real registration verification, password-reset and newsletter delivery are not yet operational.
+- Background services: Redis, Celery worker/beat and Meilisearch are not running as persistent production services. Scheduled collection, reminders, document scanning and search indexing are therefore not operational.
+- AI execution and TinyFish remain disabled/not configured to preserve the free-only budget and human approval requirement. Payments remain disabled.
 
-The homepage now requests approved scholarships and internships from the FastAPI API and falls back to the restricted Supabase public catalog when the API cannot serve the feed. This public-feed fallback does not replace the missing backend database connection and does not enable login, registration, saved items, applications or admin workflows.
-
-Never commit real credentials, place secrets in `NEXT_PUBLIC_*` variables, publish pending/unverified records, or enable a resource that can generate charges. A deployment marked READY is not equivalent to a fully connected production platform.
+A successful build or READY deployment is not proof that the complete platform is connected. Do not publish RAHGO as fully production-ready until the missing integrations and real end-to-end checks are completed.
 
 ## Product rules
 

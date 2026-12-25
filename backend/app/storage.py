@@ -42,33 +42,17 @@ def get_bucket() -> str:
     return bucket
 
 
-def get_server_side_encryption() -> str:
-    value = os.getenv("S3_SERVER_SIDE_ENCRYPTION", "AES256").strip()
-    if value not in {"AES256", "aws:kms"}:
-        raise StorageNotConfigured("S3_SERVER_SIDE_ENCRYPTION must be AES256 or aws:kms.")
-    if value == "aws:kms" and not os.getenv("S3_KMS_KEY_ID", "").strip():
-        raise StorageNotConfigured("S3_KMS_KEY_ID is required for aws:kms encryption.")
-    return value
-
-
 def presign_upload(object_key: str, mime_type: str, *, expires_seconds: int = 300) -> dict[str, Any]:
     client = get_s3_client()
     bucket = get_bucket()
-    encryption = get_server_side_encryption()
+    # Supabase Storage's S3-compatible API does not implement AWS SSE request
+    # headers. Supabase manages encryption at rest for stored customer data.
     params: dict[str, Any] = {
         "Bucket": bucket,
         "Key": object_key,
         "ContentType": mime_type,
-        "ServerSideEncryption": encryption,
     }
-    headers = {
-        "Content-Type": mime_type,
-        "x-amz-server-side-encryption": encryption,
-    }
-    if encryption == "aws:kms":
-        kms_key = os.getenv("S3_KMS_KEY_ID", "").strip()
-        params["SSEKMSKeyId"] = kms_key
-        headers["x-amz-server-side-encryption-aws-kms-key-id"] = kms_key
+    headers = {"Content-Type": mime_type}
     try:
         url = client.generate_presigned_url(
             "put_object", Params=params, ExpiresIn=expires_seconds, HttpMethod="PUT"

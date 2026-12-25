@@ -10,6 +10,7 @@ from sqlalchemy import inspect, text
 
 from .api import router
 from .auth_api import router as auth_router
+from .ai_api import router as ai_router
 from .user_api import router as user_router
 from .organization_api import router as organization_router
 from .admin_auth_api import router as admin_auth_router
@@ -48,6 +49,7 @@ app.add_middleware(
 
 app.include_router(router)
 app.include_router(auth_router)
+app.include_router(ai_router)
 app.include_router(user_router)
 app.include_router(organization_router)
 app.include_router(admin_auth_router)
@@ -88,6 +90,31 @@ def health() -> dict[str, object]:
     )
     bootstrap_configured = len(os.getenv("RAHGO_ADMIN_BOOTSTRAP_TOKEN", "").strip()) >= 32
 
+    email_delivery_configured = bool(
+        os.getenv("SMTP_HOST", "").strip()
+        and os.getenv("SMTP_FROM", "").strip()
+        and os.getenv("SMTP_USERNAME", "").strip()
+        and os.getenv("SMTP_PASSWORD", "")
+        and os.getenv("RAHGO_PUBLIC_APP_URL", "").strip().startswith("https://")
+    )
+    document_storage_configured = all(
+        os.getenv(name, "").strip()
+        for name in ("S3_ENDPOINT_URL", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "S3_DOCUMENTS_BUCKET")
+    )
+    document_scanning_configured = bool(os.getenv("CLAMD_HOST", "").strip())
+    redis_broker_configured = bool(os.getenv("REDIS_URL", "").strip())
+    document_uploads_enabled = (
+        os.getenv("RAHGO_DOCUMENT_UPLOADS_ENABLED", "false").lower() == "true"
+        and document_scanning_configured and redis_broker_configured
+    )
+    search_index_configured = bool(
+        os.getenv("MEILI_HOST", "").strip() and os.getenv("MEILI_MASTER_KEY", "").strip()
+    )
+    openai_api_configured = bool(os.getenv("OPENAI_API_KEY", "").strip())
+    openai_assistant_enabled = (
+        openai_api_configured and os.getenv("RAHGO_AI_EXECUTION_ENABLED", "false").lower() == "true"
+    )
+
     if not database_configured:
         reason = "DATABASE_URL is not configured."
     elif connection_error:
@@ -111,6 +138,18 @@ def health() -> dict[str, object]:
         "admin_auth_configured": admin_security_configured,
         "admin_totp_encryption_key_valid": totp_encryption_key_valid,
         "admin_bootstrap_configured": bootstrap_configured,
+        "feature_readiness": {
+            "email_delivery_configured": email_delivery_configured,
+            "document_storage_configured": document_storage_configured,
+            "document_scanning_configured": document_scanning_configured,
+            "redis_broker_configured": redis_broker_configured,
+            "document_uploads_enabled": document_uploads_enabled,
+            "search_index_configured": search_index_configured,
+            "openai_api_configured": openai_api_configured,
+            "openai_assistant_enabled": openai_assistant_enabled,
+        },
+        "openai_api_configured": openai_api_configured,
+        "openai_assistant_enabled": openai_assistant_enabled,
         "tinyfish_configured": bool(os.getenv("TINYFISH_API_KEY")),
         "ai_execution_enabled": os.getenv("RAHGO_AI_EXECUTION_ENABLED", "false").lower() == "true",
         "public_opportunities_api": True,

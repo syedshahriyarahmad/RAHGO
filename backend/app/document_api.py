@@ -64,6 +64,15 @@ def create_document_upload(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    if (
+        os.getenv("RAHGO_DOCUMENT_UPLOADS_ENABLED", "false").lower() != "true"
+        or not os.getenv("CLAMD_HOST", "").strip()
+        or not os.getenv("REDIS_URL", "").strip()
+    ):
+        raise HTTPException(
+            status_code=503,
+            detail="Private document uploads are disabled until the malware scanner and background worker are deployed and verified.",
+        )
     filename = _safe_filename(payload.filename)
     extension = Path(filename).suffix.lower()
     expected_type = ALLOWED_TYPES.get(extension)
@@ -141,11 +150,6 @@ def complete_document_upload(
         row.scan_status = "rejected"
         db.commit()
         raise HTTPException(status_code=422, detail="Uploaded object size or MIME type did not match the upload request.")
-    if not head["server_side_encryption"]:
-        row.upload_status = "rejected"
-        row.scan_status = "rejected"
-        db.commit()
-        raise HTTPException(status_code=422, detail="Storage did not confirm server-side encryption.")
     try:
         content = read_object(row.object_key, max_bytes=MAX_DOCUMENT_SIZE)
         validate_document_bytes(row.original_filename, row.mime_type, content)

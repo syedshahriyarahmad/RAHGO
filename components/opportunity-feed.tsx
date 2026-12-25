@@ -16,6 +16,7 @@ type Opportunity = {
   status?: string;
   country_code?: string | null;
   city?: string | null;
+  location_text?: string | null;
   description?: string | null;
   eligibility_summary?: string | null;
   degree_level?: string | null;
@@ -83,9 +84,9 @@ function apiUrl(path: string) {
 
 
 type CatalogOpportunity = {
-  id: string; slug: string; title: string; kind: string; provider_name: string;
-  country_code: string | null; location_text: string | null; description: string;
-  eligibility_summary: string | null; benefits: string[]; deadline: string | null;
+  id: string; slug: string; title: string; kind: string; provider_name: string | null;
+  country_code: string | null; location_text: string | null; description: string | null;
+  eligibility_summary: string | null; benefits: string[] | null; deadline: string | null;
   deadline_timezone: string | null; official_url: string; source_url: string;
   verification_status: string; publication_status: string; last_checked_at: string | null;
 };
@@ -101,7 +102,7 @@ function mapCatalogOpportunity(row: CatalogOpportunity): Opportunity {
   return {
     id: row.id, slug: row.slug, title: row.title, kind: row.kind,
     provider_name: row.provider_name, country_code: row.country_code,
-    city: row.location_text, description: row.description, eligibility_summary: row.eligibility_summary,
+    location_text: row.location_text, description: row.description, eligibility_summary: row.eligibility_summary,
     benefits: row.benefits || [], deadline: row.deadline,
     deadline_timezone: row.deadline_timezone, official_url: row.official_url,
     original_source_url: row.source_url, verification_status: row.verification_status,
@@ -112,29 +113,63 @@ function mapCatalogOpportunity(row: CatalogOpportunity): Opportunity {
 async function fetchSupabaseCatalog(params: URLSearchParams, signal: AbortSignal): Promise<PageResponse<Opportunity>> {
   const { base, key } = supabaseCatalogConfig();
   if (!base || !key) throw new Error("Neither the RAHGO API nor its public catalog connection is configured.");
-  const supportedFilters = new Set(["kind", "country", "exclude_country"]);
+  const supportedFilters = new Set(["kind", "country", "exclude_country", "q", "city", "open_now", "closing_soon_days", "page", "page_size"]);
   if ([...params.keys()].some((key) => !supportedFilters.has(key))) {
-    throw new Error("The public catalog fallback cannot apply every requested filter yet.");
+    throw new Error("The public catalog cannot safely apply one or more requested filters yet.");
   }
-  const kind = params.get("kind");
+
   const query = new URLSearchParams({
     select: "id,slug,title,kind,provider_name,country_code,location_text,description,eligibility_summary,benefits,deadline,deadline_timezone,official_url,source_url,verification_status,publication_status,last_checked_at",
     order: "deadline.asc.nullslast"
   });
-  if (kind) query.set("kind", "eq." + kind);
-  const country = params.get("country");
-  if (country) query.set("country_code", "eq." + country.toUpperCase());
-  const excludedCountry = params.get("exclude_country");
-  if (excludedCountry) query.set("country_code", "neq." + excludedCountry.toUpperCase());
+  const safeFilter = (value: string) => value.replace(/[(),.*\\%_"]/g, " ").replace(/\s+/g, " ").trim();
+  const kind = safeFilter(params.get("kind") || "").toLowerCase();
+  if (kind && /^[a-z_]+$/.test(kind)) query.set("kind", "eq." + kind);
+  const page = Math.max(1, Number.parseInt(params.get("page") || "1", 10) || 1);
+  const pageSize = Math.min(100, Math.max(1, Number.parseInt(params.get("page_size") || "20", 10) || 20));
+  query.set("limit", String(pageSize));
+  query.set("offset", String((page - 1) * pageSize));
+
+  const andConditions: string[] = [];
+  const country = (params.get("country") || "").toUpperCase();
+  if (/^[A-Z]{2}$/.test(country)) andConditions.push("country_code.eq." + country);
+  const excludedCountry = (params.get("exclude_country") || "").toUpperCase();
+  if (/^[A-Z]{2}$/.test(excludedCountry)) andConditions.push("country_code.neq." + excludedCountry);
+
+  const searchTerm = safeFilter(params.get("q") || "");
+  if (searchTerm) {
+    andConditions.push("or(title.ilike.*" + searchTerm + "*,provider_name.ilike.*" + searchTerm + "*,description.ilike.*" + searchTerm + "*,eligibility_summary.ilike.*" + searchTerm + "*)");
+  }
+  const city = safeFilter(params.get("city") || "");
+  if (city) query.set("location_text", "ilike.*" + city + "*");
+
+  const now = new Date();
+  if (params.get("open_now") === "true") {
+    andConditions.push("or(deadline.is.null,deadline.gte." + now.toISOString() + ")");
+  }
+  const closingSoonDays = Number.parseInt(params.get("closing_soon_days") || "", 10);
+  if (Number.isInteger(closingSoonDays) && closingSoonDays >= 1 && closingSoonDays <= 90) {
+    const closingAt = new Date(now.getTime() + closingSoonDays * 24 * 60 * 60 * 1000);
+    andConditions.push("and(deadline.gte." + now.toISOString() + ",deadline.lte." + closingAt.toISOString() + ")");
+  }
+  if (andConditions.length) query.set("and", "(" + andConditions.join(",") + ")");
+
   const response = await fetchWithNetworkDiagnostics(base + "/rest/v1/catalog_public_discovery?" + query.toString(), {
-    headers: { apikey: key, Authorization: "Bearer " + key, Accept: "application/json" },
+    headers: { apikey: key, Authorization: "Bearer " + key, Accept: "application/json", Prefer: "count=exact" },
     cache: "no-store", signal
   });
   if (!response.ok) throw new Error("The public opportunity catalog returned HTTP " + response.status + ".");
   const rows = await response.json() as CatalogOpportunity[];
-  return { items: rows.map(mapCatalogOpportunity), total: rows.length, page: 1, page_size: rows.length };
+  const contentRange = response.headers.get("content-range") || "";
+  const totalText = contentRange.split("/").pop() || "";
+  const parsedTotal = Number.parseInt(totalText, 10);
+  return {
+    items: rows.map(mapCatalogOpportunity),
+    total: Number.isFinite(parsedTotal) ? parsedTotal : rows.length,
+    page,
+    page_size: pageSize
+  };
 }
-
 
 async function fetchSupabaseCatalogBySlug(slug: string, signal: AbortSignal): Promise<Opportunity | null> {
   const { base, key } = supabaseCatalogConfig();
@@ -274,7 +309,7 @@ export function OpportunityFeed({ endpoint, label = "opportunities" }: { endpoin
             <h3><Link href={"/opportunity/" + item.slug}>{item.title}</Link></h3>
             {item.provider_name && <div className="rahgo-live-provider">Provider: {item.provider_name}</div>}
             <div className="rahgo-live-facts">
-              {(item.city || item.country_code) && <span><MapPin size={13}/>{[item.city,item.country_code].filter(Boolean).join(", ")}</span>}
+              {(item.location_text || item.city || item.country_code) && <span><MapPin size={13}/>{[item.location_text || item.city,item.country_code].filter(Boolean).join(", ")}</span>}
               {item.degree_level && <span><Building2 size={13}/>{item.degree_level}</span>}
               {item.funding_type && <span>{item.funding_type}</span>}
               {item.compensation_status === "paid" && <span>Paid / stipend</span>}
@@ -461,7 +496,7 @@ export function OpportunityDetailFeed({ slug }: { slug: string }) {
   return (
     <article className="rahgo-opportunity-detail">
       <div className="rahgo-detail-heading">
-        <div><span className="rahgo-live-card-meta"><span>{item.subcategory||item.kind}</span>{item.verification_status==="verified"&&<span className="rahgo-live-verified">Evidence checked</span>}</span><h2>{item.title}</h2><p>{[item.provider_name,item.city,item.country_code,item.degree_level].filter(Boolean).join(" · ")}</p></div>
+        <div><span className="rahgo-live-card-meta"><span>{item.subcategory||item.kind}</span>{item.verification_status==="verified"&&<span className="rahgo-live-verified">Evidence checked</span>}</span><h2>{item.title}</h2><p>{[item.provider_name,item.location_text || item.city,item.country_code,item.degree_level].filter(Boolean).join(" · ")}</p></div>
         <span className={"rahgo-detail-status "+(item.status==="open"?"open":"neutral")}>{item.status === "pending_review" ? "Pending review · not verified" : item.status}</span>
       </div>
       {item.description&&<section><h3>About this opportunity</h3><p>{item.description}</p></section>}
@@ -469,7 +504,7 @@ export function OpportunityDetailFeed({ slug }: { slug: string }) {
       <section><h3>Key details</h3><div className="rahgo-detail-grid">
         {fact("Category",item.subcategory||item.kind)}
         {fact("Country",item.country_code)}
-        {fact("City",item.city)}
+        {fact("Location",item.location_text || item.city)}
         {fact("Degree level",item.degree_level)}
         {fact("Funding",item.funding_type)}
         {fact("Tuition coverage",item.tuition_coverage)}

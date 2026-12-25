@@ -6,10 +6,18 @@ from app.main import app
 
 def test_health_reports_missing_database_as_degraded(monkeypatch):
     monkeypatch.delenv("TINYFISH_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setenv("RAHGO_AI_EXECUTION_ENABLED", "false")
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("RAHGO_ADMIN_JWT_SECRET", raising=False)
     monkeypatch.delenv("RAHGO_RATE_LIMIT_SECRET", raising=False)
     monkeypatch.delenv("RAHGO_TOTP_ENCRYPTION_KEY", raising=False)
+    for key in (
+        "SMTP_HOST", "SMTP_FROM", "SMTP_USERNAME", "SMTP_PASSWORD", "S3_ENDPOINT_URL", "S3_ACCESS_KEY_ID",
+        "S3_SECRET_ACCESS_KEY", "S3_DOCUMENTS_BUCKET", "CLAMD_HOST",
+        "REDIS_URL", "MEILI_HOST", "MEILI_MASTER_KEY",
+    ):
+        monkeypatch.delenv(key, raising=False)
 
     response = TestClient(app).get("/api/v1/health")
 
@@ -23,6 +31,18 @@ def test_health_reports_missing_database_as_degraded(monkeypatch):
     assert body["schema_ready"] is False
     assert body["admin_auth_configured"] is False
     assert body["ai_execution_enabled"] is False
+    assert body["openai_api_configured"] is False
+    assert body["openai_assistant_enabled"] is False
+    assert body["feature_readiness"] == {
+        "email_delivery_configured": False,
+        "document_storage_configured": False,
+        "document_scanning_configured": False,
+        "redis_broker_configured": False,
+        "document_uploads_enabled": False,
+        "search_index_configured": False,
+        "openai_api_configured": False,
+        "openai_assistant_enabled": False,
+    }
     assert "DATABASE_URL" in body["reason"]
 
 
@@ -156,3 +176,11 @@ def test_health_rejects_invalid_totp_encryption_key(monkeypatch):
     assert body["admin_security_configured"] is False
     assert body["admin_totp_encryption_key_valid"] is False
     assert "Fernet key" in body["reason"]
+
+
+def test_openapi_schema_is_generated_and_includes_student_assistant():
+    response = TestClient(app).get("/openapi.json")
+    assert response.status_code == 200
+    schema = response.json()
+    assert schema["openapi"].startswith("3.")
+    assert "/api/v1/ai/assistant" in schema["paths"]

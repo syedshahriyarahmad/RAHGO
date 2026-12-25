@@ -33,6 +33,8 @@ def build_client(monkeypatch):
     monkeypatch.setenv("SMTP_HOST","smtp.example.test")
     monkeypatch.setenv("SMTP_PORT","587")
     monkeypatch.setenv("SMTP_FROM","updates@rahgo.test")
+    monkeypatch.setenv("SMTP_USERNAME","test-smtp-user")
+    monkeypatch.setenv("SMTP_PASSWORD","test-smtp-password")
     monkeypatch.setenv("RAHGO_PUBLIC_APP_URL","https://rahgo.test")
     monkeypatch.setenv("RAHGO_RATE_LIMIT_SECRET","n"*48)
     sent=[]

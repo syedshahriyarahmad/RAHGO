@@ -15,7 +15,9 @@ class PublicOpportunity(BaseModel):
     provider_name: str | None = None
     country_code: str | None = None
     city: str | None = None
+    location_text: str | None = None
     description: str | None = None
+    eligibility_summary: str | None = None
     degree_level: str | None = None
     field_of_study: list[str] | None = None
     eligible_nationalities: list[str] | None = None

@@ -120,14 +120,16 @@ def _record_attempt(
 def _smtp_config() -> dict[str, str | int | bool]:
     host = os.getenv("SMTP_HOST", "").strip()
     sender = os.getenv("SMTP_FROM", "").strip()
+    username = os.getenv("SMTP_USERNAME", "").strip()
+    password = os.getenv("SMTP_PASSWORD", "")
     app_url = os.getenv("RAHGO_PUBLIC_APP_URL", "").strip().rstrip("/")
-    if not host or not sender or not app_url.startswith("https://"):
-        raise AuthError("Email verification service is not configured.", 503)
+    if not host or not sender or not username or not password or not app_url.startswith("https://"):
+        raise AuthError("Email verification service is not fully configured.", 503)
     return {
         "host": host,
         "port": int(os.getenv("SMTP_PORT", "587")),
-        "username": os.getenv("SMTP_USERNAME", ""),
-        "password": os.getenv("SMTP_PASSWORD", ""),
+        "username": username,
+        "password": password,
         "sender": sender,
         "app_url": app_url,
         "use_ssl": os.getenv("SMTP_USE_SSL", "false").lower() == "true",
