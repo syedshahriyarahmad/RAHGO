@@ -7,6 +7,7 @@ export default function AdminSetupPage() {
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
+  const [setupCode, setSetupCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -28,6 +29,7 @@ export default function AdminSetupPage() {
           full_name: fullName,
           email: "syedshahriyarcer@gmail.com",
           password,
+          setup_code: setupCode,
         }),
         cache: "no-store",
       });
@@ -37,6 +39,7 @@ export default function AdminSetupPage() {
       }
       setPassword("");
       setConfirmation("");
+      setSetupCode("");
       setSuccess(data.next_step || "Super Admin account created. Sign in and enable MFA.");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Administrator setup failed.");
@@ -61,13 +64,16 @@ export default function AdminSetupPage() {
           <label>Administrator email
             <input value="syedshahriyarcer@gmail.com" readOnly aria-readonly="true" />
           </label>
+          <label>One-time owner setup code
+            <input type="password" value={setupCode} onChange={event => setSetupCode(event.target.value)} required minLength={32} maxLength={128} autoComplete="one-time-code" disabled={busy} />
+          </label>
           <label>Create a new password
             <input type="password" value={password} onChange={event => setPassword(event.target.value)} required minLength={12} maxLength={128} autoComplete="new-password" disabled={busy} />
           </label>
           <label>Confirm new password
             <input type="password" value={confirmation} onChange={event => setConfirmation(event.target.value)} required minLength={12} maxLength={128} autoComplete="new-password" disabled={busy} />
           </label>
-          <small>Use at least 12 characters, including upper-case, lower-case and a number. Choose a unique password and do not share it in chat.</small>
+          <small>The setup code is a separate owner-only verification value. Use at least 12 password characters, including upper-case, lower-case and a number. Choose a unique password and do not share it in chat.</small>
           <button type="submit" disabled={busy}>{busy ? "Creating secure account…" : "Create Super Admin account"}</button>
         </form>}
       </section>
