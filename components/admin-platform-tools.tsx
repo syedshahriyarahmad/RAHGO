@@ -5,9 +5,9 @@ import { fetchWithNetworkDiagnostics } from "@/lib/rahgo-network";
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, CircleAlert, LoaderCircle, Plus, RefreshCw, Save, Send, ShieldCheck } from "lucide-react";
 
-type ToolTab="CMS"|"Languages"|"Advertisements"|"Support"|"Plans"|"Newsletter";
+type ToolTab="CMS"|"Languages"|"Advertisements"|"Support"|"Plans"|"Payments"|"Newsletter";
 type RecordRow=Record<string,any>;
-const tabs:ToolTab[]=["CMS","Languages","Advertisements","Support","Plans","Newsletter"];
+const tabs:ToolTab[]=["CMS","Languages","Advertisements","Support","Plans","Payments","Newsletter"];
 
 export function AdminPlatformTools() {
   const base=(process.env.NEXT_PUBLIC_RAHGO_API_URL||"").replace(/\/$/,"");
@@ -43,6 +43,7 @@ export function AdminPlatformTools() {
       Advertisements:"/api/v1/admin/advertisements",
       Support:"/api/v1/admin/support/tickets",
       Plans:"/api/v1/admin/billing/plans",
+      Payments:"/api/v1/admin/billing/payments",
       Newsletter:"/api/v1/admin/newsletter/subscribers"
     };
     try{const data=await request(routes[tab]);setRows(data.items||[]);}
@@ -113,6 +114,14 @@ export function AdminPlatformTools() {
     {tab==="Plans"&&<div className="rahgo-platform-two-col">
       <div className="rahgo-platform-card"><h3>Create / update plan</h3><label>Plan code<input value={planCode} onChange={e=>setPlanCode(e.target.value)}/></label><label>Plan name<input value={planName} onChange={e=>setPlanName(e.target.value)}/></label><label>Audience<select value={planAudience} onChange={e=>setPlanAudience(e.target.value as "user"|"organization")}><option value="user">User</option><option value="organization">Organization</option></select></label><div className="rahgo-platform-form-row"><label>Amount<input type="number" min="0" step="0.01" value={planAmount} onChange={e=>setPlanAmount(e.target.value)}/></label><label>Currency<input maxLength={3} value={planCurrency} onChange={e=>setPlanCurrency(e.target.value)}/></label></div><label>Billing interval<select value={planInterval} onChange={e=>setPlanInterval(e.target.value)}><option value="none">None</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="yearly">Yearly</option><option value="one_time">One time</option></select></label><label>Features JSON<textarea rows={5} value={planFeatures} onChange={e=>setPlanFeatures(e.target.value)}/></label><button onClick={()=>void savePlan()} disabled={saving||!planCode||!planName}><Save size={14}/> Save plan</button><small>Payment checkout remains unavailable until a provider, webhook secret and settlement setup are configured.</small></div>
       <div className="rahgo-platform-card"><h3>Configured plans</h3>{rows.map(row=><article className="rahgo-platform-row" key={row.id}><div><strong>{row.name} · {row.audience}</strong><small>{row.code} · {row.amount} {row.currency} / {row.billing_interval} · {row.is_active?"Active":"Inactive"}</small></div></article>)}</div>
+    </div>}
+
+    {tab==="Payments"&&<div className="rahgo-platform-card">
+      <h3>Payment transactions</h3>
+      <p>Only payment records confirmed by the backend are displayed here. Checkout remains disabled until a payment provider and signed webhook credentials are configured.</p>
+      {rows.length===0?<p>No payment transactions have been recorded yet.</p>:rows.map(row=><article className="rahgo-platform-row" key={row.id}>
+        <div><strong>{row.amount} {row.currency} · {row.status}</strong><small>{row.provider} · {row.paid_at?new Date(row.paid_at).toLocaleString(): "Payment not marked as paid"} · Ref {String(row.id).slice(0,8)}</small></div>
+      </article>)}
     </div>}
 
     {tab==="Newsletter"&&<div className="rahgo-platform-two-col"><div className="rahgo-platform-card"><h3>Prepare newsletter campaign</h3><label>Subject<input value={newsletterSubject} onChange={e=>setNewsletterSubject(e.target.value)}/></label><label>Plain-text message<textarea rows={12} value={newsletterBody} onChange={e=>setNewsletterBody(e.target.value)}/></label><button onClick={()=>void sendNewsletter()} disabled={saving||!newsletterSubject||!newsletterBody}><Send size={14}/> Queue campaign</button><small>Only double-opt-in verified subscribers who have not unsubscribed are eligible.</small></div><div className="rahgo-platform-card"><h3>Subscriber records</h3>{rows.map(row=><article className="rahgo-platform-row" key={row.id}><div><strong>{row.email}</strong><small>{row.verified_at?"Confirmed":"Unconfirmed"} · {row.unsubscribed_at?"Unsubscribed":"Subscribed"} · consent: {row.consent_source}</small></div></article>)}</div></div>}
