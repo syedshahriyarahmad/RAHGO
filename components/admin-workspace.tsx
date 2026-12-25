@@ -4,7 +4,7 @@ import { fetchWithNetworkDiagnostics } from "@/lib/rahgo-network";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Activity, ArrowLeft, BadgeCheck, Building2, CircleAlert, ClipboardList, FileCheck2, LogOut, RefreshCw, ShieldCheck, Users, Wallet, Search, KeyRound, CheckCircle2, XCircle, ExternalLink, LoaderCircle } from "lucide-react";
+import { Activity, ArrowLeft, BadgeCheck, Building2, CircleAlert, ClipboardList, CreditCard, FileCheck2, LogOut, RefreshCw, ShieldCheck, Users, Wallet, Search, KeyRound, CheckCircle2, XCircle, ExternalLink, LoaderCircle } from "lucide-react";
 import { AdminPlatformTools } from "@/components/admin-platform-tools";
 
 type AdminProfile={id:string;name:string;email:string;mfa_enabled:boolean;roles:string[]};
