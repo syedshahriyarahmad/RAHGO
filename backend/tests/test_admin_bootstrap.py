@@ -36,17 +36,21 @@ def test_bootstrap_creates_one_super_admin_and_rejects_second_use(monkeypatch):
     client,db=client_for_bootstrap(monkeypatch)
     try:
         denied=client.post("/api/v1/admin/auth/bootstrap",headers={"x-rahgo-bootstrap-token":"wrong"},json={
-            "full_name":"Primary Admin","email":"admin@example.com","password":"StrongPassword2026"
+            "full_name":"Primary Admin","email":"syedshahriyarcer@gmail.com","password":"StrongPassword2026"
         })
         assert denied.status_code==404
+        wrong_owner=client.post("/api/v1/admin/auth/bootstrap",headers={"x-rahgo-bootstrap-token":"b"*48},json={
+            "full_name":"Not Owner","email":"not-owner@example.com","password":"StrongPassword2026"
+        })
+        assert wrong_owner.status_code==403
         response=client.post("/api/v1/admin/auth/bootstrap",headers={"x-rahgo-bootstrap-token":"b"*48},json={
-            "full_name":"Primary Admin","email":"admin@example.com","password":"StrongPassword2026"
+            "full_name":"Primary Admin","email":"syedshahriyarcer@gmail.com","password":"StrongPassword2026"
         })
         assert response.status_code==201
         body=response.json()
         assert body["role"]=="SUPER_ADMIN"
         assert body["mfa_enabled"] is False
-        user=db.scalar(select(User).where(User.email=="admin@example.com"))
+        user=db.scalar(select(User).where(User.email=="syedshahriyarcer@gmail.com"))
         admin=db.scalar(select(AdminUser).where(AdminUser.user_id==user.id))
         # Bootstrap does not falsely claim mailbox verification. SMTP/email
         # verification must be completed through the real email flow.
@@ -66,10 +70,10 @@ def test_bootstrapped_admin_must_enable_mfa_before_privileged_operations(monkeyp
     client,db=client_for_bootstrap(monkeypatch)
     try:
         created=client.post("/api/v1/admin/auth/bootstrap",headers={"x-rahgo-bootstrap-token":"b"*48},json={
-            "full_name":"Primary Admin","email":"admin@example.com","password":"StrongPassword2026"
+            "full_name":"Primary Admin","email":"syedshahriyarcer@gmail.com","password":"StrongPassword2026"
         })
         assert created.status_code==201
-        login=client.post("/api/v1/admin/auth/login",json={"email":"admin@example.com","password":"StrongPassword2026"})
+        login=client.post("/api/v1/admin/auth/login",json={"email":"syedshahriyarcer@gmail.com","password":"StrongPassword2026"})
         assert login.status_code==200
         blocked=client.get("/api/v1/admin/overview")
         assert blocked.status_code==403
