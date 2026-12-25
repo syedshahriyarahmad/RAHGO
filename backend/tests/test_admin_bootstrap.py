@@ -48,7 +48,9 @@ def test_bootstrap_creates_one_super_admin_and_rejects_second_use(monkeypatch):
         assert body["mfa_enabled"] is False
         user=db.scalar(select(User).where(User.email=="admin@example.com"))
         admin=db.scalar(select(AdminUser).where(AdminUser.user_id==user.id))
-        assert user.email_verified_at is not None
+        # Bootstrap does not falsely claim mailbox verification. SMTP/email
+        # verification must be completed through the real email flow.
+        assert user.email_verified_at is None
         assert admin.status=="active"
         assert admin.mfa_enabled is False
         assert db.scalar(select(AdminPermission.id).where(AdminPermission.permission_key=="opportunities.publish")) is not None
