@@ -261,7 +261,7 @@ export function AdminWorkspace(){
     <aside className="rahgo-admin-sidebar">
       <a className="rahgo-admin-brand" href="/"><span>R</span><div><strong>RAHGO</strong><small>ADMIN CONSOLE</small></div></a>
       <div className="rahgo-admin-sidebar-label">WORKSPACE</div>
-      {tabs.map((item,index)=><button key={item} className={tab===item?"active":""} onClick={()=>{setTab(item);setReview(null);}}><span>{[<Activity size={16}/>,<ClipboardList size={16}/>,<BadgeCheck size={16}/>,<Search size={16}/>,<FileCheck2 size={16}/>,<Building2 size={16}/>,<Users size={16}/>,<ShieldCheck size={16}/>,<Wallet size={16}/>,<KeyRound size={16}/>][index]}</span>{item}</button>)}
+      {tabs.map((item,index)=><button key={item} className={tab===item?"active":""} onClick={()=>{setTab(item);setReview(null);}}><span>{[<Activity size={16}/>,<ClipboardList size={16}/>,<BadgeCheck size={16}/>,<Search size={16}/>,<FileCheck2 size={16}/>,<Building2 size={16}/>,<Users size={16}/>,<CreditCard size={16}/>,<ShieldCheck size={16}/>,<Wallet size={16}/>,<KeyRound size={16}/>][index]}</span>{item}</button>)}
       <div className="rahgo-admin-sidebar-bottom"><small>{profile.name}</small><small>{profile.roles.join(", ")||"Admin"}</small><button onClick={logout}><LogOut size={14}/> Sign out</button></div>
     </aside>
     <main className="rahgo-admin-main">
