@@ -442,7 +442,11 @@ def change_admin_password(
         _check_password(new_password)
     except AuthError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    if HASHER.verify(user.password_hash, new_password):
+    try:
+        same_password = HASHER.verify(user.password_hash, new_password)
+    except VerifyMismatchError:
+        same_password = False
+    if same_password:
         raise HTTPException(status_code=422, detail="Choose a password you have not used before.")
     user.password_hash = HASHER.hash(new_password)
     now = _now()
