@@ -1563,7 +1563,8 @@ img, svg { max-width: 100%; }
 .rahgo-admin-app { min-height:100vh;display:grid;grid-template-columns:236px minmax(0,1fr);background:#f4f7fb;color:#263f60; }
 .rahgo-admin-sidebar { position:sticky;top:0;display:flex;flex-direction:column;min-height:100vh;padding:20px 14px;background:#102a4d;color:#e9f1fb; }
 .rahgo-admin-brand { display:flex;align-items:center;gap:10px;padding:2px 9px 25px;color:#fff; }
-.rahgo-admin-brand > span { display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:linear-gradient(140deg,#1c70d1,#19a8a0);font-size:20px;font-weight:950; }
+.rahgo-admin-brand-mark { display:grid;place-items:center;overflow:hidden;width:36px;height:36px;flex:0 0 36px;border-radius:11px;background:linear-gradient(145deg,#eaf6ff,#dceaff);box-shadow:0 3px 9px rgba(0,0,0,.16); }
+.rahgo-admin-brand-mark svg { width:35px;height:35px;max-width:none; }
 .rahgo-admin-brand strong,.rahgo-admin-brand small { display:block; }
 .rahgo-admin-brand strong { font-size:14px;letter-spacing:.08em; }
 .rahgo-admin-brand small { margin-top:2px;color:#8aa7ca;font-size:8px;font-weight:850;letter-spacing:.13em; }
