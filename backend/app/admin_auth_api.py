@@ -29,6 +29,7 @@ from .models import (
 
 router = APIRouter(prefix="/api/v1/admin/auth", tags=["admin-auth"])
 ADMIN_COOKIE = "rahgo_admin_session"
+INITIAL_SUPER_ADMIN_EMAIL = "syedshahriyarcer@gmail.com"
 SESSION_LIFETIME = timedelta(hours=8)
 MFA_CHALLENGE_LIFETIME = timedelta(minutes=10)
 RATE_WINDOW = timedelta(minutes=15)
@@ -201,6 +202,11 @@ def bootstrap_first_admin(payload: AdminBootstrapRequest, request: Request, db: 
         db.commit()
         raise HTTPException(status_code=409, detail="Administrator bootstrap has already been completed.")
 
+    if email != INITIAL_SUPER_ADMIN_EMAIL:
+        db.add(AdminAuthAttempt(ip_hash=ip_hash, email_hash=email_hash, succeeded=False))
+        db.commit()
+        raise HTTPException(status_code=403, detail="Only the designated RAHGO Super Admin email can complete initial setup.")
+
     password = payload.password
     if len(password) < 12 or not any(ch.islower() for ch in password) or not any(ch.isupper() for ch in password) or not any(ch.isdigit() for ch in password):
         db.add(AdminAuthAttempt(ip_hash=ip_hash, email_hash=email_hash, succeeded=False))
@@ -216,7 +222,6 @@ def bootstrap_first_admin(payload: AdminBootstrapRequest, request: Request, db: 
         email=email,
         password_hash=HASHER.hash(password),
         account_status="active",
-        email_verified_at=_now(),
         preferred_language="en",
     )
     db.add(user)
