@@ -14,7 +14,8 @@ export function AuthForms({ mode, verificationToken = "", redirectTo = "/dashboa
   const router = useRouter();
   const apiBase = (process.env.NEXT_PUBLIC_RAHGO_API_URL || "").replace(/\/$/, "");
   const configured = Boolean(apiBase);
-  const [fullName,setFullName]=useState("");
+  const [firstName,setFirstName]=useState("");
+  const [lastName,setLastName]=useState("");
   const [email,setEmail]=useState("");
   const [password,setPassword]=useState("");
   const [confirmation,setConfirmation]=useState("");
@@ -40,7 +41,7 @@ export function AuthForms({ mode, verificationToken = "", redirectTo = "/dashboa
     let payload:Record<string,unknown>={};
     if(mode==="register") {
       path="/api/v1/auth/register";
-      payload={full_name:fullName,email,password,password_confirmation:confirmation,terms_accepted:terms,privacy_accepted:privacy,country_code:country||null,preferred_language:language};
+      payload={full_name:[firstName.trim(),lastName.trim()].filter(Boolean).join(" "),email,password,password_confirmation:confirmation,terms_accepted:terms,privacy_accepted:privacy,country_code:country||null,preferred_language:language};
     } else if(mode==="login") {
       path="/api/v1/auth/login";
       payload={email,password};
@@ -123,7 +124,7 @@ export function AuthForms({ mode, verificationToken = "", redirectTo = "/dashboa
 
       <form className="auth-form rahgo-auth-active-form" onSubmit={submit}>
         {mode==="register"&&<>
-          <label className="auth-field"><span>Full name</span><input required minLength={2} maxLength={180} value={fullName} onChange={e=>setFullName(e.target.value)} autoComplete="name" placeholder="Your full name" disabled={disabled}/></label>
+          <div className="auth-two-column"><label className="auth-field"><span>First name</span><input required minLength={1} maxLength={90} value={firstName} onChange={e=>setFirstName(e.target.value)} autoComplete="given-name" placeholder="First name" disabled={disabled}/></label><label className="auth-field"><span>Second name</span><input required minLength={1} maxLength={90} value={lastName} onChange={e=>setLastName(e.target.value)} autoComplete="family-name" placeholder="Second name" disabled={disabled}/></label></div>
           <label className="auth-field"><span>Email address</span><input required type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" disabled={disabled}/></label>
           <div className="auth-two-column">
             <label className="auth-field"><span>Country (optional)</span><select value={country} onChange={e=>setCountry(e.target.value)} disabled={disabled}><option value="">Select country</option>{studyDestinations.map(item=><option key={item.code} value={item.code}>{item.name}</option>)}</select></label>
