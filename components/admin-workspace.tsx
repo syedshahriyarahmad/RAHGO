@@ -61,11 +61,23 @@ export function AdminWorkspace(){
   const refresh=useCallback(async()=>{
     setLoading(true);setError("");
     try{
-      const [me,stats]=await Promise.all([request("/api/v1/admin/auth/me"),request("/api/v1/admin/overview")]);
-      setProfile(me);setOverview(stats);
+      // Establish the administrator session independently from dashboard data.
+      // Read-only overview may be MFA-gated; that must not hide the whole console
+      // or prevent the administrator from reaching the MFA enrollment controls.
+      const me=await request("/api/v1/admin/auth/me");
+      setProfile(me);
+      try{
+        const stats=await request("/api/v1/admin/overview");
+        setOverview(stats);
+      }catch(overviewError){
+        setOverview(null);
+        const message=overviewError instanceof Error?overviewError.message:"Dashboard overview is temporarily unavailable.";
+        setError(message);
+      }
     }catch(e){
-      const message=e instanceof Error?e.message:"Could not connect to the admin API.";
-      if(message.includes("Authentication")||message.includes("session")||message.includes("401"))router.replace("/admin/login");
+      const message=e instanceof Error?e.message:"Could not verify the administrator session.";
+      setProfile(null);
+      if(message.toLowerCase().includes("authentication")||message.toLowerCase().includes("session")||message.includes("401"))router.replace("/admin/login");
       else setError(message);
     }finally{setLoading(false);}
   },[request,router]);
