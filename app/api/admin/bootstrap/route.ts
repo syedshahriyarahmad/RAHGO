@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { timingSafeEqual } from "node:crypto";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,7 +21,8 @@ export async function POST(request: NextRequest) {
 
   const apiBase = process.env.NEXT_PUBLIC_RAHGO_API_URL?.trim().replace(/\/+$/, "");
   const bootstrapToken = process.env.RAHGO_ADMIN_BOOTSTRAP_TOKEN;
-  if (!apiBase || !bootstrapToken || bootstrapToken.length < 32) {
+  const ownerSetupCode = process.env.RAHGO_ADMIN_SETUP_CODE;
+  if (!apiBase || !bootstrapToken || bootstrapToken.length < 32 || !ownerSetupCode || ownerSetupCode.length < 32) {
     return NextResponse.json({ detail: "Initial administrator setup is not configured. Contact the platform owner." }, { status: 503 });
   }
 
@@ -48,9 +50,15 @@ export async function POST(request: NextRequest) {
   const full_name = typeof body.full_name === "string" ? body.full_name.trim() : "";
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   const password = typeof body.password === "string" ? body.password : "";
+  const suppliedSetupCode = typeof body.setup_code === "string" ? body.setup_code : "";
 
   if (email !== "syedshahriyarcer@gmail.com") {
     return NextResponse.json({ detail: "Only the designated RAHGO Super Admin email can be used for initial setup." }, { status: 403 });
+  }
+  const suppliedCodeBuffer = Buffer.from(suppliedSetupCode);
+  const expectedCodeBuffer = Buffer.from(ownerSetupCode);
+  if (suppliedCodeBuffer.length !== expectedCodeBuffer.length || !timingSafeEqual(suppliedCodeBuffer, expectedCodeBuffer)) {
+    return NextResponse.json({ detail: "The one-time owner setup code is incorrect." }, { status: 403 });
   }
   if (full_name.length < 2 || full_name.length > 180) {
     return NextResponse.json({ detail: "Enter your full name." }, { status: 422 });
