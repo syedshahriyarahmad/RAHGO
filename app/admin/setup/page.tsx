@@ -3,11 +3,6 @@
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 
-export const metadata = {
-  title: "Initial Administrator Setup | RAHGO",
-  robots: { index: false, follow: false },
-};
-
 export default function AdminSetupPage() {
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
