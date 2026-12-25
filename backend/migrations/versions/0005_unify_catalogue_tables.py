@@ -125,8 +125,24 @@ def upgrade() -> None:
         )
         """
     )
-    op.execute("GRANT SELECT ON TABLE public.sources TO anon, authenticated")
-    op.execute("GRANT SELECT ON TABLE public.opportunities TO anon, authenticated")
+    # Column-level grants keep private review notes, verification metadata and
+    # internal account fields unavailable through the public Supabase REST API.
+    op.execute(
+        """
+        GRANT SELECT (id, approval_status, permission_status)
+        ON TABLE public.sources TO anon, authenticated
+        """
+    )
+    op.execute(
+        """
+        GRANT SELECT (
+            id, slug, title, kind, provider_name, country_code, location_text,
+            description, eligibility_summary, benefits, deadline, deadline_timezone,
+            official_url, original_source_url, discovered_at, last_checked_at,
+            verification_status, publication_status, archived_at, source_id
+        ) ON TABLE public.opportunities TO anon, authenticated
+        """
+    )
 
     # Keep the existing view name and column contract used by the public API.
     # It now reads the same canonical rows that the admin dashboard reviews.
