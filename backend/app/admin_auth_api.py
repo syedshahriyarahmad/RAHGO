@@ -216,7 +216,6 @@ def bootstrap_first_admin(payload: AdminBootstrapRequest, request: Request, db: 
         email=email,
         password_hash=HASHER.hash(password),
         account_status="active",
-        email_verified_at=_now(),
         preferred_language="en",
     )
     db.add(user)
