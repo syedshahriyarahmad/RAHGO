@@ -45,7 +45,10 @@ export function AdminWorkspace(){
   const [robotsReviewed,setRobotsReviewed]=useState(false);
   const [totpCode,setTotpCode]=useState("");
   const [mfaSecret,setMfaSecret]=useState("");
-  const [showMfa,setShowMfa]=useState(false);\n  const [currentPassword,setCurrentPassword]=useState("");\n  const [newPassword,setNewPassword]=useState("");\n  const [confirmPassword,setConfirmPassword]=useState("");
+  const [showMfa,setShowMfa]=useState(false);
+  const [currentPassword,setCurrentPassword]=useState("");
+  const [newPassword,setNewPassword]=useState("");
+  const [confirmPassword,setConfirmPassword]=useState("");
 
   const request=useCallback(async(path:string,options:RequestInit={})=>{
     if(!apiBase)throw new Error("RAHGO API is not connected.");
