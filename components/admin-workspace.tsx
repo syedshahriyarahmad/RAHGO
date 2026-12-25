@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Activity, ArrowLeft, BadgeCheck, Building2, CircleAlert, ClipboardList, FileCheck2, LogOut, RefreshCw, ShieldCheck, Users, Wallet, Search, KeyRound, CheckCircle2, XCircle, ExternalLink, LoaderCircle } from "lucide-react";
 import { AdminPlatformTools } from "@/components/admin-platform-tools";
+import { QRCodeSVG } from "qrcode.react";
 
 type AdminProfile={id:string;name:string;email:string;mfa_enabled:boolean;roles:string[]};
 type Overview={users_total:number;users_active:number;users_pending_email:number;opportunities_total:number;opportunities_pending:number;opportunities_published:number;opportunities_expired:number;sources_total:number;sources_pending:number;organizations_total:number;organizations_pending:number};
@@ -267,7 +268,21 @@ export function AdminWorkspace(){
     <main className="rahgo-admin-main">
       <header className="rahgo-admin-topbar"><div><span>RAHGO / ADMIN</span><h1>{tab}</h1></div><div className="rahgo-admin-top-actions"><span className={"rahgo-admin-mfa "+(profile.mfa_enabled?"on":"")}>{profile.mfa_enabled?"MFA enabled":"MFA required"}</span><button onClick={()=>void refresh()}><RefreshCw size={14}/> Refresh</button></div></header>
       {!profile.mfa_enabled&&<div className="rahgo-admin-mfa-banner"><ShieldCheck size={18}/><div><strong>Secure your administrator account</strong><p>Enable an authenticator app before performing sensitive administration tasks.</p></div><button onClick={startMfa} disabled={busy}>Set up MFA</button></div>}
-      {showMfa&&<div className="rahgo-admin-mfa-setup"><strong>Add this key to your authenticator app</strong><code>{mfaSecret}</code><label>6-digit authenticator code<input value={totpCode} maxLength={8} onChange={e=>setTotpCode(e.target.value.replace(/\D/g,""))}/></label><button onClick={confirmMfa} disabled={busy||totpCode.length<6}>Confirm and enable MFA</button></div>}
+      {showMfa&&<div className="rahgo-admin-mfa-setup">
+        <strong>Scan this QR code with your authenticator app</strong>
+        <p>Open Google Authenticator, Microsoft Authenticator or another TOTP app, then scan the QR code below.</p>
+        <div className="rahgo-admin-mfa-qr" role="img" aria-label="RAHGO administrator MFA setup QR code">
+          <QRCodeSVG
+            value={`otpauth://totp/${encodeURIComponent("RAHGO:"+profile.email)}?secret=${encodeURIComponent(mfaSecret.replace(/\\s+/g,""))}&issuer=RAHGO&algorithm=SHA1&digits=6&period=30`}
+            size={220}
+            level="M"
+            includeMargin
+          />
+        </div>
+        <details><summary>Can't scan? Show setup key</summary><code>{mfaSecret}</code></details>
+        <label>6-digit authenticator code<input value={totpCode} maxLength={8} inputMode="numeric" autoComplete="one-time-code" onChange={e=>setTotpCode(e.target.value.replace(/\\D/g,""))}/></label>
+        <button onClick={confirmMfa} disabled={busy||totpCode.length<6}>Confirm and enable MFA</button>
+      </div>}
       {error&&<div className="rahgo-admin-alert error"><CircleAlert size={15}/>{error}</div>}
       {notice&&<div className="rahgo-admin-alert success"><CheckCircle2 size={15}/>{notice}</div>}
       {tab==="Overview"&&overview&&<div className="rahgo-admin-stats">
