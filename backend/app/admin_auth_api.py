@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import os
 import secrets
+from urllib.parse import quote
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
 from uuid import UUID
@@ -14,15 +15,16 @@ from argon2 import PasswordHasher, Type
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 from cryptography.fernet import Fernet, InvalidToken
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, SecretStr
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from .cookie_settings import cookie_security_settings
+from .services.auth import AuthError, _check_password, _send_email, _smtp_config, hash_secret
 from .database import get_db
 from .models import (
     AdminAuthAttempt, AdminMfaChallenge, AdminPermission, AdminRolePermission,
-    AdminSession, AdminUser, AdminUserRole, AdminRole, AuditLog, User,
+    AdminSession, AdminUser, AdminUserRole, AdminRole, AuditLog, User, PasswordResetToken,
 )
 
 router = APIRouter(prefix="/api/v1/admin/auth", tags=["admin-auth"])
@@ -43,6 +45,22 @@ class AdminLoginRequest(BaseModel):
 
 class MfaConfirmRequest(BaseModel):
     code: str = Field(min_length=6, max_length=8)
+
+
+class AdminPasswordChangeRequest(BaseModel):
+    current_password: SecretStr
+    new_password: SecretStr = Field(min_length=12, max_length=128)
+    password_confirmation: SecretStr = Field(min_length=12, max_length=128)
+
+
+class AdminPasswordResetRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=256)
+    new_password: SecretStr = Field(min_length=12, max_length=128)
+    password_confirmation: SecretStr = Field(min_length=12, max_length=128)
+
+
+class AdminPasswordResetEmailRequest(BaseModel):
+    email: EmailStr
 
 
 
@@ -400,3 +418,128 @@ def confirm_mfa(payload: MfaConfirmRequest, admin: AdminUser = Depends(current_a
     ))
     db.commit()
     return {"mfa_enabled": True, "message": "MFA is enabled. Future administrator logins require an authenticator code."}
+
+@router.post("/change-password")
+def change_admin_password(
+    payload: AdminPasswordChangeRequest, request: Request, response: Response,
+    admin: AdminUser = Depends(current_admin), db: Session = Depends(get_db),
+):
+    """Change the signed-in administrator password and revoke every admin session."""
+    _check_origin(request)
+    user = db.get(User, admin.user_id)
+    if user is None or admin.status != "active":
+        raise HTTPException(status_code=403, detail="Administrator account is not active.")
+    try:
+        valid = HASHER.verify(user.password_hash, payload.current_password.get_secret_value())
+    except (VerifyMismatchError, VerificationError, InvalidHashError):
+        valid = False
+    if not valid:
+        raise HTTPException(status_code=400, detail="Current password is incorrect.")
+    new_password = payload.new_password.get_secret_value()
+    if new_password != payload.password_confirmation.get_secret_value():
+        raise HTTPException(status_code=422, detail="Password confirmation does not match.")
+    try:
+        _check_password(new_password)
+    except AuthError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if HASHER.verify(user.password_hash, new_password):
+        raise HTTPException(status_code=422, detail="Choose a password you have not used before.")
+    user.password_hash = HASHER.hash(new_password)
+    now = _now()
+    sessions = db.scalars(select(AdminSession).where(
+        AdminSession.admin_user_id == admin.id, AdminSession.revoked_at.is_(None),
+    )).all()
+    for session in sessions:
+        session.revoked_at = now
+    db.add(AuditLog(
+        actor_type="admin", actor_id=user.id, action="admin.password_change",
+        resource_type="admin_user", resource_id=admin.id,
+        ip_address=(request.client.host[:45] if request.client else None),
+        metadata_json={"sessions_revoked": len(sessions)},
+    ))
+    db.commit()
+    secure, same_site = cookie_security_settings()
+    response.delete_cookie(ADMIN_COOKIE, path="/", httponly=True, secure=secure, samesite=same_site)
+    return {"message": "Password changed. Sign in again with your new password.", "sessions_revoked": len(sessions)}
+
+
+@router.post("/forgot-password", status_code=202)
+def request_admin_password_reset(
+    payload: AdminPasswordResetEmailRequest, request: Request, db: Session = Depends(get_db),
+):
+    """Send a single-use, expiring reset link only for administrator accounts."""
+    _check_origin(request)
+    email = str(payload.email).strip().lower()
+    ip = request.client.host if request.client else "unknown"
+    ip_hash, email_hash = _check_rate(db, ip, email)
+    try:
+        config = _smtp_config()
+    except AuthError as exc:
+        raise HTTPException(status_code=503, detail="Administrator password recovery email is not configured.") from exc
+    user = db.scalar(select(User).where(User.email == email, User.account_status == "active"))
+    admin = db.scalar(select(AdminUser).where(AdminUser.user_id == user.id, AdminUser.status == "active")) if user else None
+    if admin is not None and user is not None:
+        old_tokens = db.scalars(select(PasswordResetToken).where(
+            PasswordResetToken.user_id == user.id, PasswordResetToken.consumed_at.is_(None),
+        )).all()
+        now = _now()
+        for old_token in old_tokens:
+            old_token.consumed_at = now
+        raw_token = secrets.token_urlsafe(32)
+        db.add(PasswordResetToken(
+            user_id=user.id, token_hash=hash_secret(raw_token), expires_at=now + timedelta(minutes=30),
+        ))
+        db.add(AdminAuthAttempt(ip_hash=ip_hash, email_hash=email_hash, succeeded=True))
+        db.commit()
+        reset_url = f'{config["app_url"]}/admin/reset-password?token={quote(raw_token)}'
+        try:
+            _send_email(
+                email, "Reset your RAHGO administrator password",
+                "Use this single-use link to reset your RAHGO administrator password:\n\n"
+                f"{reset_url}\n\nThis link expires in 30 minutes. If you did not request it, ignore this email.",
+            )
+        except AuthError as exc:
+            raise HTTPException(status_code=503, detail="Password recovery email could not be sent.") from exc
+    else:
+        db.add(AdminAuthAttempt(ip_hash=ip_hash, email_hash=email_hash, succeeded=True))
+        db.commit()
+    return {"message": "If an active administrator account exists for that address, a reset email has been sent."}
+
+
+@router.post("/reset-password")
+def reset_admin_password(
+    payload: AdminPasswordResetRequest, request: Request, response: Response, db: Session = Depends(get_db),
+):
+    """Consume an admin-only reset token, update the hash and invalidate admin sessions."""
+    _check_origin(request)
+    new_password = payload.new_password.get_secret_value()
+    if new_password != payload.password_confirmation.get_secret_value():
+        raise HTTPException(status_code=422, detail="Password confirmation does not match.")
+    try:
+        _check_password(new_password)
+    except AuthError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    record = db.scalar(select(PasswordResetToken).where(PasswordResetToken.token_hash == hash_secret(payload.token)))
+    if record is None or record.consumed_at is not None or _as_utc(record.expires_at) <= _now():
+        raise HTTPException(status_code=400, detail="This administrator reset link is invalid or expired.")
+    user = db.get(User, record.user_id)
+    admin = db.scalar(select(AdminUser).where(AdminUser.user_id == record.user_id, AdminUser.status == "active"))
+    if user is None or admin is None or user.account_status != "active":
+        raise HTTPException(status_code=400, detail="This administrator reset link is invalid or expired.")
+    user.password_hash = HASHER.hash(new_password)
+    record.consumed_at = _now()
+    sessions = db.scalars(select(AdminSession).where(
+        AdminSession.admin_user_id == admin.id, AdminSession.revoked_at.is_(None),
+    )).all()
+    for session in sessions:
+        session.revoked_at = _now()
+    db.add(AuditLog(
+        actor_type="system", actor_id=user.id, action="admin.password_reset",
+        resource_type="admin_user", resource_id=admin.id,
+        metadata_json={"sessions_revoked": len(sessions)},
+    ))
+    db.commit()
+    secure, same_site = cookie_security_settings()
+    response.delete_cookie(ADMIN_COOKIE, path="/", httponly=True, secure=secure, samesite=same_site)
+    return {"message": "Administrator password reset. Sign in with the new password."}
+
