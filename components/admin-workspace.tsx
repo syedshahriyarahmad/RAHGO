@@ -9,10 +9,10 @@ import { AdminPlatformTools } from "@/components/admin-platform-tools";
 
 type AdminProfile={id:string;name:string;email:string;mfa_enabled:boolean;roles:string[]};
 type Overview={users_total:number;users_active:number;users_pending_email:number;opportunities_total:number;opportunities_pending:number;opportunities_published:number;opportunities_expired:number;sources_total:number;sources_pending:number;organizations_total:number;organizations_pending:number};
-type Row={id:string;title?:string;name?:string;slug?:string;kind?:string;publication_status?:string;verification_status?:string;approval_status?:string;permission_status?:string;official_domain?:string;canonical_url?:string;url?:string;domain?:string;country_code?:string|null;website_url?:string|null;ip_address?:string|null;action?:string;actor_type?:string;resource_type?:string;email?:string;full_name?:string;account_status?:string;verification_status_org?:string;created_at?:string;source_name?:string;summary?:string|null;status?:string;published_at_raw?:string|null;review_reason?:string|null;duplicate_of_opportunity_id?:string|null};
+type Row={id:string;title?:string;name?:string;slug?:string;kind?:string;publication_status?:string;verification_status?:string;approval_status?:string;permission_status?:string;official_domain?:string;canonical_url?:string;url?:string;domain?:string;country_code?:string|null;website_url?:string|null;ip_address?:string|null;action?:string;actor_type?:string;resource_type?:string;email?:string;full_name?:string;account_status?:string;verification_status_org?:string;created_at?:string;source_name?:string;summary?:string|null;status?:string;published_at_raw?:string|null;review_reason?:string|null;duplicate_of_opportunity_id?:string|null;provider?:string;amount?:string;currency?:string;paid_at?:string|null};
 type Review={opportunity:{id:string;title:string;kind:string;description?:string;official_url:string;original_source_url:string;deadline?:string;publication_status:string;verification_status:string;quality_flags:string[]};source?:{id:string;name:string;canonical_url:string;approval_status:string;permission_status:string;domain:string}|null;evidence:{id:string;field_name:string;checked_value?:string;evidence_url:string;result:string;review_notes?:string}[];reviews:unknown[]};
 
-const tabs=["Overview","Opportunity queue","Published","Discovery candidates","Sources","Organizations","Users","Audit logs","Platform","Account security"] as const;
+const tabs=["Overview","Opportunity queue","Published","Discovery candidates","Sources","Organizations","Users","Payments","Audit logs","Platform","Account security"] as const;
 type Tab=(typeof tabs)[number];
 
 export function AdminWorkspace(){
@@ -85,7 +85,7 @@ export function AdminWorkspace(){
   const loadRows=useCallback(async(selected:Tab)=>{
     setBusy(true);setError("");setRows([]);setReview(null);
     try{
-      const paths:Record<Tab,string>={"Account security":"/api/v1/admin/auth/me","Overview":"/api/v1/admin/overview","Opportunity queue":"/api/v1/admin/opportunities?status=pending_review","Published":"/api/v1/admin/opportunities?status=published","Discovery candidates":"/api/v1/admin/discoveries?status=pending_review","Sources":"/api/v1/admin/sources?status=pending_review","Organizations":"/api/v1/admin/organizations?status=pending","Users":"/api/v1/admin/users","Audit logs":"/api/v1/admin/audit-logs","Platform":"/api/v1/admin/pages"};
+      const paths:Record<Tab,string>={"Account security":"/api/v1/admin/auth/me","Overview":"/api/v1/admin/overview","Opportunity queue":"/api/v1/admin/opportunities?status=pending_review","Published":"/api/v1/admin/opportunities?status=published","Discovery candidates":"/api/v1/admin/discoveries?status=pending_review","Sources":"/api/v1/admin/sources?status=pending_review","Organizations":"/api/v1/admin/organizations?status=pending","Users":"/api/v1/admin/users","Payments":"/api/v1/admin/billing/payments","Audit logs":"/api/v1/admin/audit-logs","Platform":"/api/v1/admin/pages"};
       const data=await request(paths[selected]);
       setRows(data.items||[]);
     }catch(e){setError(e instanceof Error?e.message:"Could not load records.");}
@@ -337,6 +337,13 @@ export function AdminWorkspace(){
           <button className="primary" onClick={()=>void changePassword()} disabled={busy||!currentPassword||newPassword.length<12||newPassword!==confirmPassword}>{busy?"Updating password…":"Change password"}</button>
         </div>
         <div className="rahgo-admin-evidence-form"><strong>Forgot your password?</strong><p>If you cannot remember your current password, sign out and use the recovery link on the administrator login page.</p><a href="/admin/forgot-password">Open administrator password recovery</a></div>
+      </section>}
+      {tab==="Payments"&&<section className="rahgo-admin-card">
+        <div className="rahgo-admin-card-head"><h2>Payment transactions</h2><span>{rows.length} loaded</span></div>
+        <p>Only transactions recorded by the backend are displayed. Checkout remains disabled until a payment provider and signed webhook credentials are configured.</p>
+        {busy?<p>Loading payment transactions…</p>:rows.length===0?<p>No payment transactions have been recorded yet.</p>:rows.map(row=><article className="rahgo-admin-data-row" key={row.id}>
+          <div><strong>{row.amount||"—"} {row.currency||""} · {row.status||"unknown"}</strong><small>{row.provider||"Payment provider unavailable"} · {row.paid_at?new Date(row.paid_at).toLocaleString():"Not marked as paid"} · Reference {row.id.slice(0,8)}</small></div>
+        </article>)}
       </section>}
       {tab==="Platform"&&<AdminPlatformTools/>}
       {tab==="Audit logs"&&<section className="rahgo-admin-card"><div className="rahgo-admin-card-head"><h2>Recent audit activity</h2><span>{rows.length} events</span></div>{rows.map(row=><article className="rahgo-admin-data-row" key={row.id}><div><strong>{row.action}</strong><small>{row.actor_type} · {row.resource_type} · {row.created_at}</small></div><span>{row.ip_address||"IP unavailable"}</span></article>)}</section>}
