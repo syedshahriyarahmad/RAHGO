@@ -161,9 +161,26 @@ export function UserDashboard(){
     catch(e){setError(e instanceof Error?e.message:"Could not remove saved opportunity.");}
     finally{setBusy(false);}
   };
+  const uploadAcademicFile=async(file:File,educationRecordId:string,selectedType:string)=>{
+    setBusy(true);setError("");setNotice("");
+    try{
+      const requestData=await request("/api/v1/documents/upload-url",{method:"POST",body:JSON.stringify({
+        filename:file.name,mime_type:file.type,file_size_bytes:file.size,
+        document_type:selectedType,education_record_id:educationRecordId,
+      })});
+      const upload=await fetchWithNetworkDiagnostics(requestData.upload_url,{method:"PUT",headers:requestData.upload_headers,body:file});
+      if(!upload.ok)throw new Error("Private storage rejected the academic document upload (HTTP "+upload.status+").");
+      await request(requestData.complete_endpoint,{method:"POST"});
+      setNotice("Academic document uploaded and linked. It remains private until malware scanning finishes.");
+      await loadTab("Education");
+    }catch(e){setError(e instanceof Error?e.message:"Academic document upload failed.");throw e;}
+    finally{setBusy(false);}
+  };
   const saveEducation=async(event:FormEvent<HTMLFormElement>)=>{
     event.preventDefault();const form=event.currentTarget;const data=new FormData(form);
     const value=(key:string)=>String(data.get(key)||"").trim();
+    const academicFile=data.get("academic_document");
+    const academicType=String(data.get("academic_document_type")||"academic_certificate");
     const checked=(key:string)=>data.get(key)==="on";
     const currentlyStudying=checked("currently_studying");
     const payload={
@@ -183,10 +200,11 @@ export function UserDashboard(){
     };
     setBusy(true);setError("");setNotice("");
     try{
-      await request(editingEducation?"/api/v1/users/me/education/"+editingEducation.id:"/api/v1/users/me/education",{
+      const savedRecord=await request(editingEducation?"/api/v1/users/me/education/"+editingEducation.id:"/api/v1/users/me/education",{
         method:editingEducation?"PATCH":"POST",body:JSON.stringify(payload)
       });
       setNotice(editingEducation?"Education record updated.":"Education record added.");
+      if(academicFile instanceof File&&academicFile.size>0)await uploadAcademicFile(academicFile,savedRecord.id,academicType);
       setEditingEducation(null);setEducationSubtab("History");form.reset();await loadTab("Education");
     }catch(e){setError(e instanceof Error?e.message:"Could not save education record.");}
     finally{setBusy(false);}
@@ -418,7 +436,9 @@ export function UserDashboard(){
           <label>Percentage (optional)<input name="percentage" type="number" min="0" max="100" step="0.01" defaultValue={editingEducation?.percentage??""}/></label>
           <label>Class / division (optional)<input name="class_division" defaultValue={editingEducation?.class_division||""}/></label>
           <label className="wide">Notes<textarea name="notes" rows={3} defaultValue={editingEducation?.notes||""}/></label>
-          <div className="rahgo-education-checks"><label><input type="checkbox" name="currently_studying" defaultChecked={editingEducation?.currently_studying||false}/> Currently studying</label><label><input type="checkbox" name="is_highest" defaultChecked={editingEducation?.is_highest||educationRecords.length===0}/> Mark as highest qualification</label><label><input type="checkbox" name="is_public" defaultChecked={editingEducation?.is_public||false}/> Make visible on my public profile (private by default)</label></div>
+          <label>Academic document (optional)<input name="academic_document" type="file" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/png,image/jpeg"/></label>
+          <label>Document category<select name="academic_document_type" defaultValue="academic_certificate"><option value="academic_certificate">Certificate</option><option value="academic_transcript">Transcript / marksheet</option><option value="enrollment_letter">Enrollment letter</option><option value="academic_other">Other supporting document</option></select></label>
+          <div className="rahgo-education-checks"><label><input type="checkbox" name="currently_studying" defaultChecked={editingEducation?.currently_studying||false}/> Currently studying</label><label><input type="checkbox" name="is_highest" defaultChecked={editingEducation?.is_highest||educationRecords.length===0}/> Mark as highest qualification</label><label><input type="checkbox" name="is_public" defaultChecked={editingEducation?.is_public||false}/> Allow public-profile display (private by default)</label></div>
         </div>
         <p className="rahgo-education-private-note">Education records are private by default. RAHGO does not automatically convert grades between grading systems.</p>
         <div className="rahgo-education-form-actions"><button type="submit" disabled={busy}>{busy?<LoaderCircle size={15} className="rahgo-feed-spin"/>:editingEducation?"Save changes":"Save education"}</button><button type="button" onClick={()=>{setEditingEducation(null);setEducationSubtab("History");}}>Cancel</button></div>
