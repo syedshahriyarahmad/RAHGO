@@ -107,7 +107,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
         const [applicationRows,reminderRows]=await Promise.all([request("/api/v1/applications"),request("/api/v1/users/me/reminders")]);
         setApplications(applicationRows);setReminders(reminderRows.items||[]);
       }
-      if(selected==="Profile"||selected==="Education"||selected==="Settings"){
+      if(selected==="Profile"||selected==="Education"){
         const v=await request("/api/v1/users/me/profile");
         setProfile(v);
         if(v){
@@ -531,7 +531,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
 
     {tab==="Billing"&&<section className="rahgo-user-data-card rahgo-billing-workspace">
       <div className="rahgo-user-section-heading"><CreditCard size={19}/><div><h2>Billing and subscription</h2><p>See what is included in each student plan and the current payment status.</p></div></div>
-      <div className="rahgo-current-plan"><div><span>CURRENT PLAN</span><h3>Free</h3><p>Your free student access remains available. No payment is required to browse public opportunities or open official provider application links.</p></div><span className="rahgo-plan-status">Active · Free access</span></div>
+      <div className="rahgo-current-plan"><div><span>FREE ACCESS AVAILABLE</span><h3>Free</h3><p>No paid subscription is connected to this account. Free discovery and official provider application links remain available without payment.</p></div><span className="rahgo-plan-status">Available now</span></div>
       <div className="rahgo-plan-grid">
         <article className="current"><span>AVAILABLE NOW</span><h3>Free</h3><strong>Rs. 0</strong><small>Always free</small><ul><li>Search published opportunities</li><li>Open official application links</li><li>Student account and basic profile</li><li>Save opportunities</li><li>Basic application tracker</li></ul><b>Current plan</b></article>
         <article><span>PLANNED · NOT FOR SALE</span><h3>RAHGO Plus</h3><strong>Rs. 499 <small>/ month proposed</small></strong><ul><li>Advanced opportunity filters</li><li>Personalized matching</li><li>Deadline reminders</li><li>Application readiness checklist</li><li>University comparison</li><li>Limited AI assistant access</li></ul><b>Checkout not enabled</b></article>
