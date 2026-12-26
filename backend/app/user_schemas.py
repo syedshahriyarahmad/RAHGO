@@ -29,7 +29,6 @@ class EducationRecordCreate(BaseModel):
     grading_scale: str | None = Field(default=None,max_length=80)
     percentage: float | None = Field(default=None,ge=0,le=100)
     class_division: str | None = Field(default=None,max_length=80)
-    verification_status: EducationVerificationStatus = "unverified"
     notes: str | None = Field(default=None,max_length=3000)
     is_public: bool = False
     is_highest: bool = False
@@ -54,7 +53,6 @@ class EducationRecordUpdate(BaseModel):
     grading_scale: str | None = Field(default=None,max_length=80)
     percentage: float | None = Field(default=None,ge=0,le=100)
     class_division: str | None = Field(default=None,max_length=80)
-    verification_status: EducationVerificationStatus | None = None
     notes: str | None = Field(default=None,max_length=3000)
     is_public: bool | None = None
     is_highest: bool | None = None
