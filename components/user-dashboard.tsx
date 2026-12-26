@@ -212,8 +212,7 @@ export function UserDashboard(){
   const saveProfile=async(event:FormEvent<HTMLFormElement>)=>{
     event.preventDefault();setBusy(true);setError("");setNotice("");
     const payload={
-      country_code:country||null,preferred_language:language,nationality_code:profile?.nationality_code||null,education_level:education||null,institution_name:institution||null,
-      graduation_year:graduation?Number(graduation):null,field_of_study:field||null,
+      country_code:country||null,preferred_language:language,nationality_code:profile?.nationality_code||null,
       experience_years:experience?Number(experience):null,
       skills:skills.split(",").map(v=>v.trim()).filter(Boolean),
       preferred_countries:preferredCountries,
@@ -437,10 +436,6 @@ export function UserDashboard(){
       <label>Email<input value={user.email} disabled/></label>
       <label>Country of residence<select value={country} onChange={e=>setCountry(e.target.value)}><option value="">Select country</option>{studyDestinations.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
       <label>Preferred language<select value={language} onChange={e=>setLanguage(e.target.value)}>{launchLanguages.map(l=><option key={l.code} value={l.code}>{l.name}</option>)}</select></label>
-      <label>Education level<input value={education} onChange={e=>setEducation(e.target.value)} placeholder="e.g. Bachelor's"/></label>
-      <label>Institution<input value={institution} onChange={e=>setInstitution(e.target.value)} placeholder="University or college"/></label>
-      <label>Graduation year<input type="number" min="1950" max="2100" value={graduation} onChange={e=>setGraduation(e.target.value)}/></label>
-      <label>Field of study<input value={field} onChange={e=>setField(e.target.value)} placeholder="e.g. Cybersecurity"/></label>
       <label>Experience in years<input type="number" min="0" max="80" step="0.5" value={experience} onChange={e=>setExperience(e.target.value)}/></label>
       <label className="wide">Skills (comma separated)<textarea value={skills} onChange={e=>setSkills(e.target.value)} rows={3} placeholder="Python, networking, research"/></label>
       <label className="wide">Preferred study/work countries</label><div className="rahgo-user-country-picks">{studyDestinations.map(c=><label key={c.code}><input type="checkbox" checked={preferredCountries.includes(c.code)} onChange={e=>setPreferredCountries(current=>e.target.checked?[...current,c.code]:current.filter(v=>v!==c.code))}/>{c.name}</label>)}</div>
