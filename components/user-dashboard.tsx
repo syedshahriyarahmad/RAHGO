@@ -56,10 +56,6 @@ export function UserDashboard(){
   const [name,setName]=useState("");
   const [country,setCountry]=useState("");
   const [language,setLanguage]=useState("en");
-  const [education,setEducation]=useState("");
-  const [institution,setInstitution]=useState("");
-  const [graduation,setGraduation]=useState("");
-  const [field,setField]=useState("");
   const [experience,setExperience]=useState("");
   const [skills,setSkills]=useState("");
   const [preferredCountries,setPreferredCountries]=useState<string[]>([]);
@@ -105,8 +101,7 @@ export function UserDashboard(){
         const v=await request("/api/v1/users/me/profile");
         setProfile(v);
         if(v){
-          setEducation(v.education_level||"");setInstitution(v.institution_name||"");setGraduation(v.graduation_year?String(v.graduation_year):"");
-          setField(v.field_of_study||"");setExperience(v.experience_years===null||v.experience_years===undefined?"":String(v.experience_years));
+          setExperience(v.experience_years===null||v.experience_years===undefined?"":String(v.experience_years));
           setSkills((v.skills||[]).join(", "));setPreferredCountries(v.preferred_countries||[]);
         }
       }
