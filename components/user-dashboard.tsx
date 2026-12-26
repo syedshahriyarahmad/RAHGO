@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BellRing, Bookmark, CalendarClock, CheckCircle2, CircleAlert, FileText, LoaderCircle, LogOut, RefreshCw, Search, Settings2, UserRound, Download, Trash2, ShieldCheck, Home, Compass, LayoutDashboard, GraduationCap, BriefcaseBusiness, ChevronRight, Globe2, CreditCard, HelpCircle, Bell, Building2, BookOpen, CalendarDays, Sparkles, SlidersHorizontal, ArrowUpRight } from "lucide-react";
 import { studyDestinations, launchLanguages } from "@/config/platform-catalog";
+import { SupportContactPanel } from "@/components/support-contact";
 
 type Me={id:string;full_name:string;email:string;country_code?:string|null;preferred_language:string};
 type Overview={saved_opportunities:number;applications:number;reminders:number;active_alerts:number;upcoming_deadlines:number};
@@ -33,8 +34,10 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
   const api=(process.env.NEXT_PUBLIC_RAHGO_API_URL||"").replace(/\/$/,"");
   const [user,setUser]=useState<Me|null>(null);
   const [overview,setOverview]=useState<Overview|null>(null);
-  const [tab,setTab]=useState<"Overview"|"Explore"|"Saved"|"Applications"|"Documents"|"Profile"|"Education"|"Alerts"|"Notifications"|"Calendar"|"Settings">(initialTab);
+  const [tab,setTab]=useState<"Overview"|"Explore"|"Recommendations"|"Saved"|"Applications"|"Documents"|"Profile"|"Education"|"Alerts"|"Notifications"|"Calendar"|"Career Services"|"Billing"|"Help"|"Settings">(initialTab);
   const [exploreResults,setExploreResults]=useState<Opportunity[]>([]);
+  const [recommendedResults,setRecommendedResults]=useState<Opportunity[]>([]);
+  const [sitePreferences,setSitePreferences]=useState({emailUpdates:true,deadlineReminders:true,weeklyDigest:false,reduceMotion:false});
   const [exploreTotal,setExploreTotal]=useState(0);
   const [exploreQuery,setExploreQuery]=useState("");
   const [exploreKind,setExploreKind]=useState("all");
@@ -96,6 +99,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
   const loadTab=useCallback(async(selected:typeof tab,exploreFilters?:{q:string;kind:string})=>{
     setBusy(true);setError("");
     try{
+      if(selected==="Recommendations"){const v=await request("/api/v1/opportunities?page=1&page_size=50&open_now=true");setRecommendedResults(v.items||[]);}
       if(selected==="Explore"){const params=new URLSearchParams({page:"1",page_size:"30",open_now:"true"});if(exploreFilters?.q.trim())params.set("q",exploreFilters.q.trim());if(exploreFilters?.kind&&exploreFilters.kind!=="all")params.set("kind",exploreFilters.kind);const v=await request("/api/v1/opportunities?"+params.toString());setExploreResults(v.items||[]);setExploreTotal(Number(v.total||0));}
       if(selected==="Education"){const [e,d]=await Promise.all([request("/api/v1/users/me/education"),request("/api/v1/documents")]);setEducationRecords(e.items||[]);setDocuments(d.items||[]);}
       if(selected==="Saved"){const v=await request("/api/v1/users/me/saved");setSaved(v.items||[]);}
@@ -121,6 +125,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
   },[request]);
 
   useEffect(()=>{void load();},[load]);
+  useEffect(()=>{try{const saved=window.localStorage.getItem("rahgo-site-preferences");if(saved)setSitePreferences(current=>({...current,...JSON.parse(saved)}));}catch{/* Keep safe defaults when browser storage is unavailable. */}},[]);
   useEffect(()=>{if(user&&tab!=="Overview")void loadTab(tab);},[user,tab,loadTab]);
 
   const trackOpportunity=async(opportunity:Opportunity)=>{
@@ -326,15 +331,15 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
     {label:"My Education",icon:GraduationCap,tab:"Education" as const},
     {label:"My Documents",icon:FileText,tab:"Documents" as const},
     {label:"Explore Opportunities",icon:Compass,tab:"Explore" as const},
-    {label:"Recommended for Me",icon:Sparkles,href:"/search"},
+    {label:"Recommended for Me",icon:Sparkles,tab:"Recommendations" as const},
     {label:"Saved Opportunities",icon:Bookmark,tab:"Saved" as const},
     {label:"My Applications",icon:BriefcaseBusiness,tab:"Applications" as const},
     {label:"Application Calendar",icon:CalendarDays,tab:"Calendar" as const},
     {label:"Universities",icon:Building2,href:"/study-abroad"},
-    {label:"Career Services",icon:BookOpen,href:"/resources"},
+    {label:"Career Services",icon:BookOpen,tab:"Career Services" as const},
     {label:"Notifications",icon:Bell,tab:"Notifications" as const},
-    {label:"Billing & Subscription",icon:CreditCard,href:"/pricing"},
-    {label:"Help & Support",icon:HelpCircle,href:"/help"},
+    {label:"Billing & Subscription",icon:CreditCard,tab:"Billing" as const},
+    {label:"Help & Support",icon:HelpCircle,tab:"Help" as const},
     {label:"Settings",icon:SlidersHorizontal,tab:"Settings" as const},
   ];
   const activeTab=(value:string)=>tab===value;
@@ -350,11 +355,13 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
   const educationProgress=highestEducation?Math.round(educationProgressChecks.filter(Boolean).length/educationProgressChecks.length*100):0;
   const formatEducationDate=(month?:number|null,year?:number|null)=>[month?new Date(2000,month-1).toLocaleString("en",{month:"short"}):null,year].filter(Boolean).join(" ")||"Not provided";
   const educationLabel=(level:string)=>educationLevels.find(([key])=>key===level)?.[1]||statusLabel(level);
+  const recommendedMatches=[...recommendedResults].sort((a,b)=>{const score=(item:Opportunity)=>{const text=[item.title,item.description||"",item.eligibility_summary||"",item.kind].join(" ").toLowerCase();return (profile?.preferred_countries||[]).some(code=>code.toLowerCase()===(item.country_code||"").toLowerCase())?3:0 + (profile?.skills||[]).filter(skill=>text.includes(skill.toLowerCase())).length + (profile?.field_of_study&&text.includes(profile.field_of_study.toLowerCase())?2:0);};return score(b)-score(a);});
+  const updateSitePreference=(key:keyof typeof sitePreferences,value:boolean)=>setSitePreferences(current=>{const next={...current,[key]:value};try{window.localStorage.setItem("rahgo-site-preferences",JSON.stringify(next));}catch{};document.documentElement.dataset.rahgoReducedMotion=String(next.reduceMotion);return next;});
 
 
   return <div className="rahgo-workspace">
     <aside className="rahgo-workspace-sidebar">
-      <Link href="/" className="rahgo-workspace-brand"><span className="rahgo-workspace-brand-mark">R</span><span>RAHGO<small>STUDENT WORKSPACE</small></span></Link>
+      <Link href="/dashboard" className="rahgo-workspace-brand"><span className="rahgo-workspace-brand-mark">R</span><span>RAHGO<small>STUDENT WORKSPACE</small></span></Link>
       <div className="rahgo-workspace-user"><span className="rahgo-workspace-avatar">{user.full_name.split(" ").map(part=>part[0]).slice(0,2).join("").toUpperCase()}</span><span><strong>{user.full_name}</strong><small>{user.email}</small></span></div>
       <span className="rahgo-workspace-nav-label">STUDENT MENU</span>
       <nav className="rahgo-workspace-nav rahgo-workspace-nav-full" aria-label="Student workspace">
@@ -459,7 +466,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
       </div>}
       {educationSubtab==="Preview Profile"&&<div className="rahgo-education-preview"><h3>Education profile preview</h3><p>This is the education information used for opportunity matching. It remains private unless you change each record's visibility.</p>{educationRecords.length===0?<p>No education information to preview.</p>:educationRecords.map(record=><article key={record.id}><span>{educationLabel(record.education_level)}{record.is_highest?" · Highest qualification":""}</span><h4>{record.degree_title}</h4><strong>{record.institution_name}</strong><p>{record.field_of_study||"Field not specified"} · {record.country_code||"Country not specified"}</p><small>{record.start_year||"Start year not provided"} – {record.currently_studying?"Present":record.end_year||"End year not provided"}</small><small>{record.is_public?"Visible on public profile":"Private"}</small></article>)}</div>}
     </section>}
-    {(tab==="Profile"||tab==="Settings")&&<section className="rahgo-user-data-card rahgo-profile-workspace">
+    {tab==="Profile"&&<section className="rahgo-user-data-card rahgo-profile-workspace">
       <div className="rahgo-user-section-heading"><UserRound size={18}/><div><h2>{tab==="Settings"?"Account preferences":"My Profile"}</h2><p>Manage your personal details, experience, skills and opportunity preferences. Education is managed separately in My Education.</p></div></div>
       <form className="rahgo-user-profile-form" onSubmit={saveProfile}>
         <div className="rahgo-profile-section"><div><h3>Personal details</h3><p>Basic information used for your RAHGO account.</p></div><div className="rahgo-profile-fields">
@@ -492,6 +499,52 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
         </div>
         <div className="rahgo-profile-save"><span>Changes are saved to your private student profile.</span><button type="submit" disabled={busy}>{busy?<LoaderCircle size={15} className="rahgo-feed-spin"/>:"Save profile"}</button></div>
       </form></section>}
+
+    {tab==="Settings"&&<section className="rahgo-user-data-card rahgo-settings-workspace">
+      <div className="rahgo-user-section-heading"><Settings2 size={19}/><div><h2>Website settings</h2><p>Control how RAHGO behaves in this browser. Your name, email and education remain in their own Profile and Education sections.</p></div></div>
+      <div className="rahgo-settings-group"><h3>Notifications and reminders</h3>
+        <label><span><strong>Email updates</strong><small>Allow account and opportunity update emails when the service supports them.</small></span><input type="checkbox" checked={sitePreferences.emailUpdates} onChange={e=>updateSitePreference("emailUpdates",e.target.checked)}/></label>
+        <label><span><strong>Deadline reminders</strong><small>Show reminders for deadlines and tracked applications.</small></span><input type="checkbox" checked={sitePreferences.deadlineReminders} onChange={e=>updateSitePreference("deadlineReminders",e.target.checked)}/></label>
+        <label><span><strong>Weekly opportunity digest</strong><small>Preference only; scheduled email delivery is not enabled by this setting.</small></span><input type="checkbox" checked={sitePreferences.weeklyDigest} onChange={e=>updateSitePreference("weeklyDigest",e.target.checked)}/></label>
+      </div>
+      <div className="rahgo-settings-group"><h3>Display</h3>
+        <label><span><strong>Reduce animations</strong><small>Use fewer motion effects for a calmer experience.</small></span><input type="checkbox" checked={sitePreferences.reduceMotion} onChange={e=>updateSitePreference("reduceMotion",e.target.checked)}/></label>
+      </div>
+      <p className="rahgo-settings-note">These website preferences are stored in this browser only. They do not change your personal profile or email delivery settings.</p>
+      <div className="rahgo-settings-actions"><button type="button" onClick={()=>{const defaults={emailUpdates:true,deadlineReminders:true,weeklyDigest:false,reduceMotion:false};setSitePreferences(defaults);try{window.localStorage.setItem("rahgo-site-preferences",JSON.stringify(defaults));}catch{};document.documentElement.dataset.rahgoReducedMotion="false";}}>Reset website settings</button></div>
+    </section>}
+
+    {tab==="Recommendations"&&<section className="rahgo-user-data-card rahgo-dashboard-explore">
+      <div className="rahgo-user-section-heading"><Sparkles size={19}/><div><h2>Recommended for me</h2><p>Relevant, currently published opportunities are loaded from the same live catalogue as Explore. Matching uses your saved country, skills and study field.</p></div></div>
+      {busy?<p>Finding published opportunities…</p>:recommendedMatches.length===0?<div className="rahgo-dashboard-empty"><p>No open verified opportunities are available to recommend right now.</p><button type="button" onClick={()=>setTab("Explore")}>Search all opportunities</button></div>:<div className="rahgo-dashboard-opportunity-list">{recommendedMatches.slice(0,30).map(opportunity=><article className="rahgo-dashboard-opportunity-card" key={opportunity.id}><div><span className="rahgo-dashboard-kind">{statusLabel(opportunity.kind)}</span><h3>{opportunity.title}</h3><p>{opportunity.provider_name||"Provider not specified"} · {opportunity.country_code||"Location not specified"}</p><small>Deadline: {deadline(opportunity.deadline)}</small></div><button type="button" onClick={()=>{setSelectedOpportunity(opportunity);setTab("Explore");}}>View in Explore <ChevronRight size={14}/></button></article>)}</div>}
+    </section>}
+
+    {tab==="Career Services"&&<section className="rahgo-user-data-card rahgo-career-workspace">
+      <div className="rahgo-user-section-heading"><BriefcaseBusiness size={19}/><div><h2>Career services</h2><p>Practical guidance to prepare for study and work opportunities.</p></div></div>
+      <div className="rahgo-career-grid">
+        <article><span>01</span><h3>Prepare your CV</h3><p>Keep your CV, certificates and supporting files in My Documents. Use a clear, current version for each application.</p><button type="button" onClick={()=>setTab("Documents")}>Open My Documents</button></article>
+        <article><span>02</span><h3>Plan applications</h3><p>Track each opportunity, update its status and set a reminder before its deadline.</p><button type="button" onClick={()=>setTab("Applications")}>Open My Applications</button></article>
+        <article><span>03</span><h3>Find career opportunities</h3><p>Search jobs, internships, research roles and fellowships from verified sources.</p><button type="button" onClick={()=>setTab("Explore")}>Explore opportunities</button></article>
+      </div>
+      <p className="rahgo-settings-note">One-to-one CV review and paid career services are not currently available for booking.</p>
+    </section>}
+
+    {tab==="Billing"&&<section className="rahgo-user-data-card rahgo-billing-workspace">
+      <div className="rahgo-user-section-heading"><CreditCard size={19}/><div><h2>Billing and subscription</h2><p>See what is included in each student plan and the current payment status.</p></div></div>
+      <div className="rahgo-current-plan"><div><span>CURRENT PLAN</span><h3>Free</h3><p>Your free student access remains available. No payment is required to browse public opportunities or open official provider application links.</p></div><span className="rahgo-plan-status">Active · Free access</span></div>
+      <div className="rahgo-plan-grid">
+        <article className="current"><span>AVAILABLE NOW</span><h3>Free</h3><strong>Rs. 0</strong><small>Always free</small><ul><li>Search published opportunities</li><li>Open official application links</li><li>Student account and basic profile</li><li>Save opportunities</li><li>Basic application tracker</li></ul><b>Current plan</b></article>
+        <article><span>PLANNED · NOT FOR SALE</span><h3>RAHGO Plus</h3><strong>Rs. 499 <small>/ month proposed</small></strong><ul><li>Advanced opportunity filters</li><li>Personalized matching</li><li>Deadline reminders</li><li>Application readiness checklist</li><li>University comparison</li><li>Limited AI assistant access</li></ul><b>Checkout not enabled</b></article>
+        <article><span>PLANNED · NOT FOR SALE</span><h3>RAHGO Ultra Plus</h3><strong>Rs. 999 <small>/ month proposed</small></strong><ul><li>Everything proposed in Plus</li><li>Higher AI assistant allowance</li><li>Advanced application planning</li><li>CV and motivation-letter feedback</li><li>Multiple CV versions</li><li>Application analytics and priority support</li></ul><b>Checkout not enabled</b></article>
+      </div>
+      <div className="rahgo-payment-status"><h3>Payment methods</h3><p>No payment gateway or active checkout is connected. No card, bank, JazzCash or Easypaisa payment option is currently available in RAHGO. You will not be charged from this page.</p></div>
+    </section>}
+
+    {tab==="Help"&&<section className="rahgo-user-data-card rahgo-help-workspace">
+      <div className="rahgo-user-section-heading"><HelpCircle size={19}/><div><h2>Help and support</h2><p>Quick answers and direct ways to contact RAHGO.</p></div></div>
+      <div className="rahgo-help-faq"><details><summary>How do I find an opportunity?</summary><p>Open Explore Opportunities, search by keyword or category, then open a listing to review its details and official application source.</p></details><details><summary>How do I save and track an opportunity?</summary><p>Use the listing details to add it to My Applications. Your saved items and application progress appear in their own dashboard sections.</p></details><details><summary>Where do I upload my CV and certificates?</summary><p>Open My Documents. Files are private to your account and are not shared automatically with providers.</p></details><details><summary>Where do I change account details?</summary><p>Use My Profile for personal and career information, My Education for qualifications, and Settings for website preferences.</p></details><details><summary>Can I upgrade or pay online now?</summary><p>No. Paid plans are proposals only; checkout and payment processing are not enabled.</p></details></div>
+      <SupportContactPanel/>
+    </section>}
 
     {tab==="Documents"&&<section className="rahgo-user-data-card">
       <div className="rahgo-user-section-heading"><FileText size={18}/><div><h2>Private documents</h2><p>Only your signed-in account can access these files. Downloads stay locked until malware scanning reports clean.</p></div></div>
