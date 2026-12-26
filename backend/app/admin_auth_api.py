@@ -50,7 +50,7 @@ def _client_ip(request: Request) -> str:
                 return str(ipaddress.ip_address(candidate))
             except ValueError:
                 pass
-    return _client_ip(request)
+    return request.client.host if request.client else "unknown"
 
 
 class AdminLoginRequest(BaseModel):
