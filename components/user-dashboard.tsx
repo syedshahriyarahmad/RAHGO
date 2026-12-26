@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { BellRing, Bookmark, CalendarClock, CheckCircle2, CircleAlert, FileText, LoaderCircle, LogOut, RefreshCw, Search, Settings2, UserRound, Download, Trash2, ShieldCheck, Home, Compass, LayoutDashboard, GraduationCap, BriefcaseBusiness, ChevronRight, Globe2, CreditCard, HelpCircle, Bell, Building2, BookOpen, CalendarDays, Sparkles, SlidersHorizontal, ArrowUpRight } from "lucide-react";
 import { studyDestinations, launchLanguages } from "@/config/platform-catalog";
 import { SupportContactPanel } from "@/components/support-contact";
+import { BrandMark } from "@/components/site-shell";
 
 type Me={id:string;full_name:string;email:string;country_code?:string|null;preferred_language:string};
 type Overview={saved_opportunities:number;applications:number;reminders:number;active_alerts:number;upcoming_deadlines:number};
@@ -361,7 +362,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
 
   return <div className="rahgo-workspace">
     <aside className="rahgo-workspace-sidebar">
-      <Link href="/dashboard" className="rahgo-workspace-brand"><span className="rahgo-workspace-brand-mark">R</span><span>RAHGO<small>STUDENT WORKSPACE</small></span></Link>
+      <Link href="/dashboard" className="rahgo-workspace-brand"><BrandMark className="rahgo-workspace-brand-mark" /><span>RAHGO<small>STUDENT WORKSPACE</small></span></Link>
       <div className="rahgo-workspace-user"><span className="rahgo-workspace-avatar">{user.full_name.split(" ").map(part=>part[0]).slice(0,2).join("").toUpperCase()}</span><span><strong>{user.full_name}</strong><small>{user.email}</small></span></div>
       <span className="rahgo-workspace-nav-label">STUDENT MENU</span>
       <nav className="rahgo-workspace-nav rahgo-workspace-nav-full" aria-label="Student workspace">
