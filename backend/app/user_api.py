@@ -134,6 +134,7 @@ def create_education(payload: EducationRecordCreate, user: User = Depends(get_cu
 def update_education(record_id: UUID, payload: EducationRecordUpdate, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     row = db.scalar(select(EducationRecord).where(EducationRecord.id == record_id, EducationRecord.user_id == user.id))
     if row is None: raise HTTPException(status_code=404, detail="Education record not found.")
+    was_highest = row.is_highest
     updates = payload.model_dump(exclude_unset=True)
     if "country_code" in updates and updates["country_code"] and db.get(Country, updates["country_code"].upper()) is None:
         raise HTTPException(status_code=422, detail="Country code is not in the country directory.")
@@ -148,9 +149,9 @@ def update_education(record_id: UUID, payload: EducationRecordUpdate, user: User
         db.query(EducationRecord).filter(EducationRecord.user_id == user.id).update({"is_highest": False})
     for key, value in updates.items(): setattr(row, key, value)
     db.flush()
-    if updates.get("is_highest") is False and row.is_highest is False:
+    if was_highest and updates.get("is_highest") is False and row.is_highest is False:
         another = db.scalar(select(EducationRecord).where(EducationRecord.user_id == user.id, EducationRecord.id != row.id)
-            .order_by(EducationRecord.end_year.desc().nullslast(), EducationRecord.start_year.desc().nullslast()).limit(1))
+            .order_by(EducationRecord.currently_studying.desc(), EducationRecord.start_year.desc().nullslast(), EducationRecord.end_year.desc().nullslast()).limit(1))
         if another: another.is_highest = True
     _sync_highest_profile(db, user.id); db.commit(); db.refresh(row)
     return _education_payload(row, db)
