@@ -28,8 +28,8 @@ def upgrade() -> None:
     # country directory (currently CN and KE). Import only missing entries.
     op.execute(
         """
-        INSERT INTO public.countries (country_code, name, region)
-        SELECT btrim(cc.code), cc.name, cc.region
+        INSERT INTO public.countries (country_code, name, region, created_at)
+        SELECT btrim(cc.code), cc.name, cc.region, now()
         FROM public.catalog_countries AS cc
         WHERE NOT EXISTS (
             SELECT 1 FROM public.countries AS c
