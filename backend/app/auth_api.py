@@ -5,6 +5,7 @@ raw session tokens are never written to the database or logs.
 """
 from __future__ import annotations
 
+import ipaddress
 import os
 from typing import Annotated
 
@@ -28,6 +29,16 @@ router = APIRouter(prefix="/api/v1/auth", tags=["authentication"])
 
 
 def _client_ip(request: Request) -> str:
+    # Vercel overwrites x-forwarded-for at its trusted edge. Use it only in
+    # the Vercel runtime; never trust caller-supplied forwarding headers locally.
+    if os.getenv("VERCEL") == "1":
+        forwarded = request.headers.get("x-forwarded-for", "")
+        candidate = forwarded.split(",", 1)[0].strip()
+        if candidate:
+            try:
+                return str(ipaddress.ip_address(candidate))
+            except ValueError:
+                pass
     return request.client.host if request.client else "unknown"
 
 
