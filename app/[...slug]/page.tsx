@@ -288,7 +288,7 @@ export default async function RoutedPage({
   if (path === "international-jobs" || path === "international-internships") opportunityParams.set("exclude_country", "PK");
   if (selectedCountry) opportunityParams.set("country", selectedCountry.code);
   else if (filters.country && /^[A-Za-z]{2}$/.test(filters.country)) opportunityParams.set("country", filters.country.toUpperCase());
-  if (filters.deadline === "open") opportunityParams.set("open_now", "true");
+  opportunityParams.set("open_now", "true");
   if (filters.deadline === "closing-soon") opportunityParams.set("closing_soon_days", "30");
   if (filters.closingSoon) opportunityParams.set("closing_soon_days", filters.closingSoon);
 
@@ -436,7 +436,7 @@ export default async function RoutedPage({
               <div className="route-section-head"><h2>Universities in {selectedCountry.name}</h2><p>University profiles are loaded from the central directory. Only records entered with official provider evidence can appear.</p></div>
               <UniversityDirectoryFeed endpoint={"/api/v1/universities?country=" + selectedCountry.code} />
               <div className="route-section-head"><h2>Published opportunities in {selectedCountry.name}</h2><p>Scholarships, admissions, jobs and other published records linked to this destination.</p></div>
-              <OpportunityFeed endpoint={"/api/v1/opportunities?country=" + selectedCountry.code} label={selectedCountry.name.toLowerCase() + " opportunities"} />
+              <OpportunityFeed endpoint={"/api/v1/opportunities?country=" + selectedCountry.code + "&open_now=true"} label={selectedCountry.name.toLowerCase() + " opportunities"} />
             </section>
           )}
 
