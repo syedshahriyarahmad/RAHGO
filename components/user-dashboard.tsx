@@ -10,7 +10,7 @@ import { studyDestinations, launchLanguages } from "@/config/platform-catalog";
 
 type Me={id:string;full_name:string;email:string;country_code?:string|null;preferred_language:string};
 type Overview={saved_opportunities:number;applications:number;reminders:number;active_alerts:number;upcoming_deadlines:number};
-type Opportunity={id:string;title:string;slug:string;kind:string;country_code?:string|null;deadline?:string|null;official_url:string};
+type Opportunity={id:string;title:string;slug:string;kind:string;provider_name?:string|null;country_code?:string|null;deadline?:string|null;description?:string|null;eligibility_summary?:string|null;official_url:string;verification_status?:string};
 type Saved={saved_at:string;opportunity:Opportunity};
 type Application={id:string;opportunity_id:string;status:string;personal_deadline?:string|null;applied_at?:string|null;notes?:string|null;opportunity:Opportunity};
 type Alert={id:string;query_payload:Record<string,unknown>;frequency:string;is_active:boolean;created_at:string};
@@ -27,7 +27,11 @@ export function UserDashboard(){
   const api=(process.env.NEXT_PUBLIC_RAHGO_API_URL||"").replace(/\/$/,"");
   const [user,setUser]=useState<Me|null>(null);
   const [overview,setOverview]=useState<Overview|null>(null);
-  const [tab,setTab]=useState<"Overview"|"Saved"|"Applications"|"Documents"|"Profile"|"Education"|"Alerts"|"Notifications"|"Calendar"|"Settings">("Overview");
+  const [tab,setTab]=useState<"Overview"|"Explore"|"Saved"|"Applications"|"Documents"|"Profile"|"Education"|"Alerts"|"Notifications"|"Calendar"|"Settings">("Overview");
+  const [exploreResults,setExploreResults]=useState<Opportunity[]>([]);
+  const [exploreQuery,setExploreQuery]=useState("");
+  const [exploreKind,setExploreKind]=useState("all");
+  const [selectedOpportunity,setSelectedOpportunity]=useState<Opportunity|null>(null);
   const [saved,setSaved]=useState<Saved[]>([]);
   const [applications,setApplications]=useState<Application[]>([]);
   const [alerts,setAlerts]=useState<Alert[]>([]);
@@ -78,6 +82,7 @@ export function UserDashboard(){
   const loadTab=useCallback(async(selected:typeof tab)=>{
     setBusy(true);setError("");
     try{
+      if(selected==="Explore"){const params=new URLSearchParams({page:"1",page_size:"30"});if(exploreQuery.trim())params.set("q",exploreQuery.trim());if(exploreKind!=="all")params.set("kind",exploreKind);const v=await request("/api/v1/opportunities?"+params.toString());setExploreResults(v.items||[]);}
       if(selected==="Saved"){const v=await request("/api/v1/users/me/saved");setSaved(v.items||[]);}
       if(selected==="Applications"||selected==="Calendar"){
         const [applicationRows,reminderRows]=await Promise.all([request("/api/v1/applications"),request("/api/v1/users/me/reminders")]);
@@ -97,10 +102,17 @@ export function UserDashboard(){
       if(selected==="Notifications"){const v=await request("/api/v1/notifications");setNotifications(v.items||[]);}
     }catch(e){setError(e instanceof Error?e.message:"Could not load dashboard data.");}
     finally{setBusy(false);}
-  },[request]);
+  },[request,exploreQuery,exploreKind]);
 
   useEffect(()=>{void load();},[load]);
   useEffect(()=>{if(user&&tab!=="Overview")void loadTab(tab);},[user,tab,loadTab]);
+
+  const trackOpportunity=async(opportunity:Opportunity)=>{
+    setBusy(true);setError("");setNotice("");
+    try{await request("/api/v1/applications",{method:"POST",body:JSON.stringify({opportunity_id:opportunity.id,status:"preparing_documents"})});setNotice("Opportunity added to My Applications. You can track its progress there.");await loadTab("Applications");await load();}
+    catch(e){const message=e instanceof Error?e.message:"Could not add this opportunity to your applications.";setError(message.includes("409")?"This opportunity is already in your application tracker.":message);}
+    finally{setBusy(false);}
+  };
 
   const changeStatus=async(id:string,status:string)=>{
     setBusy(true);setError("");setNotice("");
@@ -232,7 +244,7 @@ export function UserDashboard(){
     {label:"My Profile",icon:UserRound,tab:"Profile" as const},
     {label:"My Education",icon:GraduationCap,tab:"Education" as const},
     {label:"My Documents",icon:FileText,tab:"Documents" as const},
-    {label:"Explore Opportunities",icon:Compass,href:"/explore"},
+    {label:"Explore Opportunities",icon:Compass,tab:"Explore" as const},
     {label:"Recommended for Me",icon:Sparkles,href:"/search"},
     {label:"Saved Opportunities",icon:Bookmark,tab:"Saved" as const},
     {label:"My Applications",icon:BriefcaseBusiness,tab:"Applications" as const},
@@ -261,20 +273,20 @@ export function UserDashboard(){
       <nav className="rahgo-workspace-nav rahgo-workspace-nav-full" aria-label="Student workspace">
         {dashboardNav.map(({label,icon:Icon,tab:target,href})=>href?<Link key={label} href={href}><Icon size={16}/><span>{label}</span><ChevronRight size={13}/></Link>:<button key={label} type="button" className={activeTab(target!)?"active":""} onClick={()=>setTab(target!)}><Icon size={16}/><span>{label}</span></button>)}
       </nav>
-      <div className="rahgo-workspace-sidebar-bottom"><Link href="/">Public homepage</Link><button onClick={logout}><LogOut size={15}/> Logout</button></div>
+      <div className="rahgo-workspace-sidebar-bottom"><button type="button" onClick={()=>setTab("Explore")}><Compass size={14}/> Explore opportunities</button><button onClick={logout}><LogOut size={15}/> Logout</button></div>
     </aside>
     <main className="rahgo-workspace-main">
-      <header className="rahgo-workspace-topbar"><div><span>RAHGO · STUDENT WORKSPACE</span><h1>{tab==="Overview"?"Welcome back, "+user.full_name.split(" ")[0]:tab}</h1><p>Your next opportunity starts here. Discover, prepare and keep everything organised.</p></div><div className="rahgo-workspace-top-actions"><Link href="/"><Home size={15}/> Home</Link><Link href="/explore"><Search size={15}/> Search opportunities</Link><button type="button" aria-label="Notifications" onClick={()=>setTab("Notifications")}><Bell size={16}/></button><label className="rahgo-workspace-language"><Globe2 size={14}/><select aria-label="Preferred language" value={language} onChange={async e=>{setLanguage(e.target.value);try{await request("/api/v1/users/me/profile",{method:"PATCH",body:JSON.stringify({preferred_language:e.target.value})});setNotice("Language preference saved.");}catch(err){setError(err instanceof Error?err.message:"Could not save language.");}}}>{launchLanguages.map(l=><option key={l.code} value={l.code}>{l.name}</option>)}</select></label><div className="rahgo-workspace-account"><button type="button" onClick={()=>setAccountMenuOpen(v=>!v)}><span className="rahgo-workspace-avatar small">{user.full_name.split(" ").map(part=>part[0]).slice(0,2).join("").toUpperCase()}</span>{user.full_name.split(" ")[0]}<ChevronRight size={13}/></button>{accountMenuOpen&&<div><button onClick={()=>{setTab("Profile");setAccountMenuOpen(false)}}>My profile</button><button onClick={()=>{setTab("Settings");setAccountMenuOpen(false)}}>Settings</button><button onClick={logout}>Logout</button></div>}</div></div></header>
+      <header className="rahgo-workspace-topbar"><div><span>RAHGO · STUDENT WORKSPACE</span><h1>{tab==="Overview"?"Welcome back, "+user.full_name.split(" ")[0]:tab}</h1><p>Your next opportunity starts here. Discover, prepare and keep everything organised.</p></div><div className="rahgo-workspace-top-actions"><button type="button" onClick={()=>setTab("Explore")}><Search size={15}/> Explore opportunities</button><button type="button" aria-label="Notifications" onClick={()=>setTab("Notifications")}><Bell size={16}/></button><label className="rahgo-workspace-language"><Globe2 size={14}/><select aria-label="Preferred language" value={language} onChange={async e=>{setLanguage(e.target.value);try{await request("/api/v1/users/me/profile",{method:"PATCH",body:JSON.stringify({preferred_language:e.target.value})});setNotice("Language preference saved.");}catch(err){setError(err instanceof Error?err.message:"Could not save language.");}}}>{launchLanguages.map(l=><option key={l.code} value={l.code}>{l.name}</option>)}</select></label><div className="rahgo-workspace-account"><button type="button" onClick={()=>setAccountMenuOpen(v=>!v)}><span className="rahgo-workspace-avatar small">{user.full_name.split(" ").map(part=>part[0]).slice(0,2).join("").toUpperCase()}</span>{user.full_name.split(" ")[0]}<ChevronRight size={13}/></button>{accountMenuOpen&&<div><button onClick={()=>{setTab("Profile");setAccountMenuOpen(false)}}>My profile</button><button onClick={()=>{setTab("Settings");setAccountMenuOpen(false)}}>Settings</button><button onClick={logout}>Logout</button></div>}</div></div></header>
       {error&&<div className="rahgo-user-alert error"><CircleAlert size={15}/>{error}</div>}
       {notice&&<div className="rahgo-user-alert success"><CheckCircle2 size={15}/>{notice}</div>}
       {tab==="Overview"&&overview&&<section className="rahgo-workspace-overview">
-        <div className="rahgo-workspace-welcome"><div><span>YOUR NEXT STEP STARTS HERE</span><h2>Make your next move count.</h2><p>Discover verified opportunities, save the ones you like, and keep every application organised.</p><Link href="/explore"><Compass size={17}/> Explore opportunities <ChevronRight size={15}/></Link></div><div className="rahgo-workspace-welcome-art"><GraduationCap size={74}/><span>Discover · Prepare · Grow</span></div></div>
+        <div className="rahgo-workspace-welcome"><div><span>YOUR NEXT STEP STARTS HERE</span><h2>Make your next move count.</h2><p>Discover verified opportunities, save the ones you like, and keep every application organised.</p><button type="button" className="rahgo-workspace-explore-cta" onClick={()=>{setSelectedOpportunity(null);setTab("Explore");}}><Compass size={17}/> Explore opportunities <ChevronRight size={15}/></button></div><div className="rahgo-workspace-welcome-art"><GraduationCap size={74}/><span>Discover · Prepare · Grow</span></div></div>
         <div className="rahgo-workspace-stat-grid">
           {Object.entries({"Saved opportunities":overview.saved_opportunities,"Applications in progress":overview.applications,"Upcoming deadlines":overview.upcoming_deadlines,"Documents uploaded":(overview as Overview & {documents_uploaded?:number}).documents_uploaded||0}).map(([label,value])=><article key={label}><span>{label}</span><strong>{value}</strong><small>{value===0?"Ready when you are":"Your account activity"}</small></article>)}
         </div>
         <section className="rahgo-workspace-profile-progress"><div><span>PROFILE COMPLETION</span><strong>{profileProgress}%</strong><p>Complete your profile to get more relevant opportunity matches. You can explore RAHGO without finishing every field.</p><div className="rahgo-workspace-progress-track"><i style={{width:profileProgress+"%"}}/></div></div><button onClick={()=>setTab("Profile")}>Complete my profile <ChevronRight size={15}/></button></section><div className="rahgo-workspace-section-title"><div><span>QUICK ACTIONS</span><h2>What would you like to do?</h2></div></div>
         <div className="rahgo-workspace-action-grid">
-          <button onClick={()=>router.push("/explore")}><span className="action-icon blue"><Search size={20}/></span><strong>Explore opportunities</strong><small>Search scholarships, admissions and careers</small><ChevronRight size={17}/></button>
+          <button onClick={()=>{setSelectedOpportunity(null);setTab("Explore");}}><span className="action-icon blue"><Search size={20}/></span><strong>Explore opportunities</strong><small>Search scholarships, admissions and careers</small><ChevronRight size={17}/></button>
           <button onClick={()=>setTab("Profile")}><span className="action-icon teal"><UserRound size={20}/></span><strong>Complete your profile</strong><small>Add skills and study preferences</small><ChevronRight size={17}/></button>
           <button onClick={()=>setTab("Saved")}><span className="action-icon violet"><Bookmark size={20}/></span><strong>My saved opportunities</strong><small>Open the opportunities you bookmarked</small><ChevronRight size={17}/></button>
           <button onClick={()=>setTab("Applications")}><span className="action-icon blue"><CalendarClock size={20}/></span><strong>Track applications</strong><small>Update status and manage deadlines</small><ChevronRight size={17}/></button>
@@ -282,10 +294,36 @@ export function UserDashboard(){
           <button onClick={()=>setTab("Education")}><span className="action-icon violet"><GraduationCap size={20}/></span><strong>Add education</strong><small>Update your primary qualification</small><ChevronRight size={17}/></button>
         </div>
         <div className="rahgo-workspace-bottom-grid">
-          <section className="rahgo-workspace-panel"><div><h2>Quick setup</h2><p>Three useful actions to get started.</p></div><button onClick={()=>setTab("Profile")}><CheckCircle2 size={16}/> Complete your profile <ChevronRight size={15}/></button><Link href="/explore"><Compass size={16}/> Explore opportunities <ChevronRight size={15}/></Link><button onClick={()=>setTab("Alerts")}><BellRing size={16}/> Create an opportunity alert <ChevronRight size={15}/></button></section>
+          <section className="rahgo-workspace-panel"><div><h2>Quick setup</h2><p>Three useful actions to get started.</p></div><button onClick={()=>setTab("Profile")}><CheckCircle2 size={16}/> Complete your profile <ChevronRight size={15}/></button><button type="button" onClick={()=>{setSelectedOpportunity(null);setTab("Explore");}}><Compass size={16}/> Explore opportunities <ChevronRight size={15}/></button><button onClick={()=>setTab("Alerts")}><BellRing size={16}/> Create an opportunity alert <ChevronRight size={15}/></button></section>
           <section className="rahgo-workspace-panel"><div><h2>Your activity</h2><p>A live summary of your workspace.</p></div><p><Bookmark size={15}/> {overview.saved_opportunities} saved opportunities</p><p><BriefcaseBusiness size={15}/> {overview.applications} tracked applications</p><p><CalendarClock size={15}/> {overview.upcoming_deadlines} upcoming deadlines</p></section>
         </div>
       </section>}
+    {tab==="Explore"&&<section className="rahgo-user-data-card rahgo-dashboard-explore">
+      <div className="rahgo-user-section-heading"><Compass size={19}/><div><h2>Explore opportunities</h2><p>Search verified public opportunities without leaving your student workspace. Select a listing to review its details and application source.</p></div></div>
+      <form className="rahgo-dashboard-explore-search" onSubmit={event=>{event.preventDefault();setSelectedOpportunity(null);void loadTab("Explore");}}>
+        <input value={exploreQuery} onChange={e=>setExploreQuery(e.target.value)} placeholder="Search jobs, internships, scholarships…" aria-label="Search opportunities"/>
+        <select value={exploreKind} onChange={e=>setExploreKind(e.target.value)} aria-label="Opportunity category"><option value="all">All categories</option><option value="job">Jobs</option><option value="internship">Internships</option><option value="scholarship">Scholarships</option><option value="fellowship">Fellowships</option><option value="grant">Grants</option><option value="research">Research</option><option value="admission">Admissions</option></select>
+        <button type="submit" disabled={busy}><Search size={15}/> Search</button>
+      </form>
+      {selectedOpportunity?<div className="rahgo-dashboard-opportunity-detail">
+        <button type="button" className="rahgo-dashboard-back" onClick={()=>setSelectedOpportunity(null)}>← Back to results</button>
+        <span className="rahgo-dashboard-kind">{statusLabel(selectedOpportunity.kind)}</span>
+        <h3>{selectedOpportunity.title}</h3>
+        <p>{selectedOpportunity.provider_name||"Provider not specified"} · {selectedOpportunity.country_code||"Location not specified"}</p>
+        <p>{selectedOpportunity.description||"The provider has not supplied a description."}</p>
+        {selectedOpportunity.eligibility_summary&&<div><strong>Eligibility</strong><p>{selectedOpportunity.eligibility_summary}</p></div>}
+        <p><strong>Deadline:</strong> {deadline(selectedOpportunity.deadline)}</p>
+        <p><strong>Verification:</strong> {selectedOpportunity.verification_status||"Status not provided"}</p>
+        <div className="rahgo-dashboard-apply-actions">
+          <button type="button" onClick={()=>void trackOpportunity(selectedOpportunity)} disabled={busy}><Bookmark size={15}/> Add to My Applications</button>
+          <a href={selectedOpportunity.official_url} target="_blank" rel="noopener noreferrer">Apply on official site <ArrowUpRight size={15}/></a>
+        </div>
+        <small>RAHGO keeps your application records and profile here. The official provider receives applications on its own website; RAHGO cannot submit an external provider form on your behalf.</small>
+      </div>:busy?<p>Loading opportunities…</p>:exploreResults.length===0?<p>No verified opportunities match this search yet. Try another keyword or category.</p>:<div className="rahgo-dashboard-opportunity-list">{exploreResults.map(opportunity=><article className="rahgo-dashboard-opportunity-card" key={opportunity.id}>
+        <div><span className="rahgo-dashboard-kind">{statusLabel(opportunity.kind)}</span><h3>{opportunity.title}</h3><p>{opportunity.provider_name||"Provider not specified"} · {opportunity.country_code||"Location not specified"}</p><small>Deadline: {deadline(opportunity.deadline)}</small></div>
+        <button type="button" onClick={()=>setSelectedOpportunity(opportunity)}>View opportunity <ChevronRight size={14}/></button>
+      </article>)}</div>}
+    </section>}
     {tab==="Saved"&&<section className="rahgo-user-data-card"><h2>Saved opportunities</h2>{busy?<p>Loading…</p>:saved.length===0?<p>No saved opportunities yet. Browse published listings and save ones you may apply for.</p>:saved.map(item=><article className="rahgo-user-item" key={item.opportunity.id}><div><strong>{item.opportunity.title}</strong><small>{item.opportunity.kind} · {item.opportunity.country_code||"Country not specified"} · Deadline: {deadline(item.opportunity.deadline)}</small><Link href={"/opportunity/"+item.opportunity.slug}>View opportunity</Link></div><button onClick={()=>void removeSaved(item.opportunity.id)} disabled={busy}>Remove saved</button></article>)}</section>}
     {tab==="Applications"&&<section className="rahgo-user-data-card"><div className="rahgo-user-section-heading"><CalendarClock size={18}/><div><h2>Application tracker and reminders</h2><p>Track progress and schedule an in-app reminder for each application.</p></div></div>{busy?<p>Loading…</p>:applications.length===0?<p>You have no application records yet. Open a saved listing and add it to your tracker.</p>:applications.map(item=><article className="rahgo-user-item rahgo-application-item" key={item.id}><div><strong>{item.opportunity.title}</strong><small>{item.opportunity.kind} · Personal deadline: {deadline(item.personal_deadline)}</small><Link href={"/opportunity/"+item.opportunity.slug}>Open listing</Link>{item.notes&&<small>{item.notes}</small>}<div className="rahgo-reminder-list">{reminders.filter(reminder=>reminder.application_id===item.id).map(reminder=><div className="rahgo-reminder-row" key={reminder.id}><span><CalendarClock size={12}/>{new Date(reminder.remind_at).toLocaleString()} · {reminder.message}{reminder.sent_at?" · Sent":""}</span>{!reminder.sent_at&&<button type="button" onClick={()=>void deleteReminder(reminder)} disabled={busy}>Remove</button>}</div>)}</div><div className="rahgo-reminder-form"><label>Reminder time<input type="datetime-local" value={reminderInputs[item.id]?.at||""} onChange={e=>setReminderInput(item.id,"at",e.target.value)} disabled={busy}/></label><label>Reminder message<input value={reminderInputs[item.id]?.message||""} onChange={e=>setReminderInput(item.id,"message",e.target.value)} placeholder="e.g. Finish motivation letter" maxLength={240} disabled={busy}/></label><button type="button" onClick={()=>void createReminder(item.id)} disabled={busy}>Schedule reminder</button></div></div><label>Status<select value={item.status} onChange={e=>void changeStatus(item.id,e.target.value)} disabled={busy}>{statuses.map(v=><option key={v} value={v}>{statusLabel(v)}</option>)}</select></label></article>)}</section>}
     {(tab==="Profile"||tab==="Education"||tab==="Settings")&&<section className="rahgo-user-data-card"><div className="rahgo-user-section-heading"><UserRound size={18}/><div><h2>{tab==="Education"?"Education details":tab==="Settings"?"Account preferences":"Profile and discovery preferences"}</h2><p>Optional information helps personalize opportunity discovery. Incomplete profile fields never block access to opportunities.</p>{tab==="Education"&&<p className="rahgo-dashboard-note">This version stores one primary qualification in your profile. Multiple education-history records and transcript attachments still need a separate backend feature.</p>}</div></div><form className="rahgo-user-profile-form" onSubmit={saveProfile}>
