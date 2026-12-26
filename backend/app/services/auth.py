@@ -65,15 +65,14 @@ def hash_secret(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
-def _verification_code_hash(code: str) -> str:
+def _verification_code_hash(user_id: UUID, verification_id: UUID, code: str) -> str:
     # A six-digit OTP has low entropy; HMAC prevents offline guessing if the
     # verification table is exposed without the server-only rate-limit secret.
+    # Binding the digest to the user and row ID also prevents cross-account and
+    # resend collisions in the table's unique token_hash column.
     secret = _rate_secret()
-    return hmac.new(
-        secret.encode("utf-8"),
-        f"rahgo-email-verification:{code}".encode("utf-8"),
-        hashlib.sha256,
-    ).hexdigest()
+    message = f"rahgo-email-verification:{user_id}:{verification_id}:{code}"
+    return hmac.new(secret.encode("utf-8"), message.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
 def _rate_key(value: str, secret: str) -> str:
@@ -227,9 +226,11 @@ def register_user(
     )
     db.add(user)
     db.flush()
+    verification_id = uuid.uuid4()
     db.add(EmailVerificationToken(
+        id=verification_id,
         user_id=user.id,
-        token_hash=_verification_code_hash(raw_code),
+        token_hash=_verification_code_hash(user.id, verification_id, raw_code),
         expires_at=now_utc() + VERIFY_TTL,
     ))
     _record_attempt(db, "register", ip_hash, subject_hash, True)
@@ -256,15 +257,25 @@ def verify_email(db: Session, *, email: str, code: str, ip_address: str) -> None
         )
     ) if valid_format else None
     record = db.scalar(
-        select(EmailVerificationToken).where(
+        select(EmailVerificationToken)
+        .where(
             EmailVerificationToken.user_id == user.id,
-            EmailVerificationToken.token_hash == _verification_code_hash(code),
+            EmailVerificationToken.consumed_at.is_(None),
         )
+        .order_by(EmailVerificationToken.created_at.desc())
     ) if user is not None else None
+    code_matches = (
+        user is not None
+        and record is not None
+        and hmac.compare_digest(
+            record.token_hash,
+            _verification_code_hash(user.id, record.id, code),
+        )
+    ) if valid_format else False
     if (
         user is None
         or record is None
-        or record.consumed_at is not None
+        or not code_matches
         or _as_utc(record.expires_at) <= now_utc()
     ):
         _record_attempt(db, "verify_email", ip_hash, subject_hash, False)
@@ -393,9 +404,11 @@ def resend_verification_email(db: Session, *, email: str, ip_address: str) -> No
         for old_token in old_tokens:
             old_token.consumed_at = now_utc()
         raw_code = f"{secrets.randbelow(1_000_000):06d}"
+        verification_id = uuid.uuid4()
         db.add(EmailVerificationToken(
+            id=verification_id,
             user_id=user.id,
-            token_hash=_verification_code_hash(raw_code),
+            token_hash=_verification_code_hash(user.id, verification_id, raw_code),
             expires_at=now_utc() + VERIFY_TTL,
         ))
         _send_email(
