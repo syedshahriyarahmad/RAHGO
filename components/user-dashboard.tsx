@@ -29,6 +29,7 @@ export function UserDashboard(){
   const [overview,setOverview]=useState<Overview|null>(null);
   const [tab,setTab]=useState<"Overview"|"Explore"|"Saved"|"Applications"|"Documents"|"Profile"|"Education"|"Alerts"|"Notifications"|"Calendar"|"Settings">("Overview");
   const [exploreResults,setExploreResults]=useState<Opportunity[]>([]);
+  const [exploreTotal,setExploreTotal]=useState(0);
   const [exploreQuery,setExploreQuery]=useState("");
   const [exploreKind,setExploreKind]=useState("all");
   const [selectedOpportunity,setSelectedOpportunity]=useState<Opportunity|null>(null);
@@ -82,7 +83,7 @@ export function UserDashboard(){
   const loadTab=useCallback(async(selected:typeof tab)=>{
     setBusy(true);setError("");
     try{
-      if(selected==="Explore"){const params=new URLSearchParams({page:"1",page_size:"30"});if(exploreQuery.trim())params.set("q",exploreQuery.trim());if(exploreKind!=="all")params.set("kind",exploreKind);const v=await request("/api/v1/opportunities?"+params.toString());setExploreResults(v.items||[]);}
+      if(selected==="Explore"){const params=new URLSearchParams({page:"1",page_size:"30",open_now:"true"});if(exploreQuery.trim())params.set("q",exploreQuery.trim());if(exploreKind!=="all")params.set("kind",exploreKind);const v=await request("/api/v1/opportunities?"+params.toString());setExploreResults(v.items||[]);setExploreTotal(Number(v.total||0));}
       if(selected==="Saved"){const v=await request("/api/v1/users/me/saved");setSaved(v.items||[]);}
       if(selected==="Applications"||selected==="Calendar"){
         const [applicationRows,reminderRows]=await Promise.all([request("/api/v1/applications"),request("/api/v1/users/me/reminders")]);
@@ -110,7 +111,7 @@ export function UserDashboard(){
   const trackOpportunity=async(opportunity:Opportunity)=>{
     setBusy(true);setError("");setNotice("");
     try{await request("/api/v1/applications",{method:"POST",body:JSON.stringify({opportunity_id:opportunity.id,status:"preparing_documents"})});setNotice("Opportunity added to My Applications. You can track its progress there.");await loadTab("Applications");await load();}
-    catch(e){const message=e instanceof Error?e.message:"Could not add this opportunity to your applications.";setError(message.includes("409")?"This opportunity is already in your application tracker.":message);}
+    catch(e){const message=e instanceof Error?e.message:"Could not add this opportunity to your applications.";setError(message.toLowerCase().includes("already exists")?"This opportunity is already in your application tracker.":message);}
     finally{setBusy(false);}
   };
 
@@ -300,6 +301,7 @@ export function UserDashboard(){
       </section>}
     {tab==="Explore"&&<section className="rahgo-user-data-card rahgo-dashboard-explore">
       <div className="rahgo-user-section-heading"><Compass size={19}/><div><h2>Explore opportunities</h2><p>Search verified public opportunities without leaving your student workspace. Select a listing to review its details and application source.</p></div></div>
+      <p className="rahgo-dashboard-explore-count">Showing {exploreResults.length} of {exploreTotal} currently open, verified opportunities</p>
       <form className="rahgo-dashboard-explore-search" onSubmit={event=>{event.preventDefault();setSelectedOpportunity(null);void loadTab("Explore");}}>
         <input value={exploreQuery} onChange={e=>setExploreQuery(e.target.value)} placeholder="Search jobs, internships, scholarships…" aria-label="Search opportunities"/>
         <select value={exploreKind} onChange={e=>setExploreKind(e.target.value)} aria-label="Opportunity category"><option value="all">All categories</option><option value="job">Jobs</option><option value="internship">Internships</option><option value="scholarship">Scholarships</option><option value="fellowship">Fellowships</option><option value="grant">Grants</option><option value="research">Research</option><option value="admission">Admissions</option></select>
