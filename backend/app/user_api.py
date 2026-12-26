@@ -25,7 +25,7 @@ def _published_opportunity(db: Session, opportunity_id: UUID) -> Opportunity:
 def get_profile(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     profile = db.get(UserProfile, user.id)
     values = profile.__dict__.copy() if profile else {"user_id": user.id}
-    values.update({"country_code": user.country_code, "preferred_language": user.preferred_language})
+    values.update({"country_code": user.country_code, "preferred_language": user.preferred_language, "full_name": user.full_name})
     values.pop("_sa_instance_state", None)
     return values
 
@@ -34,6 +34,8 @@ def update_profile(payload: UserProfileUpdate, user: User = Depends(get_current_
     for country_code in (payload.country_code, payload.nationality_code):
         if country_code and db.get(Country, country_code.upper()) is None:
             raise HTTPException(status_code=422, detail="Country code is not in the country directory.")
+    if payload.full_name is not None:
+        user.full_name = payload.full_name
     if payload.country_code:
         user.country_code = payload.country_code.upper()
     if payload.preferred_language:
@@ -45,12 +47,12 @@ def update_profile(payload: UserProfileUpdate, user: User = Depends(get_current_
     if profile is None:
         profile = UserProfile(user_id=user.id)
         db.add(profile)
-    for key, value in payload.model_dump(exclude_unset=True, exclude={"country_code", "preferred_language"}).items():
+    for key, value in payload.model_dump(exclude_unset=True, exclude={"full_name", "country_code", "preferred_language"}).items():
         setattr(profile, key, value)
     db.commit()
     db.refresh(profile)
     values = {key: value for key, value in profile.__dict__.items() if not key.startswith("_")}
-    values.update({"country_code": user.country_code, "preferred_language": user.preferred_language})
+    values.update({"country_code": user.country_code, "preferred_language": user.preferred_language, "full_name": user.full_name})
     return values
 
 @router.get("/users/me/saved")
