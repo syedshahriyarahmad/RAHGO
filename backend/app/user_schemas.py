@@ -1,11 +1,12 @@
 from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 ApplicationStatus = Literal["interested","planning_to_apply","preparing_documents","applied","under_review","interview","accepted","rejected","withdrawn"]
 
 class UserProfileUpdate(BaseModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=180)
     country_code: str | None = Field(default=None, min_length=2, max_length=2)
     preferred_language: str | None = Field(default=None, min_length=2, max_length=10)
     nationality_code: str | None = Field(default=None, min_length=2, max_length=2)
@@ -18,6 +19,16 @@ class UserProfileUpdate(BaseModel):
     languages: list[str] | None = None
     preferred_countries: list[str] | None = None
     discovery_preferences: dict[str, Any] | None = None
+
+    @field_validator("full_name")
+    @classmethod
+    def clean_full_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = " ".join(value.split())
+        if len(cleaned) < 2:
+            raise ValueError("Enter your full name.")
+        return cleaned
 
 class UserProfileResponse(UserProfileUpdate):
     user_id: UUID
