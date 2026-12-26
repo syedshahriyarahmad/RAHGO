@@ -254,7 +254,7 @@ export function UserDashboard(){
       <div className="rahgo-workspace-sidebar-bottom"><Link href="/help">Help centre</Link><button onClick={logout}><LogOut size={15}/> Sign out</button></div>
     </aside>
     <main className="rahgo-workspace-main">
-      <header className="rahgo-workspace-topbar"><div><span>YOUR RAHGO WORKSPACE</span><h1>{tab==="Overview"?"Welcome back, "+user.full_name.split(" ")[0]:tab}</h1><p>Everything you need to discover and manage your next opportunity.</p></div><div className="rahgo-workspace-top-actions"><Link href="/explore"><Search size={15}/> Find opportunities</Link><button onClick={logout}><LogOut size={15}/> Sign out</button></div></header>
+      <header className="rahgo-workspace-topbar"><div><span>YOUR RAHGO WORKSPACE</span><h1>{tab==="Overview"?"Welcome back, "+user.full_name.split(" ")[0]:tab}</h1><p>Everything you need to discover and manage your next opportunity.</p></div><div className="rahgo-workspace-top-actions"><Link href="/"><Home size={15}/> Public homepage</Link><Link href="/explore"><Search size={15}/> Explore opportunities</Link><button onClick={logout}><LogOut size={15}/> Sign out</button></div></header>
       {error&&<div className="rahgo-user-alert error"><CircleAlert size={15}/>{error}</div>}
       {notice&&<div className="rahgo-user-alert success"><CheckCircle2 size={15}/>{notice}</div>}
       {tab==="Overview"&&overview&&<section className="rahgo-workspace-overview">
@@ -266,10 +266,11 @@ export function UserDashboard(){
         <div className="rahgo-workspace-action-grid">
           <button onClick={()=>router.push("/explore")}><span className="action-icon blue"><Search size={20}/></span><strong>Find opportunities</strong><small>Search scholarships, jobs and internships</small><ChevronRight size={17}/></button>
           <button onClick={()=>setTab("Profile")}><span className="action-icon teal"><UserRound size={20}/></span><strong>Complete your profile</strong><small>Add skills and study preferences</small><ChevronRight size={17}/></button>
-          <button onClick={()=>setTab("Applications")}><span className="action-icon violet"><CalendarClock size={20}/></span><strong>Track applications</strong><small>Update status and manage deadlines</small><ChevronRight size={17}/></button>
+          <button onClick={()=>setTab("Saved")}><span className="action-icon violet"><Bookmark size={20}/></span><strong>My saved opportunities</strong><small>Open the opportunities you bookmarked</small><ChevronRight size={17}/></button>
+          <button onClick={()=>setTab("Applications")}><span className="action-icon blue"><CalendarClock size={20}/></span><strong>Track applications</strong><small>Update status and manage deadlines</small><ChevronRight size={17}/></button>
         </div>
         <div className="rahgo-workspace-bottom-grid">
-          <section className="rahgo-workspace-panel"><div><h2>Getting started</h2><p>Use these steps to make RAHGO useful from day one.</p></div><button onClick={()=>setTab("Profile")}><CheckCircle2 size={16}/> Set up your profile <ChevronRight size={15}/></button><Link href="/explore"><Compass size={16}/> Browse opportunities <ChevronRight size={15}/></Link><button onClick={()=>setTab("Alerts")}><BellRing size={16}/> Create an opportunity alert <ChevronRight size={15}/></button></section>
+          <section className="rahgo-workspace-panel"><div><h2>Quick setup</h2><p>Three useful actions to get started.</p></div><button onClick={()=>setTab("Profile")}><CheckCircle2 size={16}/> Complete your profile <ChevronRight size={15}/></button><Link href="/explore"><Compass size={16}/> Explore opportunities <ChevronRight size={15}/></Link><button onClick={()=>setTab("Alerts")}><BellRing size={16}/> Create an opportunity alert <ChevronRight size={15}/></button></section>
           <section className="rahgo-workspace-panel"><div><h2>Your activity</h2><p>A live summary of your workspace.</p></div><p><Bookmark size={15}/> {overview.saved_opportunities} saved opportunities</p><p><BriefcaseBusiness size={15}/> {overview.applications} tracked applications</p><p><CalendarClock size={15}/> {overview.upcoming_deadlines} upcoming deadlines</p></section>
         </div>
       </section>}
