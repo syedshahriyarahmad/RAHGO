@@ -46,7 +46,7 @@ def test_registration_creates_pending_user_and_hashed_otp(session, monkeypatch):
     code = _verification_code(sent[0][2])
     assert user is not None and user.account_status == "pending_email"
     assert user.password_hash != "CorrectHorse2026"
-    assert record is not None and record.token_hash == _verification_code_hash(code)
+    assert record is not None and record.token_hash == _verification_code_hash(user.id, record.id, code)
     assert "expires in 10 minutes" in sent[0][2]
     assert "verify-email?token=" not in sent[0][2]
     assert "https://" not in sent[0][2]
@@ -77,8 +77,10 @@ def test_invalid_otp_does_not_activate_account(session, monkeypatch):
         password="CorrectHorse2026", password_confirmation="CorrectHorse2026",
         terms_accepted=True, privacy_accepted=True, ip_address="203.0.113.6",
     )
+    actual_code = _verification_code(sent[0])
+    wrong_code = "000000" if actual_code != "000000" else "000001"
     with pytest.raises(AuthError):
-        verify_email(session, email="user@example.test", code="000000", ip_address="203.0.113.6")
+        verify_email(session, email="user@example.test", code=wrong_code, ip_address="203.0.113.6")
     user = session.scalar(select(User).where(User.email == "user@example.test"))
     assert user.account_status == "pending_email"
 
