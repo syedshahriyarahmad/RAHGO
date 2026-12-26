@@ -18,6 +18,11 @@ type Document={id:string;application_id?:string|null;filename:string;mime_type:s
 type Notification={id:string;type:string;title:string;body:string;read_at?:string|null;created_at:string};
 type Reminder={id:string;application_id:string;remind_at:string;message:string;sent_at?:string|null};
 type Profile={user_id:string;nationality_code?:string|null;education_level?:string|null;institution_name?:string|null;graduation_year?:number|null;field_of_study?:string|null;experience_years?:number|null;skills?:string[];languages?:string[];preferred_countries?:string[];discovery_preferences?:Record<string,unknown>};
+type EducationDocument={id:string;filename:string;document_type:string;upload_status:string;scan_status:string;download_available:boolean};
+type EducationRecord={id:string;education_level:string;degree_title:string;field_of_study?:string|null;specialization?:string|null;institution_name:string;country_code?:string|null;city?:string|null;institution_type?:string|null;study_mode:string;start_month?:number|null;start_year?:number|null;end_month?:number|null;end_year?:number|null;currently_studying:boolean;result_status:string;grade_value?:string|null;grading_scale?:string|null;percentage?:number|null;class_division?:string|null;verification_status:string;notes?:string|null;is_public:boolean;is_highest:boolean;documents:EducationDocument[]};
+const educationLevels=[["primary","Primary"],["middle","Middle"],["secondary","Secondary (Matric / O-Level / SSC)"],["higher_secondary","Higher Secondary (FSc / FA / ICS / A-Level / HSSC)"],["diploma","Diploma"],["certificate","Certificate"],["associate_degree","Associate Degree"],["bachelors","Bachelor's"],["masters","Master's"],["mphil","MPhil"],["doctoral","Doctoral (PhD / DPhil)"],["postdoctoral","Postdoctoral"],["other","Other recognized qualification"]] as const;
+const monthOptions=[["1","January"],["2","February"],["3","March"],["4","April"],["5","May"],["6","June"],["7","July"],["8","August"],["9","September"],["10","October"],["11","November"],["12","December"]] as const;
+
 
 const statuses=["interested","planning_to_apply","preparing_documents","applied","under_review","interview","accepted","rejected","withdrawn"];
 const statusLabel=(value:string)=>value.replaceAll("_"," ").replace(/\b\w/g,letter=>letter.toUpperCase());
@@ -42,6 +47,12 @@ export function UserDashboard(){
   const [reminderInputs,setReminderInputs]=useState<Record<string,{at:string;message:string}>>({});
   const [documentType,setDocumentType]=useState("cv");
   const [profile,setProfile]=useState<Profile|null>(null);
+  const [educationRecords,setEducationRecords]=useState<EducationRecord[]>([]);
+  const [educationSubtab,setEducationSubtab]=useState<"Overview"|"History"|"Add Education"|"Academic Documents"|"Preview Profile">("Overview");
+  const [editingEducation,setEditingEducation]=useState<EducationRecord|null>(null);
+  const [selectedAcademicDocs,setSelectedAcademicDocs]=useState<Record<string,string>>({});
+  const [academicDocumentType,setAcademicDocumentType]=useState("academic_certificate");
+
   const [name,setName]=useState("");
   const [country,setCountry]=useState("");
   const [language,setLanguage]=useState("en");
@@ -84,7 +95,7 @@ export function UserDashboard(){
     setBusy(true);setError("");
     try{
       if(selected==="Explore"){const params=new URLSearchParams({page:"1",page_size:"30",open_now:"true"});if(exploreFilters?.q.trim())params.set("q",exploreFilters.q.trim());if(exploreFilters?.kind&&exploreFilters.kind!=="all")params.set("kind",exploreFilters.kind);const v=await request("/api/v1/opportunities?"+params.toString());setExploreResults(v.items||[]);setExploreTotal(Number(v.total||0));}
-      if(selected==="Saved"){const v=await request("/api/v1/users/me/saved");setSaved(v.items||[]);}
+      if(selected==="Education"){const [e,d]=await Promise.all([request("/api/v1/users/me/education"),request("/api/v1/documents")]);setEducationRecords(e.items||[]);setDocuments(d.items||[]);}\n      if(selected==="Saved"){const v=await request("/api/v1/users/me/saved");setSaved(v.items||[]);}
       if(selected==="Applications"||selected==="Calendar"){
         const [applicationRows,reminderRows]=await Promise.all([request("/api/v1/applications"),request("/api/v1/users/me/reminders")]);
         setApplications(applicationRows);setReminders(reminderRows.items||[]);
@@ -154,6 +165,50 @@ export function UserDashboard(){
     catch(e){setError(e instanceof Error?e.message:"Could not remove saved opportunity.");}
     finally{setBusy(false);}
   };
+  const saveEducation=async(event:FormEvent<HTMLFormElement>)=>{
+    event.preventDefault();const form=event.currentTarget;const data=new FormData(form);
+    const value=(key:string)=>String(data.get(key)||"").trim();
+    const checked=(key:string)=>data.get(key)==="on";
+    const currentlyStudying=checked("currently_studying");
+    const payload={
+      education_level:value("education_level"),degree_title:value("degree_title"),
+      field_of_study:value("field_of_study")||null,specialization:value("specialization")||null,
+      institution_name:value("institution_name"),country_code:value("country_code")||null,
+      city:value("city")||null,institution_type:value("institution_type")||null,
+      study_mode:value("study_mode"),start_month:value("start_month")?Number(value("start_month")):null,
+      start_year:value("start_year")?Number(value("start_year")):null,
+      end_month:currentlyStudying||!value("end_month")?null:Number(value("end_month")),
+      end_year:currentlyStudying||!value("end_year")?null:Number(value("end_year")),
+      currently_studying:currentlyStudying,result_status:currentlyStudying?"in_progress":value("result_status"),
+      grade_value:value("grade_value")||null,grading_scale:value("grading_scale")||null,
+      percentage:value("percentage")?Number(value("percentage")):null,
+      class_division:value("class_division")||null,notes:value("notes")||null,
+      is_public:checked("is_public"),is_highest:checked("is_highest"),
+    };
+    setBusy(true);setError("");setNotice("");
+    try{
+      await request(editingEducation?"/api/v1/users/me/education/"+editingEducation.id:"/api/v1/users/me/education",{
+        method:editingEducation?"PATCH":"POST",body:JSON.stringify(payload)
+      });
+      setNotice(editingEducation?"Education record updated.":"Education record added.");
+      setEditingEducation(null);setEducationSubtab("History");form.reset();await loadTab("Education");
+    }catch(e){setError(e instanceof Error?e.message:"Could not save education record.");}
+    finally{setBusy(false);}
+  };
+  const deleteEducation=async(record:EducationRecord)=>{
+    if(!window.confirm("Delete "+record.degree_title+" from your education history? Attached documents will remain in My Documents but will no longer be linked to this record."))return;
+    setBusy(true);setError("");setNotice("");
+    try{await request("/api/v1/users/me/education/"+record.id,{method:"DELETE"});setNotice("Education record deleted.");await loadTab("Education");}
+    catch(e){setError(e instanceof Error?e.message:"Could not delete education record.");}
+    finally{setBusy(false);}
+  };
+  const attachAcademicDocument=async(recordId:string)=>{
+    const documentId=selectedAcademicDocs[recordId];if(!documentId)return;
+    setBusy(true);setError("");setNotice("");
+    try{await request("/api/v1/users/me/education/"+recordId+"/documents/"+documentId,{method:"POST"});setNotice("Academic document attached.");setSelectedAcademicDocs(current=>({...current,[recordId]:""}));await loadTab("Education");}
+    catch(e){setError(e instanceof Error?e.message:"Could not attach document.");}
+    finally{setBusy(false);}
+  };
   const saveProfile=async(event:FormEvent<HTMLFormElement>)=>{
     event.preventDefault();setBusy(true);setError("");setNotice("");
     const payload={
@@ -181,7 +236,7 @@ export function UserDashboard(){
     finally{setBusy(false);}
   };
 
-  const uploadDocument=async(event:ChangeEvent<HTMLInputElement>)=>{
+  const uploadDocument=async(event:ChangeEvent<HTMLInputElement>,educationRecordId?:string,selectedType?:string)=>{
     const file=event.target.files?.[0];
     event.target.value="";
     if(!file)return;
@@ -265,6 +320,12 @@ export function UserDashboard(){
     documents.length>0,
   ];
   const profileProgress=Math.round(profileChecks.filter(Boolean).length/profileChecks.length*100);
+  const highestEducation=educationRecords.find(record=>record.is_highest)||null;
+  const educationProgressFields=highestEducation?[highestEducation.education_level,highestEducation.degree_title,highestEducation.institution_name,highestEducation.study_mode,highestEducation.result_status].filter(Boolean).length:0;
+  const educationProgress=highestEducation?Math.round(educationProgressFields/5*100):0;
+  const formatEducationDate=(month?:number|null,year?:number|null)=>[month?new Date(2000,month-1).toLocaleString("en",{month:"short"}):null,year].filter(Boolean).join(" ")||"Not provided";
+  const educationLabel=(level:string)=>educationLevels.find(([key])=>key===level)?.[1]||statusLabel(level);
+
 
   return <div className="rahgo-workspace">
     <aside className="rahgo-workspace-sidebar">
@@ -328,19 +389,62 @@ export function UserDashboard(){
     </section>}
     {tab==="Saved"&&<section className="rahgo-user-data-card"><h2>Saved opportunities</h2>{busy?<p>Loading…</p>:saved.length===0?<p>No saved opportunities yet. Browse published listings and save ones you may apply for.</p>:saved.map(item=><article className="rahgo-user-item" key={item.opportunity.id}><div><strong>{item.opportunity.title}</strong><small>{item.opportunity.kind} · {item.opportunity.country_code||"Country not specified"} · Deadline: {deadline(item.opportunity.deadline)}</small><Link href={"/opportunity/"+item.opportunity.slug}>View opportunity</Link></div><button onClick={()=>void removeSaved(item.opportunity.id)} disabled={busy}>Remove saved</button></article>)}</section>}
     {tab==="Applications"&&<section className="rahgo-user-data-card"><div className="rahgo-user-section-heading"><CalendarClock size={18}/><div><h2>Application tracker and reminders</h2><p>Track progress and schedule an in-app reminder for each application.</p></div></div>{busy?<p>Loading…</p>:applications.length===0?<p>You have no application records yet. Open a saved listing and add it to your tracker.</p>:applications.map(item=><article className="rahgo-user-item rahgo-application-item" key={item.id}><div><strong>{item.opportunity.title}</strong><small>{item.opportunity.kind} · Personal deadline: {deadline(item.personal_deadline)}</small><Link href={"/opportunity/"+item.opportunity.slug}>Open listing</Link>{item.notes&&<small>{item.notes}</small>}<div className="rahgo-reminder-list">{reminders.filter(reminder=>reminder.application_id===item.id).map(reminder=><div className="rahgo-reminder-row" key={reminder.id}><span><CalendarClock size={12}/>{new Date(reminder.remind_at).toLocaleString()} · {reminder.message}{reminder.sent_at?" · Sent":""}</span>{!reminder.sent_at&&<button type="button" onClick={()=>void deleteReminder(reminder)} disabled={busy}>Remove</button>}</div>)}</div><div className="rahgo-reminder-form"><label>Reminder time<input type="datetime-local" value={reminderInputs[item.id]?.at||""} onChange={e=>setReminderInput(item.id,"at",e.target.value)} disabled={busy}/></label><label>Reminder message<input value={reminderInputs[item.id]?.message||""} onChange={e=>setReminderInput(item.id,"message",e.target.value)} placeholder="e.g. Finish motivation letter" maxLength={240} disabled={busy}/></label><button type="button" onClick={()=>void createReminder(item.id)} disabled={busy}>Schedule reminder</button></div></div><label>Status<select value={item.status} onChange={e=>void changeStatus(item.id,e.target.value)} disabled={busy}>{statuses.map(v=><option key={v} value={v}>{statusLabel(v)}</option>)}</select></label></article>)}</section>}
-    {(tab==="Profile"||tab==="Education"||tab==="Settings")&&<section className="rahgo-user-data-card"><div className="rahgo-user-section-heading"><UserRound size={18}/><div><h2>{tab==="Education"?"Education details":tab==="Settings"?"Account preferences":"Profile and discovery preferences"}</h2><p>Optional information helps personalize opportunity discovery. Incomplete profile fields never block access to opportunities.</p>{tab==="Education"&&<p className="rahgo-dashboard-note">This version stores one primary qualification in your profile. Multiple education-history records and transcript attachments still need a separate backend feature.</p>}</div></div><form className="rahgo-user-profile-form" onSubmit={saveProfile}>
-      {tab!=="Education"&&<label>Full name<input value={name} onChange={e=>setName(e.target.value)} disabled/></label>}
-      {tab!=="Education"&&<label>Email<input value={user.email} disabled/></label>}
-      {tab!=="Education"&&<label>Country of residence<select value={country} onChange={e=>setCountry(e.target.value)}><option value="">Select country</option>{studyDestinations.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>}
-      {tab!=="Education"&&<label>Preferred language<select value={language} onChange={e=>setLanguage(e.target.value)}>{launchLanguages.map(l=><option key={l.code} value={l.code}>{l.name}</option>)}</select></label>}
+    {tab==="Education"&&<section className="rahgo-user-data-card rahgo-education-workspace">
+      <div className="rahgo-user-section-heading"><GraduationCap size={20}/><div><h2>My Education</h2><p>Manage your academic qualifications and build your education profile for global opportunities.</p></div></div>
+      <div className="rahgo-education-summary"><div><span>EDUCATION PROFILE</span><strong>{educationRecords.length} qualification{educationRecords.length===1?"":"s"} added</strong><small>Up to 30 records · Private by default</small></div><div><span>PROFILE COMPLETION</span><strong>{educationProgress}%</strong><div className="rahgo-education-progress"><i style={{width:educationProgress+"%"}}/></div></div></div>
+      <nav className="rahgo-education-tabs" aria-label="Education sections">{(["Overview","History","Add Education","Academic Documents","Preview Profile"] as const).map(item=><button type="button" key={item} className={educationSubtab===item?"active":""} onClick={()=>{setEducationSubtab(item);if(item==="Add Education")setEditingEducation(null);}}>{item}</button>)}</nav>
+      {educationSubtab==="Overview"&&<div className="rahgo-education-overview">
+        <article className="rahgo-education-highest"><span>HIGHEST EDUCATION LEVEL</span>{highestEducation?<><h3>{educationLabel(highestEducation.education_level)}</h3><strong>{highestEducation.degree_title}</strong><p>{highestEducation.field_of_study||"Field not specified"} · {statusLabel(highestEducation.result_status)}</p><small>{highestEducation.institution_name} · {highestEducation.end_year||highestEducation.start_year||"Dates not provided"}</small><button type="button" onClick={()=>{setEditingEducation(highestEducation);setEducationSubtab("Add Education");}}>Edit highest qualification</button></>:<><h3>No highest qualification selected</h3><p>Add your first qualification to build your education profile.</p></>}<button type="button" onClick={()=>{setEditingEducation(null);setEducationSubtab("Add Education");}}>+ Add Education</button></article>
+        <article className="rahgo-education-overview-card"><h3>Your education history</h3>{educationRecords.length===0?<p>No education records saved yet.</p>:educationRecords.slice(0,3).map(record=><div key={record.id}><strong>{record.degree_title}</strong><small>{statusLabel(record.result_status)} · {record.institution_name}</small></div>)}<button type="button" onClick={()=>setEducationSubtab("History")}>View all education records</button></article>
+      </div>}
+      {educationSubtab==="History"&&<div className="rahgo-education-history"><div className="rahgo-education-section-head"><div><h3>Your education history</h3><p>Qualifications are ordered from most recent to oldest.</p></div><button type="button" onClick={()=>{setEditingEducation(null);setEducationSubtab("Add Education");}}>+ Add Education</button></div>
+        {educationRecords.length===0?<p>No qualifications have been added. Select Add Education to create your first record.</p>:educationRecords.map(record=><article className="rahgo-education-record" key={record.id}><div className="rahgo-education-record-main"><div className="rahgo-education-record-tags"><span>{educationLabel(record.education_level)}</span>{record.is_highest&&<b>Highest qualification</b>}{record.currently_studying&&<em>Currently studying</em>}</div><h3>{record.degree_title}</h3><strong>{record.institution_name}</strong><p>{[record.field_of_study,record.specialization,record.city,record.country_code].filter(Boolean).join(" · ")||"Study details not provided"}</p><small>{formatEducationDate(record.start_month,record.start_year)} – {record.currently_studying?"Present":formatEducationDate(record.end_month,record.end_year)} · {statusLabel(record.result_status)}</small>{record.grade_value&&<small>Grade: {record.grade_value}{record.grading_scale?" / "+record.grading_scale:""}{record.percentage!==null&&record.percentage!==undefined?" · "+record.percentage+"%":""}</small>}<small>Verification: {statusLabel(record.verification_status)} · {record.documents.length} academic document{record.documents.length===1?"":"s"}</small></div><div className="rahgo-education-record-actions"><button type="button" onClick={()=>{setEditingEducation(record);setEducationSubtab("Add Education");}}>Edit</button><button type="button" onClick={()=>void deleteEducation(record)}>Delete</button></div></article>)}
+      </div>}
+      {educationSubtab==="Add Education"&&<form className="rahgo-education-form" onSubmit={saveEducation}>
+        <div className="rahgo-education-section-head"><div><h3>{editingEducation?"Edit qualification":"Add education"}</h3><p>Each qualification is saved as a separate private record. GPA and percentage are optional.</p></div>{editingEducation&&<button type="button" onClick={()=>{setEditingEducation(null);setEducationSubtab("History");}}>Cancel edit</button>}</div>
+        <div className="rahgo-education-form-grid">
+          <label>Education level<select name="education_level" required defaultValue={editingEducation?.education_level||"higher_secondary"}>{educationLevels.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+          <label>Qualification / degree title<input name="degree_title" required maxLength={180} defaultValue={editingEducation?.degree_title||""} placeholder="e.g. FSc Pre-Medical, BS Computer Science"/></label>
+          <label>Field of study / major<input name="field_of_study" defaultValue={editingEducation?.field_of_study||""} placeholder="e.g. Science"/></label>
+          <label>Specialization<input name="specialization" defaultValue={editingEducation?.specialization||""}/></label>
+          <label>Institution name<input name="institution_name" required defaultValue={editingEducation?.institution_name||""}/></label>
+          <label>Country<select name="country_code" defaultValue={editingEducation?.country_code||""}><option value="">Select country</option>{studyDestinations.map(country=><option key={country.code} value={country.code}>{country.name}</option>)}</select></label>
+          <label>City<input name="city" defaultValue={editingEducation?.city||""}/></label>
+          <label>Institution type (optional)<select name="institution_type" defaultValue={editingEducation?.institution_type||""}><option value="">Not specified</option><option value="school">School</option><option value="college">College</option><option value="university">University</option><option value="training_provider">Training provider</option><option value="online_provider">Online provider</option><option value="other">Other</option></select></label>
+          <label>Study mode<select name="study_mode" defaultValue={editingEducation?.study_mode||"full_time"}><option value="full_time">Full-time</option><option value="part_time">Part-time</option><option value="distance">Distance</option><option value="online">Online</option></select></label>
+          <label>Start month<select name="start_month" defaultValue={editingEducation?.start_month?.toString()||""}><option value="">Month</option>{monthOptions.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+          <label>Start year<input name="start_year" type="number" min="1900" max="2100" defaultValue={editingEducation?.start_year||""}/></label>
+          <label>End month<select name="end_month" defaultValue={editingEducation?.end_month?.toString()||""}><option value="">Month</option>{monthOptions.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+          <label>End year<input name="end_year" type="number" min="1900" max="2100" defaultValue={editingEducation?.end_year||""}/></label>
+          <label>Result status<select name="result_status" defaultValue={editingEducation?.result_status||"completed"}><option value="completed">Completed</option><option value="in_progress">In Progress</option><option value="discontinued">Discontinued</option></select></label>
+          <label>Grade / marks / GPA (optional)<input name="grade_value" defaultValue={editingEducation?.grade_value||""} placeholder="e.g. 3.6, A, 850/1100"/></label>
+          <label>Grading scale (optional)<input name="grading_scale" defaultValue={editingEducation?.grading_scale||""} placeholder="e.g. GPA out of 4.0, marks out of 1100"/></label>
+          <label>Percentage (optional)<input name="percentage" type="number" min="0" max="100" step="0.01" defaultValue={editingEducation?.percentage??""}/></label>
+          <label>Class / division (optional)<input name="class_division" defaultValue={editingEducation?.class_division||""}/></label>
+          <label className="wide">Notes<textarea name="notes" rows={3} defaultValue={editingEducation?.notes||""}/></label>
+          <div className="rahgo-education-checks"><label><input type="checkbox" name="currently_studying" defaultChecked={editingEducation?.currently_studying||false}/> Currently studying</label><label><input type="checkbox" name="is_highest" defaultChecked={editingEducation?.is_highest||educationRecords.length===0}/> Mark as highest qualification</label><label><input type="checkbox" name="is_public" defaultChecked={editingEducation?.is_public||false}/> Make visible on my public profile (private by default)</label></div>
+        </div>
+        <p className="rahgo-education-private-note">Education records are private by default. RAHGO does not automatically convert grades between grading systems.</p>
+        <div className="rahgo-education-form-actions"><button type="submit" disabled={busy}>{busy?<LoaderCircle size={15} className="rahgo-feed-spin"/>:editingEducation?"Save changes":"Save education"}</button><button type="button" onClick={()=>{setEditingEducation(null);setEducationSubtab("History");}}>Cancel</button></div>
+      </form>}
+      {educationSubtab==="Academic Documents"&&<div className="rahgo-education-documents"><div className="rahgo-education-section-head"><div><h3>Academic documents</h3><p>Documents stay private in My Documents. Attach existing files or upload new ones to an education record.</p></div><button type="button" onClick={()=>setTab("Documents")}>Open My Documents</button></div>
+        {educationRecords.length===0?<p>Add an education record before attaching academic documents.</p>:educationRecords.map(record=><article key={record.id} className="rahgo-education-document-group"><h4>{record.degree_title} · {record.institution_name}</h4>{record.documents.length===0?<p>No academic documents attached.</p>:record.documents.map(doc=><div key={doc.id}><FileText size={14}/><span>{doc.filename}</span><small>{doc.document_type.replaceAll("_"," ")} · {doc.scan_status}</small></div>)}<div className="rahgo-education-attach-row"><select value={selectedAcademicDocs[record.id]||""} onChange={e=>setSelectedAcademicDocs(current=>({...current,[record.id]:e.target.value}))}><option value="">Attach existing document…</option>{documents.filter(doc=>!doc.education_record_id&&!doc.application_id&&["academic","certificate","academic_certificate","academic_transcript","enrollment_letter","academic_other"].includes(doc.document_type)).map(doc=><option key={doc.id} value={doc.id}>{doc.filename}</option>)}</select><button type="button" onClick={()=>void attachAcademicDocument(record.id)} disabled={busy||!selectedAcademicDocs[record.id]}>Attach</button><select value={academicDocumentType} onChange={e=>setAcademicDocumentType(e.target.value)}><option value="academic_certificate">Certificate</option><option value="academic_transcript">Transcript / marksheet</option><option value="enrollment_letter">Enrollment letter</option><option value="academic_other">Other supporting document</option></select><label className="rahgo-education-upload">Upload file<input type="file" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/png,image/jpeg" disabled={busy} onChange={e=>void uploadDocument(e,record.id,academicDocumentType)}/></label></div></article>)}
+      </div>}
+      {educationSubtab==="Preview Profile"&&<div className="rahgo-education-preview"><h3>Education profile preview</h3><p>This is the education information used for opportunity matching. It remains private unless you change each record's visibility.</p>{educationRecords.length===0?<p>No education information to preview.</p>:educationRecords.map(record=><article key={record.id}><span>{educationLabel(record.education_level)}{record.is_highest?" · Highest qualification":""}</span><h4>{record.degree_title}</h4><strong>{record.institution_name}</strong><p>{record.field_of_study||"Field not specified"} · {record.country_code||"Country not specified"}</p><small>{record.start_year||"Start year not provided"} – {record.currently_studying?"Present":record.end_year||"End year not provided"}</small><small>{record.is_public?"Visible on public profile":"Private"}</small></article>)}</div>}
+    </section>}
+    {(tab==="Profile"||tab==="Settings")&&<section className="rahgo-user-data-card"><div className="rahgo-user-section-heading"><UserRound size={18}/><div><h2>{tab==="Settings"?"Account preferences":"Profile and discovery preferences"}</h2><p>Optional information helps personalize opportunity discovery. Incomplete profile fields never block access to opportunities.</p></div></div><form className="rahgo-user-profile-form" onSubmit={saveProfile}>
+      <label>Full name<input value={name} onChange={e=>setName(e.target.value)} disabled/></label>
+      <label>Email<input value={user.email} disabled/></label>
+      <label>Country of residence<select value={country} onChange={e=>setCountry(e.target.value)}><option value="">Select country</option>{studyDestinations.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
+      <label>Preferred language<select value={language} onChange={e=>setLanguage(e.target.value)}>{launchLanguages.map(l=><option key={l.code} value={l.code}>{l.name}</option>)}</select></label>
       <label>Education level<input value={education} onChange={e=>setEducation(e.target.value)} placeholder="e.g. Bachelor's"/></label>
       <label>Institution<input value={institution} onChange={e=>setInstitution(e.target.value)} placeholder="University or college"/></label>
       <label>Graduation year<input type="number" min="1950" max="2100" value={graduation} onChange={e=>setGraduation(e.target.value)}/></label>
       <label>Field of study<input value={field} onChange={e=>setField(e.target.value)} placeholder="e.g. Cybersecurity"/></label>
-      {tab!=="Education"&&<label>Experience in years<input type="number" min="0" max="80" step="0.5" value={experience} onChange={e=>setExperience(e.target.value)}/></label>}
-      {tab!=="Education"&&<label className="wide">Skills (comma separated)<textarea value={skills} onChange={e=>setSkills(e.target.value)} rows={3} placeholder="Python, networking, research"/></label>}
-      {tab!=="Education"&&<><label className="wide">Preferred study/work countries</label><div className="rahgo-user-country-picks">{studyDestinations.map(c=><label key={c.code}><input type="checkbox" checked={preferredCountries.includes(c.code)} onChange={e=>setPreferredCountries(current=>e.target.checked?[...current,c.code]:current.filter(v=>v!==c.code))}/>{c.name}</label>)}</div></>}
-      <button type="submit" disabled={busy}>{busy?<LoaderCircle size={15} className="rahgo-feed-spin"/>:tab==="Education"?"Save education details":"Save changes"}</button>
+      <label>Experience in years<input type="number" min="0" max="80" step="0.5" value={experience} onChange={e=>setExperience(e.target.value)}/></label>
+      <label className="wide">Skills (comma separated)<textarea value={skills} onChange={e=>setSkills(e.target.value)} rows={3} placeholder="Python, networking, research"/></label>
+      <label className="wide">Preferred study/work countries</label><div className="rahgo-user-country-picks">{studyDestinations.map(c=><label key={c.code}><input type="checkbox" checked={preferredCountries.includes(c.code)} onChange={e=>setPreferredCountries(current=>e.target.checked?[...current,c.code]:current.filter(v=>v!==c.code))}/>{c.name}</label>)}</div>
+      <button type="submit" disabled={busy}>{busy?<LoaderCircle size={15} className="rahgo-feed-spin"/>:"Save changes"}</button>
     </form></section>}
 
     {tab==="Documents"&&<section className="rahgo-user-data-card">
