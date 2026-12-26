@@ -5,7 +5,7 @@ import { fetchWithNetworkDiagnostics } from "@/lib/rahgo-network";
 import { useCallback, useEffect, useState, type FormEvent, type ChangeEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BellRing, Bookmark, CalendarClock, CheckCircle2, CircleAlert, FileText, LoaderCircle, LogOut, RefreshCw, Search, Settings2, UserRound, Download, Trash2, ShieldCheck } from "lucide-react";
+import { BellRing, Bookmark, CalendarClock, CheckCircle2, CircleAlert, FileText, LoaderCircle, LogOut, RefreshCw, Search, Settings2, UserRound, Download, Trash2, ShieldCheck, Home, Compass, LayoutDashboard, Menu, GraduationCap, BriefcaseBusiness, ChevronRight } from "lucide-react";
 import { studyDestinations, launchLanguages } from "@/config/platform-catalog";
 
 type Me={id:string;full_name:string;email:string;country_code?:string|null;preferred_language:string};
@@ -226,15 +226,53 @@ export function UserDashboard(){
   if(loading)return <div className="rahgo-user-dashboard-state"><RefreshCw size={18} className="rahgo-feed-spin"/> Loading your workspace…</div>;
   if(!user)return <div className="rahgo-user-dashboard-state"><CircleAlert size={18}/><strong>Sign in required</strong><p>{error||"Your account could not be loaded."}</p><Link href="/login">Go to login</Link></div>;
 
-  return <main className="rahgo-user-dashboard">
-    <header className="rahgo-user-dashboard-head"><div><span>YOUR RAHGO WORKSPACE</span><h1>Welcome, {user.full_name.split(" ")[0]}</h1><p>Manage opportunities, application progress and discovery preferences.</p></div><button onClick={logout}><LogOut size={14}/> Sign out</button></header>
-    <nav className="rahgo-user-tabs">{(["Overview","Saved","Applications","Documents","Profile","Alerts","Notifications"] as const).map(item=><button key={item} className={tab===item?"active":""} onClick={()=>setTab(item)}>{item}</button>)}</nav>
-    {error&&<div className="rahgo-user-alert error"><CircleAlert size={15}/>{error}</div>}
-    {notice&&<div className="rahgo-user-alert success"><CheckCircle2 size={15}/>{notice}</div>}
-    {tab==="Overview"&&overview&&<section className="rahgo-user-stats">
-      {Object.entries({"Saved opportunities":overview.saved_opportunities,"Applications":overview.applications,"Upcoming deadlines":overview.upcoming_deadlines,"Open reminders":overview.reminders,"Active alerts":overview.active_alerts}).map(([label,value])=><article key={label}><span>{label}</span><strong>{value}</strong></article>)}
-      <div className="rahgo-user-quick-links"><Link href="/explore"><Search size={15}/> Explore opportunities</Link><button onClick={()=>setTab("Profile")}><Settings2 size={15}/> Complete your profile</button><button onClick={()=>setTab("Applications")}><CalendarClock size={15}/> Update application tracker</button></div>
-    </section>}
+  const dashboardNav=[
+    {label:"Overview",icon:LayoutDashboard,action:()=>setTab("Overview")},
+    {label:"Saved opportunities",icon:Bookmark,action:()=>setTab("Saved")},
+    {label:"Applications",icon:BriefcaseBusiness,action:()=>setTab("Applications")},
+    {label:"Documents",icon:FileText,action:()=>setTab("Documents")},
+    {label:"My profile",icon:UserRound,action:()=>setTab("Profile")},
+    {label:"Alerts",icon:BellRing,action:()=>setTab("Alerts")},
+    {label:"Notifications",icon:BellRing,action:()=>setTab("Notifications")},
+  ] as const;
+
+  return <div className="rahgo-workspace">
+    <aside className="rahgo-workspace-sidebar">
+      <Link href="/" className="rahgo-workspace-brand"><span className="rahgo-workspace-brand-mark">R</span><span>RAHGO<small>STUDENT WORKSPACE</small></span></Link>
+      <div className="rahgo-workspace-user"><span className="rahgo-workspace-avatar">{user.full_name.split(" ").map(part=>part[0]).slice(0,2).join("").toUpperCase()}</span><span><strong>{user.full_name}</strong><small>{user.email}</small></span></div>
+      <span className="rahgo-workspace-nav-label">WORKSPACE</span>
+      <nav className="rahgo-workspace-nav" aria-label="Student workspace">
+        {dashboardNav.map(({label,icon:Icon,action})=><button key={label} type="button" className={tab===label||((label==="Overview")&&tab==="Overview")?"active":""} onClick={action}><Icon size={17}/><span>{label}</span>{label==="Notifications"&&overview?.active_alerts?null:null}</button>)}
+      </nav>
+      <span className="rahgo-workspace-nav-label">DISCOVER</span>
+      <nav className="rahgo-workspace-nav" aria-label="Explore RAHGO">
+        <Link href="/"><Home size={17}/><span>Public home</span></Link>
+        <Link href="/explore"><Compass size={17}/><span>Explore opportunities</span><ChevronRight size={14}/></Link>
+        <Link href="/study-abroad"><GraduationCap size={17}/><span>Study abroad</span></Link>
+        <Link href="/jobs"><BriefcaseBusiness size={17}/><span>Jobs & internships</span></Link>
+      </nav>
+      <div className="rahgo-workspace-sidebar-bottom"><Link href="/help">Help centre</Link><button onClick={logout}><LogOut size={15}/> Sign out</button></div>
+    </aside>
+    <main className="rahgo-workspace-main">
+      <header className="rahgo-workspace-topbar"><div><span>YOUR RAHGO WORKSPACE</span><h1>{tab==="Overview"?"Welcome back, "+user.full_name.split(" ")[0]:tab}</h1><p>Everything you need to discover and manage your next opportunity.</p></div><div className="rahgo-workspace-top-actions"><Link href="/explore"><Search size={15}/> Find opportunities</Link><button onClick={logout}><LogOut size={15}/> Sign out</button></div></header>
+      {error&&<div className="rahgo-user-alert error"><CircleAlert size={15}/>{error}</div>}
+      {notice&&<div className="rahgo-user-alert success"><CheckCircle2 size={15}/>{notice}</div>}
+      {tab==="Overview"&&overview&&<section className="rahgo-workspace-overview">
+        <div className="rahgo-workspace-welcome"><div><span>YOUR NEXT STEP STARTS HERE</span><h2>Make your next move count.</h2><p>Discover verified opportunities, save the ones you like, and keep every application organised.</p><Link href="/explore"><Compass size={17}/> Explore opportunities <ChevronRight size={15}/></Link></div><div className="rahgo-workspace-welcome-art"><GraduationCap size={74}/><span>Discover · Prepare · Grow</span></div></div>
+        <div className="rahgo-workspace-stat-grid">
+          {Object.entries({"Saved opportunities":overview.saved_opportunities,"Applications":overview.applications,"Upcoming deadlines":overview.upcoming_deadlines,"Open reminders":overview.reminders,"Active alerts":overview.active_alerts}).map(([label,value])=><article key={label}><span>{label}</span><strong>{value}</strong><small>{value===0?"Ready when you are":"Your account activity"}</small></article>)}
+        </div>
+        <div className="rahgo-workspace-section-title"><div><span>QUICK ACCESS</span><h2>What would you like to do?</h2></div></div>
+        <div className="rahgo-workspace-action-grid">
+          <button onClick={()=>router.push("/explore")}><span className="action-icon blue"><Search size={20}/></span><strong>Find opportunities</strong><small>Search scholarships, jobs and internships</small><ChevronRight size={17}/></button>
+          <button onClick={()=>setTab("Profile")}><span className="action-icon teal"><UserRound size={20}/></span><strong>Complete your profile</strong><small>Add skills and study preferences</small><ChevronRight size={17}/></button>
+          <button onClick={()=>setTab("Applications")}><span className="action-icon violet"><CalendarClock size={20}/></span><strong>Track applications</strong><small>Update status and manage deadlines</small><ChevronRight size={17}/></button>
+        </div>
+        <div className="rahgo-workspace-bottom-grid">
+          <section className="rahgo-workspace-panel"><div><h2>Getting started</h2><p>Use these steps to make RAHGO useful from day one.</p></div><button onClick={()=>setTab("Profile")}><CheckCircle2 size={16}/> Set up your profile <ChevronRight size={15}/></button><Link href="/explore"><Compass size={16}/> Browse opportunities <ChevronRight size={15}/></Link><button onClick={()=>setTab("Alerts")}><BellRing size={16}/> Create an opportunity alert <ChevronRight size={15}/></button></section>
+          <section className="rahgo-workspace-panel"><div><h2>Your activity</h2><p>A live summary of your workspace.</p></div><p><Bookmark size={15}/> {overview.saved_opportunities} saved opportunities</p><p><BriefcaseBusiness size={15}/> {overview.applications} tracked applications</p><p><CalendarClock size={15}/> {overview.upcoming_deadlines} upcoming deadlines</p></section>
+        </div>
+      </section>}
     {tab==="Saved"&&<section className="rahgo-user-data-card"><h2>Saved opportunities</h2>{busy?<p>Loading…</p>:saved.length===0?<p>No saved opportunities yet. Browse published listings and save ones you may apply for.</p>:saved.map(item=><article className="rahgo-user-item" key={item.opportunity.id}><div><strong>{item.opportunity.title}</strong><small>{item.opportunity.kind} · {item.opportunity.country_code||"Country not specified"} · Deadline: {deadline(item.opportunity.deadline)}</small><Link href={"/opportunity/"+item.opportunity.slug}>View opportunity</Link></div><button onClick={()=>void removeSaved(item.opportunity.id)} disabled={busy}>Remove saved</button></article>)}</section>}
     {tab==="Applications"&&<section className="rahgo-user-data-card"><div className="rahgo-user-section-heading"><CalendarClock size={18}/><div><h2>Application tracker and reminders</h2><p>Track progress and schedule an in-app reminder for each application.</p></div></div>{busy?<p>Loading…</p>:applications.length===0?<p>You have no application records yet. Open a saved listing and add it to your tracker.</p>:applications.map(item=><article className="rahgo-user-item rahgo-application-item" key={item.id}><div><strong>{item.opportunity.title}</strong><small>{item.opportunity.kind} · Personal deadline: {deadline(item.personal_deadline)}</small><Link href={"/opportunity/"+item.opportunity.slug}>Open listing</Link>{item.notes&&<small>{item.notes}</small>}<div className="rahgo-reminder-list">{reminders.filter(reminder=>reminder.application_id===item.id).map(reminder=><div className="rahgo-reminder-row" key={reminder.id}><span><CalendarClock size={12}/>{new Date(reminder.remind_at).toLocaleString()} · {reminder.message}{reminder.sent_at?" · Sent":""}</span>{!reminder.sent_at&&<button type="button" onClick={()=>void deleteReminder(reminder)} disabled={busy}>Remove</button>}</div>)}</div><div className="rahgo-reminder-form"><label>Reminder time<input type="datetime-local" value={reminderInputs[item.id]?.at||""} onChange={e=>setReminderInput(item.id,"at",e.target.value)} disabled={busy}/></label><label>Reminder message<input value={reminderInputs[item.id]?.message||""} onChange={e=>setReminderInput(item.id,"message",e.target.value)} placeholder="e.g. Finish motivation letter" maxLength={240} disabled={busy}/></label><button type="button" onClick={()=>void createReminder(item.id)} disabled={busy}>Schedule reminder</button></div></div><label>Status<select value={item.status} onChange={e=>void changeStatus(item.id,e.target.value)} disabled={busy}>{statuses.map(v=><option key={v} value={v}>{statusLabel(v)}</option>)}</select></label></article>)}</section>}
     {tab==="Profile"&&<section className="rahgo-user-data-card"><div className="rahgo-user-section-heading"><UserRound size={18}/><div><h2>Profile and discovery preferences</h2><p>Optional information helps personalize opportunity discovery.</p></div></div><form className="rahgo-user-profile-form" onSubmit={saveProfile}>
