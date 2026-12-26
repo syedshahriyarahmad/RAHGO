@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { BellRing, Bookmark, CalendarClock, CheckCircle2, CircleAlert, FileText, LoaderCircle, LogOut, RefreshCw, Search, Settings2, UserRound, Download, Trash2, ShieldCheck, Home, Compass, LayoutDashboard, GraduationCap, BriefcaseBusiness, ChevronRight, Globe2, CreditCard, HelpCircle, Bell, Building2, BookOpen, CalendarDays, Sparkles, SlidersHorizontal, ArrowUpRight } from "lucide-react";
 import { studyDestinations, launchLanguages } from "@/config/platform-catalog";
 import { SupportContactPanel } from "@/components/support-contact";
-import { BrandMark } from "@/components/site-shell";
+import { BrandMark } from "@/components/brand-mark";
 
 type Me={id:string;full_name:string;email:string;country_code?:string|null;preferred_language:string};
 type Overview={saved_opportunities:number;applications:number;reminders:number;active_alerts:number;upcoming_deadlines:number};
