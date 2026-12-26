@@ -2247,3 +2247,5 @@ img, svg { max-width: 100%; }
 .rahgo-dashboard-apply-actions button{background:#eaf2fc;color:#1a5ca4;border:1px solid #cddff3}
 .rahgo-dashboard-apply-actions a{background:#1765bd;color:#fff}
 @media(max-width:650px){.rahgo-dashboard-explore-search{grid-template-columns:1fr}.rahgo-dashboard-opportunity-card{align-items:flex-start;flex-direction:column}.rahgo-dashboard-opportunity-card>button{width:100%}}
+
+.rahgo-dashboard-explore-count{margin:12px 0 0;color:#71849e;font-size:10px;font-weight:750}
