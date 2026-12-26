@@ -251,3 +251,129 @@ def test_application_reminder_requires_owned_application_and_timezone():
         assert hidden.status_code==404
     finally:
         teardown_client(client,session)
+
+
+
+def test_student_can_manage_multiple_private_education_records_and_highest_level():
+    client, session, user, other, published, draft = build_client()
+    try:
+        first = client.post("/api/v1/users/me/education", json={
+            "education_level": "secondary",
+            "degree_title": "Matriculation",
+            "field_of_study": "Science",
+            "institution_name": "Public School",
+            "result_status": "completed",
+            "end_year": 2023,
+        })
+        assert first.status_code == 201, first.json()
+        assert first.json()["is_highest"] is True
+        assert first.json()["is_public"] is False
+        assert first.json()["grade_value"] is None
+
+        second = client.post("/api/v1/users/me/education", json={
+            "education_level": "higher_secondary",
+            "degree_title": "FSc Pre-Medical",
+            "field_of_study": "Pre-Medical",
+            "institution_name": "The Lords College of Sciences",
+            "result_status": "completed",
+            "end_year": 2025,
+            "is_highest": True,
+        })
+        assert second.status_code == 201, second.json()
+        assert second.json()["is_highest"] is True
+
+        listing = client.get("/api/v1/users/me/education")
+        assert listing.status_code == 200
+        assert listing.json()["total"] == 2
+        assert listing.json()["highest_education_level"] == "higher_secondary"
+        assert listing.json()["items"][0]["degree_title"] == "FSc Pre-Medical"
+
+        # Clearing the current highest flag promotes another existing record.
+        cleared = client.patch(f"/api/v1/users/me/education/{second.json()['id']}", json={"is_highest": False})
+        assert cleared.status_code == 200
+        listing = client.get("/api/v1/users/me/education")
+        assert listing.json()["highest_education_level"] == "secondary"
+
+        duplicate = client.post("/api/v1/users/me/education", json={
+            "education_level": "secondary",
+            "degree_title": "Matriculation",
+            "institution_name": "Public School",
+        })
+        assert duplicate.status_code == 409
+
+        # Records cannot be read or changed by another signed-in account.
+        app.dependency_overrides[get_current_user] = lambda: other
+        hidden = client.get("/api/v1/users/me/education")
+        assert hidden.json()["total"] == 0
+        forbidden = client.patch(f"/api/v1/users/me/education/{first.json()['id']}", json={"notes": "tamper"})
+        assert forbidden.status_code == 404
+    finally:
+        teardown_client(client, session)
+
+
+def test_student_education_dates_and_optional_grades_are_validated_without_conversion():
+    client, session, user, other, published, draft = build_client()
+    try:
+        invalid = client.post("/api/v1/users/me/education", json={
+            "education_level": "bachelors",
+            "degree_title": "Bachelor of Science",
+            "institution_name": "Example University",
+            "start_month": 8,
+            "start_year": 2024,
+            "end_month": 7,
+            "end_year": 2023,
+        })
+        assert invalid.status_code == 422
+
+        valid = client.post("/api/v1/users/me/education", json={
+            "education_level": "bachelors",
+            "degree_title": "Bachelor of Science",
+            "institution_name": "Example University",
+            "start_month": 8,
+            "start_year": 2024,
+            "currently_studying": True,
+        })
+        assert valid.status_code == 201, valid.json()
+        assert valid.json()["grade_value"] is None
+        assert valid.json()["percentage"] is None
+        assert valid.json()["result_status"] == "in_progress"
+        assert valid.json()["end_year"] is None
+    finally:
+        teardown_client(client, session)
+
+
+def test_student_can_attach_only_owned_academic_documents_to_education():
+    from app.models import EducationRecord
+
+    client, session, user, other, published, draft = build_client()
+    try:
+        record = client.post("/api/v1/users/me/education", json={
+            "education_level": "secondary",
+            "degree_title": "Matric",
+            "institution_name": "Example School",
+        })
+        assert record.status_code == 201
+        owned = ApplicationDocument(
+            user_id=user.id, original_filename="marksheet.pdf",
+            object_key=f"users/{user.id}/documents/marksheet.pdf",
+            mime_type="application/pdf", file_size_bytes=1024,
+            document_type="academic_transcript", encrypted_at_rest=True,
+            upload_status="uploaded", scan_status="clean",
+        )
+        other_doc = ApplicationDocument(
+            user_id=other.id, original_filename="private.pdf",
+            object_key=f"users/{other.id}/documents/private.pdf",
+            mime_type="application/pdf", file_size_bytes=1024,
+            document_type="academic_certificate", encrypted_at_rest=True,
+            upload_status="uploaded", scan_status="clean",
+        )
+        session.add_all([owned, other_doc]); session.commit()
+        attached = client.post(f"/api/v1/users/me/education/{record.json()['id']}/documents/{owned.id}")
+        assert attached.status_code == 200
+        listing = client.get("/api/v1/users/me/education")
+        assert listing.json()["items"][0]["documents"][0]["filename"] == "marksheet.pdf"
+
+        forbidden = client.post(f"/api/v1/users/me/education/{record.json()['id']}/documents/{other_doc.id}")
+        assert forbidden.status_code == 404
+    finally:
+        teardown_client(client, session)
