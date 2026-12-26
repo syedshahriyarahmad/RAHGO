@@ -377,3 +377,25 @@ def test_student_can_attach_only_owned_academic_documents_to_education():
         assert forbidden.status_code == 404
     finally:
         teardown_client(client, session)
+
+
+def test_education_attachment_rejects_non_academic_document_types():
+    client, session, user, other, published, draft = build_client()
+    try:
+        record = client.post("/api/v1/users/me/education", json={
+            "education_level": "secondary",
+            "degree_title": "Matric",
+            "institution_name": "Example School",
+        })
+        cv = ApplicationDocument(
+            user_id=user.id, original_filename="cv.pdf",
+            object_key=f"users/{user.id}/documents/cv-education.pdf",
+            mime_type="application/pdf", file_size_bytes=1024,
+            document_type="cv", encrypted_at_rest=True,
+            upload_status="uploaded", scan_status="clean",
+        )
+        session.add(cv); session.commit()
+        response = client.post(f"/api/v1/users/me/education/{record.json()['id']}/documents/{cv.id}")
+        assert response.status_code == 422
+    finally:
+        teardown_client(client, session)
