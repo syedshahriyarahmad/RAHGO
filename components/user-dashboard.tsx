@@ -258,7 +258,7 @@ export function UserDashboard(){
       if(!upload.ok)throw new Error("The private storage service rejected the upload (HTTP "+upload.status+"). Check the storage CORS and encryption configuration.");
       await request(requestData.complete_endpoint,{method:"POST"});
       setNotice("Document uploaded. It is private and remains unavailable until malware scanning finishes.");
-      await loadTab("Documents");
+      await loadTab(educationRecordId?"Education":"Documents");
     }catch(e){setError(e instanceof Error?e.message:"Document upload failed.");}
     finally{setBusy(false);}
   };
