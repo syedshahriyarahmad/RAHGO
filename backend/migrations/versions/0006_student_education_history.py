@@ -51,7 +51,22 @@ def upgrade() -> None:
             study_mode, currently_studying, verification_status, created_at, updated_at
         )
         SELECT
-            gen_random_uuid(), p.user_id, 'other',
+            gen_random_uuid(), p.user_id,
+            CASE
+                WHEN lower(p.education_level) LIKE '%postdoctoral%' THEN 'postdoctoral'
+                WHEN lower(p.education_level) LIKE '%phd%' OR lower(p.education_level) LIKE '%doctoral%' OR lower(p.education_level) LIKE '%dphil%' THEN 'doctoral'
+                WHEN lower(p.education_level) LIKE '%mphil%' THEN 'mphil'
+                WHEN lower(p.education_level) LIKE '%master%' OR lower(p.education_level) LIKE '%msc%' OR lower(p.education_level) LIKE '%mba%' THEN 'masters'
+                WHEN lower(p.education_level) LIKE '%bachelor%' OR lower(p.education_level) LIKE '%bsc%' OR lower(p.education_level) LIKE '%bba%' OR lower(p.education_level) LIKE '%bs %' THEN 'bachelors'
+                WHEN lower(p.education_level) LIKE '%associate%' THEN 'associate_degree'
+                WHEN lower(p.education_level) LIKE '%certificate%' THEN 'certificate'
+                WHEN lower(p.education_level) LIKE '%diploma%' THEN 'diploma'
+                WHEN lower(p.education_level) LIKE '%higher secondary%' OR lower(p.education_level) LIKE '%intermediate%' OR lower(p.education_level) LIKE '%fsc%' OR lower(p.education_level) LIKE '%hssc%' OR lower(p.education_level) LIKE '%a-level%' THEN 'higher_secondary'
+                WHEN lower(p.education_level) LIKE '%matric%' OR lower(p.education_level) LIKE '%secondary%' OR lower(p.education_level) LIKE '%o-level%' OR lower(p.education_level) LIKE '%ssc%' THEN 'secondary'
+                WHEN lower(p.education_level) LIKE '%middle%' THEN 'middle'
+                WHEN lower(p.education_level) LIKE '%primary%' THEN 'primary'
+                ELSE 'other'
+            END,
             COALESCE(NULLIF(btrim(p.education_level), ''), 'Existing qualification'),
             COALESCE(NULLIF(btrim(p.institution_name), ''), 'Institution not provided'),
             p.field_of_study, p.graduation_year,
