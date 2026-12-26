@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import hmac
 import os
 import secrets
@@ -36,6 +37,20 @@ RATE_WINDOW = timedelta(minutes=15)
 RATE_LIMIT = 5
 HASHER = PasswordHasher(type=Type.ID)
 DUMMY_HASH = HASHER.hash("RahgoAdminDummyTimingPassword2026")
+
+
+def _client_ip(request: Request) -> str:
+    # Vercel overwrites x-forwarded-for at its trusted edge. Use it only in
+    # the Vercel runtime; never trust caller-supplied forwarding headers locally.
+    if os.getenv("VERCEL") == "1":
+        forwarded = request.headers.get("x-forwarded-for", "")
+        candidate = forwarded.split(",", 1)[0].strip()
+        if candidate:
+            try:
+                return str(ipaddress.ip_address(candidate))
+            except ValueError:
+                pass
+    return _client_ip(request)
 
 
 class AdminLoginRequest(BaseModel):
@@ -463,7 +478,7 @@ def change_admin_password(
     db.add(AuditLog(
         actor_type="admin", actor_id=user.id, action="admin.password_change",
         resource_type="admin_user", resource_id=admin.id,
-        ip_address=(request.client.host[:45] if request.client else None),
+        ip_address=(_client_ip(request)[:45] if request.client else None),
         metadata_json={"sessions_revoked": len(sessions)},
     ))
     db.commit()
