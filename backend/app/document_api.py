@@ -46,6 +46,7 @@ def _serialize(row: ApplicationDocument) -> dict:
     return {
         "id": str(row.id),
         "application_id": str(row.application_id) if row.application_id else None,
+        "education_record_id": str(row.education_record_id) if row.education_record_id else None,
         "filename": row.original_filename,
         "mime_type": row.mime_type,
         "size_bytes": row.file_size_bytes,
@@ -93,6 +94,7 @@ def create_document_upload(
         id=document_id,
         user_id=user.id,
         application_id=payload.application_id,
+        education_record_id=payload.education_record_id,
         original_filename=filename,
         object_key=object_key,
         mime_type=payload.mime_type,
