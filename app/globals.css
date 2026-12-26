@@ -2225,3 +2225,5 @@ img, svg { max-width: 100%; }
 .rahgo-workspace-profile-progress>button{display:inline-flex;align-items:center;gap:7px;padding:10px 12px;border:0;border-radius:8px;background:#165fb2;color:#fff;font-size:9px;font-weight:850;white-space:nowrap}
 @media(max-width:760px){.rahgo-workspace-nav-full{max-height:none}.rahgo-workspace-profile-progress{align-items:flex-start;flex-direction:column}.rahgo-workspace-top-actions{justify-content:flex-start}.rahgo-workspace-account>div{right:auto;left:0}}
 @media(prefers-reduced-motion:reduce){.rahgo-workspace-progress-track i{transition:none}}
+
+.rahgo-dashboard-note{margin-top:7px!important;padding:9px 11px;border-left:3px solid #d69a38;border-radius:6px;background:#fff9ed;color:#795d2b!important;font-size:9px!important;line-height:1.55}
