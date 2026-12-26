@@ -125,7 +125,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
   },[request]);
 
   useEffect(()=>{void load();},[load]);
-  useEffect(()=>{try{const saved=window.localStorage.getItem("rahgo-site-preferences");if(saved)setSitePreferences(current=>({...current,...JSON.parse(saved)}));}catch{/* Keep safe defaults when browser storage is unavailable. */}},[]);
+  useEffect(()=>{try{const saved=window.localStorage.getItem("rahgo-site-preferences");if(saved){const parsed=JSON.parse(saved);setSitePreferences(current=>({...current,...parsed}));document.documentElement.dataset.rahgoReducedMotion=String(Boolean(parsed.reduceMotion));}}catch{/* Keep safe defaults when browser storage is unavailable. */}},[]);
   useEffect(()=>{if(user&&tab!=="Overview")void loadTab(tab);},[user,tab,loadTab]);
 
   const trackOpportunity=async(opportunity:Opportunity)=>{
@@ -355,7 +355,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
   const educationProgress=highestEducation?Math.round(educationProgressChecks.filter(Boolean).length/educationProgressChecks.length*100):0;
   const formatEducationDate=(month?:number|null,year?:number|null)=>[month?new Date(2000,month-1).toLocaleString("en",{month:"short"}):null,year].filter(Boolean).join(" ")||"Not provided";
   const educationLabel=(level:string)=>educationLevels.find(([key])=>key===level)?.[1]||statusLabel(level);
-  const recommendedMatches=[...recommendedResults].sort((a,b)=>{const score=(item:Opportunity)=>{const text=[item.title,item.description||"",item.eligibility_summary||"",item.kind].join(" ").toLowerCase();return (profile?.preferred_countries||[]).some(code=>code.toLowerCase()===(item.country_code||"").toLowerCase())?3:0 + (profile?.skills||[]).filter(skill=>text.includes(skill.toLowerCase())).length + (profile?.field_of_study&&text.includes(profile.field_of_study.toLowerCase())?2:0);};return score(b)-score(a);});
+  const recommendedMatches=[...recommendedResults].sort((a,b)=>{const score=(item:Opportunity)=>{const text=[item.title,item.description||"",item.eligibility_summary||"",item.kind].join(" ").toLowerCase();return ((profile?.preferred_countries||[]).some(code=>code.toLowerCase()===(item.country_code||"").toLowerCase())?3:0) + (profile?.skills||[]).filter(skill=>text.includes(skill.toLowerCase())).length + (profile?.field_of_study&&text.includes(profile.field_of_study.toLowerCase())?2:0);};return score(b)-score(a);});
   const updateSitePreference=(key:keyof typeof sitePreferences,value:boolean)=>setSitePreferences(current=>{const next={...current,[key]:value};try{window.localStorage.setItem("rahgo-site-preferences",JSON.stringify(next));}catch{};document.documentElement.dataset.rahgoReducedMotion=String(next.reduceMotion);return next;});
 
 
