@@ -80,10 +80,10 @@ export function UserDashboard(){
     }finally{setLoading(false);}
   },[request,router]);
 
-  const loadTab=useCallback(async(selected:typeof tab)=>{
+  const loadTab=useCallback(async(selected:typeof tab,exploreFilters?:{q:string;kind:string})=>{
     setBusy(true);setError("");
     try{
-      if(selected==="Explore"){const params=new URLSearchParams({page:"1",page_size:"30",open_now:"true"});if(exploreQuery.trim())params.set("q",exploreQuery.trim());if(exploreKind!=="all")params.set("kind",exploreKind);const v=await request("/api/v1/opportunities?"+params.toString());setExploreResults(v.items||[]);setExploreTotal(Number(v.total||0));}
+      if(selected==="Explore"){const params=new URLSearchParams({page:"1",page_size:"30",open_now:"true"});if(exploreFilters?.q.trim())params.set("q",exploreFilters.q.trim());if(exploreFilters?.kind&&exploreFilters.kind!=="all")params.set("kind",exploreFilters.kind);const v=await request("/api/v1/opportunities?"+params.toString());setExploreResults(v.items||[]);setExploreTotal(Number(v.total||0));}
       if(selected==="Saved"){const v=await request("/api/v1/users/me/saved");setSaved(v.items||[]);}
       if(selected==="Applications"||selected==="Calendar"){
         const [applicationRows,reminderRows]=await Promise.all([request("/api/v1/applications"),request("/api/v1/users/me/reminders")]);
@@ -103,7 +103,7 @@ export function UserDashboard(){
       if(selected==="Notifications"){const v=await request("/api/v1/notifications");setNotifications(v.items||[]);}
     }catch(e){setError(e instanceof Error?e.message:"Could not load dashboard data.");}
     finally{setBusy(false);}
-  },[request,exploreQuery,exploreKind]);
+  },[request]);
 
   useEffect(()=>{void load();},[load]);
   useEffect(()=>{if(user&&tab!=="Overview")void loadTab(tab);},[user,tab,loadTab]);
@@ -302,7 +302,7 @@ export function UserDashboard(){
     {tab==="Explore"&&<section className="rahgo-user-data-card rahgo-dashboard-explore">
       <div className="rahgo-user-section-heading"><Compass size={19}/><div><h2>Explore opportunities</h2><p>Search verified public opportunities without leaving your student workspace. Select a listing to review its details and application source.</p></div></div>
       <p className="rahgo-dashboard-explore-count">Showing {exploreResults.length} of {exploreTotal} currently open, verified opportunities</p>
-      <form className="rahgo-dashboard-explore-search" onSubmit={event=>{event.preventDefault();setSelectedOpportunity(null);void loadTab("Explore");}}>
+      <form className="rahgo-dashboard-explore-search" onSubmit={event=>{event.preventDefault();setSelectedOpportunity(null);void loadTab("Explore",{q:exploreQuery,kind:exploreKind});}}>
         <input value={exploreQuery} onChange={e=>setExploreQuery(e.target.value)} placeholder="Search jobs, internships, scholarships…" aria-label="Search opportunities"/>
         <select value={exploreKind} onChange={e=>setExploreKind(e.target.value)} aria-label="Opportunity category"><option value="all">All categories</option><option value="job">Jobs</option><option value="internship">Internships</option><option value="scholarship">Scholarships</option><option value="fellowship">Fellowships</option><option value="grant">Grants</option><option value="research">Research</option><option value="admission">Admissions</option></select>
         <button type="submit" disabled={busy}><Search size={15}/> Search</button>
