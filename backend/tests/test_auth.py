@@ -28,7 +28,7 @@ def session(monkeypatch):
 
 
 def _verification_code(body: str) -> str:
-    match = re.search(r"(?<!\\d)([0-9]{6})(?!\\d)", body)
+    match = re.search(r"([0-9]{6})", body)
     assert match is not None
     return match.group(1)
 
