@@ -43,6 +43,24 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
     )
+    # Preserve existing single-qualification profile data as the first history record.
+    op.execute("""
+        INSERT INTO public.education_records (
+            id, user_id, education_level, degree_title, institution_name,
+            field_of_study, end_year, result_status, is_highest, is_public,
+            study_mode, currently_studying, verification_status, created_at, updated_at
+        )
+        SELECT
+            gen_random_uuid(), p.user_id, 'other',
+            COALESCE(NULLIF(btrim(p.education_level), ''), 'Existing qualification'),
+            COALESCE(NULLIF(btrim(p.institution_name), ''), 'Institution not provided'),
+            p.field_of_study, p.graduation_year,
+            CASE WHEN p.graduation_year IS NULL THEN 'in_progress' ELSE 'completed' END,
+            true, false, 'full_time', false, 'unverified', now(), now()
+        FROM public.user_profiles AS p
+        WHERE NULLIF(btrim(p.education_level), '') IS NOT NULL
+           OR NULLIF(btrim(p.institution_name), '') IS NOT NULL
+    """)
     op.create_index("ix_education_records_user_id", "education_records", ["user_id"])
     op.create_index("ix_education_user_chronology", "education_records", ["user_id", "start_year", "start_month"])
     op.create_index("ix_education_user_highest", "education_records", ["user_id", "is_highest"])
