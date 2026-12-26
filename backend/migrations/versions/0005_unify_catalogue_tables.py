@@ -66,7 +66,8 @@ def upgrade() -> None:
         """
         INSERT INTO public.opportunities (
             id, title, slug, kind, provider_name, country_code, location_text,
-            description, eligibility_summary, benefits, deadline, deadline_timezone,
+            description, eligibility_summary, benefits, tuition_status,
+            application_fee_status, compensation_status, deadline, deadline_timezone,
             official_url, original_source_url, source_id, source_type,
             discovered_at, last_checked_at, status, verification_status,
             publication_status, quality_flags, created_at, updated_at
@@ -75,7 +76,8 @@ def upgrade() -> None:
             co.id, co.title, co.slug, co.kind, co.provider_name,
             CASE WHEN c.country_code IS NOT NULL THEN btrim(co.country_code) ELSE NULL END,
             co.location_text, co.description, co.eligibility_summary,
-            co.benefits::json, co.deadline, co.deadline_timezone,
+            co.benefits::json, 'unknown', 'unknown', 'unknown',
+            co.deadline, co.deadline_timezone,
             co.official_url, co.source_url, s.id, s.source_type,
             co.discovered_at, co.last_checked_at, 'open',
             co.verification_status,
