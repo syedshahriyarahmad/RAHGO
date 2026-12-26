@@ -282,10 +282,13 @@ def test_student_can_manage_multiple_private_education_records_and_highest_level
         assert second.status_code == 201, second.json()
         assert second.json()["is_highest"] is True
 
+        edit_first = client.patch(f"/api/v1/users/me/education/{first.json()['id']}", json={"notes": "Updated notes", "is_highest": False})
+        assert edit_first.status_code == 200
         listing = client.get("/api/v1/users/me/education")
         assert listing.status_code == 200
         assert listing.json()["total"] == 2
         assert listing.json()["highest_education_level"] == "higher_secondary"
+        assert sum(1 for item in listing.json()["items"] if item["is_highest"]) == 1
         assert listing.json()["items"][0]["degree_title"] == "FSc Pre-Medical"
 
         # Clearing the current highest flag promotes another existing record.
