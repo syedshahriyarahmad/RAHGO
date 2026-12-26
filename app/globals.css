@@ -2200,3 +2200,28 @@ img, svg { max-width: 100%; }
 @media(max-width:1180px){.rahgo-workspace-action-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.rahgo-workspace-action-grid{grid-template-columns:1fr}.rahgo-workspace-welcome::before{right:-35%;}.rahgo-workspace-welcome::after{right:-25%;}}
 @media(prefers-reduced-motion:reduce){.rahgo-workspace-welcome::before,.rahgo-workspace-welcome::after,.rahgo-workspace-welcome-art{animation:none}.rahgo-workspace-action-grid button{transition:none}}
+
+/* Student dashboard navigation and account controls */
+.rahgo-workspace-nav-full{max-height:calc(100vh - 285px);overflow-y:auto;padding-right:3px;scrollbar-width:thin;scrollbar-color:rgba(191,214,241,.35) transparent}
+.rahgo-workspace-nav-full a,.rahgo-workspace-nav-full button{min-height:37px;font-size:9px}
+.rahgo-workspace-nav-full a svg:last-child{margin-left:auto;opacity:.65}
+.rahgo-workspace-top-actions{flex-wrap:wrap;justify-content:flex-end}
+.rahgo-workspace-top-actions>button{min-width:36px;justify-content:center;cursor:pointer}
+.rahgo-workspace-language{display:inline-flex;align-items:center;gap:5px;padding:8px 9px;border:1px solid #d7e2ef;border-radius:9px;background:#fff;color:#315d91}
+.rahgo-workspace-language select{max-width:105px;border:0;background:transparent;color:#315d91;font-size:9px;font-weight:800;outline:none}
+.rahgo-workspace-account{position:relative}
+.rahgo-workspace-account>button{display:flex;align-items:center;gap:7px;padding:5px 8px;border:1px solid #d7e2ef;border-radius:10px;background:#fff;color:#315d91;font-size:9px;font-weight:850}
+.rahgo-workspace-avatar.small{width:27px;height:27px;min-width:27px;font-size:9px}
+.rahgo-workspace-account>div{position:absolute;z-index:8;top:calc(100% + 7px);right:0;display:grid;min-width:145px;padding:6px;border:1px solid #dce6f0;border-radius:10px;background:#fff;box-shadow:0 12px 30px rgba(18,45,80,.14)}
+.rahgo-workspace-account>div button{padding:9px;border:0;border-radius:7px;background:#fff;color:#31516f;text-align:left;font-size:10px}
+.rahgo-workspace-account>div button:hover{background:#f0f6fd}
+.rahgo-workspace-profile-progress{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:0 0 22px;padding:17px 19px;border:1px solid #dce8f5;border-radius:13px;background:linear-gradient(105deg,#fff,#f4f9ff)}
+.rahgo-workspace-profile-progress>div{flex:1;min-width:0}
+.rahgo-workspace-profile-progress>div>span{display:block;color:#0e9999;font-size:8px;font-weight:900;letter-spacing:.14em}
+.rahgo-workspace-profile-progress strong{display:block;margin-top:3px;color:#193e6a;font-size:23px}
+.rahgo-workspace-profile-progress p{margin:3px 0 9px;color:#778ba3;font-size:9px;line-height:1.5}
+.rahgo-workspace-progress-track{height:7px;overflow:hidden;border-radius:99px;background:#e4edf7}
+.rahgo-workspace-progress-track i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#17b9ae,#2879db);transition:width .35s ease}
+.rahgo-workspace-profile-progress>button{display:inline-flex;align-items:center;gap:7px;padding:10px 12px;border:0;border-radius:8px;background:#165fb2;color:#fff;font-size:9px;font-weight:850;white-space:nowrap}
+@media(max-width:760px){.rahgo-workspace-nav-full{max-height:none}.rahgo-workspace-profile-progress{align-items:flex-start;flex-direction:column}.rahgo-workspace-top-actions{justify-content:flex-start}.rahgo-workspace-account>div{right:auto;left:0}}
+@media(prefers-reduced-motion:reduce){.rahgo-workspace-progress-track i{transition:none}}
