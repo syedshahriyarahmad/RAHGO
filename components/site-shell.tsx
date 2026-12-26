@@ -3,9 +3,9 @@ import { ArrowUpRight, Menu } from "lucide-react";
 import { LanguageSelect } from "@/components/language-select";
 import { SupportFooterLinks } from "@/components/support-contact";
 
-function BrandMark() {
+export function BrandMark({ className = "rahgo-brand-mark" }: { className?: string }) {
   return (
-    <span className="brand-symbol rahgo-brand-mark" aria-hidden="true">
+    <span className={`brand-symbol ${className}`} aria-hidden="true">
       <svg viewBox="0 0 64 64" role="img">
         <defs>
           <linearGradient id="rahgo-orbit" x1="0" y1="0" x2="1" y2="1">
