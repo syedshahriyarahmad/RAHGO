@@ -108,7 +108,7 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
         )
     except AuthError as error:
         _raise_auth_error(error)
-    return {"message": "If the address can be registered, a verification email has been sent."}
+    return {"message": "If the address can be registered, a verification code has been sent by email."}
 
 
 
@@ -120,7 +120,7 @@ def resend_verification(payload: ResendVerificationRequest, request: Request, db
         resend_verification_email(db, email=str(payload.email), ip_address=_client_ip(request))
     except AuthError as error:
         _raise_auth_error(error)
-    return {"message": "If the account is eligible, a new verification email has been sent."}
+    return {"message": "If the account is eligible, a new verification code has been sent by email."}
 
 
 @router.post("/verify-email")
