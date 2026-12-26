@@ -12,6 +12,7 @@ import hmac
 import os
 import secrets
 import smtplib
+import uuid
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 from urllib.parse import quote
