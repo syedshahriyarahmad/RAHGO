@@ -119,6 +119,7 @@ def create_education(payload: EducationRecordCreate, user: User = Depends(get_cu
     values = payload.model_dump()
     values["institution_name"] = values["institution_name"].strip()
     values["degree_title"] = values["degree_title"].strip()
+    if values["country_code"]: values["country_code"] = values["country_code"].upper()
     if values["currently_studying"]:
         values["result_status"] = "in_progress"; values["end_month"] = None; values["end_year"] = None
     if values["is_highest"]:
@@ -141,10 +142,17 @@ def update_education(record_id: UUID, payload: EducationRecordUpdate, user: User
         raise HTTPException(status_code=422, detail="End date cannot be earlier than start date.")
     if updates.get("currently_studying"):
         updates["result_status"] = "in_progress"; updates["end_month"] = None; updates["end_year"] = None
+    if updates.get("country_code"):
+        updates["country_code"] = updates["country_code"].upper()
     if updates.get("is_highest") is True:
         db.query(EducationRecord).filter(EducationRecord.user_id == user.id).update({"is_highest": False})
     for key, value in updates.items(): setattr(row, key, value)
-    db.flush(); _sync_highest_profile(db, user.id); db.commit(); db.refresh(row)
+    db.flush()
+    if updates.get("is_highest") is False and row.is_highest is False:
+        another = db.scalar(select(EducationRecord).where(EducationRecord.user_id == user.id, EducationRecord.id != row.id)
+            .order_by(EducationRecord.end_year.desc().nullslast(), EducationRecord.start_year.desc().nullslast()).limit(1))
+        if another: another.is_highest = True
+    _sync_highest_profile(db, user.id); db.commit(); db.refresh(row)
     return _education_payload(row, db)
 
 @router.delete("/users/me/education/{record_id}")
