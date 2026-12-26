@@ -95,7 +95,8 @@ export function UserDashboard(){
     setBusy(true);setError("");
     try{
       if(selected==="Explore"){const params=new URLSearchParams({page:"1",page_size:"30",open_now:"true"});if(exploreFilters?.q.trim())params.set("q",exploreFilters.q.trim());if(exploreFilters?.kind&&exploreFilters.kind!=="all")params.set("kind",exploreFilters.kind);const v=await request("/api/v1/opportunities?"+params.toString());setExploreResults(v.items||[]);setExploreTotal(Number(v.total||0));}
-      if(selected==="Education"){const [e,d]=await Promise.all([request("/api/v1/users/me/education"),request("/api/v1/documents")]);setEducationRecords(e.items||[]);setDocuments(d.items||[]);}\n      if(selected==="Saved"){const v=await request("/api/v1/users/me/saved");setSaved(v.items||[]);}
+      if(selected==="Education"){const [e,d]=await Promise.all([request("/api/v1/users/me/education"),request("/api/v1/documents")]);setEducationRecords(e.items||[]);setDocuments(d.items||[]);}
+      if(selected==="Saved"){const v=await request("/api/v1/users/me/saved");setSaved(v.items||[]);}
       if(selected==="Applications"||selected==="Calendar"){
         const [applicationRows,reminderRows]=await Promise.all([request("/api/v1/applications"),request("/api/v1/users/me/reminders")]);
         setApplications(applicationRows);setReminders(reminderRows.items||[]);
