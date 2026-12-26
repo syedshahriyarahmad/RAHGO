@@ -204,8 +204,10 @@ export function UserDashboard(){
         method:editingEducation?"PATCH":"POST",body:JSON.stringify(payload)
       });
       setNotice(editingEducation?"Education record updated.":"Education record added.");
-      if(academicFile instanceof File&&academicFile.size>0)await uploadAcademicFile(academicFile,savedRecord.id,academicType);
-      setEditingEducation(null);setEducationSubtab("History");form.reset();await loadTab("Education");
+      setEditingEducation(null);setEducationSubtab("History");form.reset();
+      if(academicFile instanceof File&&academicFile.size>0){
+        try{await uploadAcademicFile(academicFile,savedRecord.id,academicType);}catch{/* The education record is saved; the upload error is shown separately. */}
+      }else{await loadTab("Education");}
     }catch(e){setError(e instanceof Error?e.message:"Could not save education record.");}
     finally{setBusy(false);}
   };
