@@ -10,7 +10,7 @@ import { launchLanguages, studyDestinations } from "@/config/platform-catalog";
 
 type AuthMode = "register" | "login" | "forgot-password" | "verify-email" | "reset-password";
 
-export function AuthForms({ mode, verificationToken = "", redirectTo = "/dashboard" }: { mode: AuthMode; verificationToken?: string; redirectTo?: string }) {
+export function AuthForms({ mode, redirectTo = "/dashboard" }: { mode: AuthMode; verificationToken?: string; redirectTo?: string }) {
   const router = useRouter();
   const apiBase = (process.env.NEXT_PUBLIC_RAHGO_API_URL || "").replace(/\/$/, "");
   const configured = Boolean(apiBase);
@@ -171,7 +171,7 @@ export function AuthForms({ mode, verificationToken = "", redirectTo = "/dashboa
           <label className="auth-field"><span>Confirm new password</span><input required type="password" minLength={12} maxLength={128} value={confirmation} onChange={e=>setConfirmation(e.target.value)} autoComplete="new-password" disabled={disabled}/></label>
         </>}
         <button className="primary-button auth-submit" type="submit" disabled={disabled}>
-          {loading?<><LoaderCircle size={16} className="rahgo-feed-spin"/> Processing…</>:<>{mode==="register"?"Create account":mode==="login"?"Log in":mode==="forgot-password"?"Send recovery link":mode==="verify-email"?"Verify email":mode==="register"&&verificationRequested?"Verify email":"Reset password"} <ArrowRight size={16}/></>}
+          {loading?<><LoaderCircle size={16} className="rahgo-feed-spin"/> Processing…</>:<>{mode==="register"&&verificationRequested?"Verify email":mode==="register"?"Create account":mode==="login"?"Log in":mode==="forgot-password"?"Send recovery link":mode==="verify-email"?"Verify email":"Reset password"} <ArrowRight size={16}/></>}
         </button>
       </form>
       <div className="rahgo-auth-switches">
