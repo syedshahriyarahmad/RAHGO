@@ -321,8 +321,8 @@ export function UserDashboard(){
   ];
   const profileProgress=Math.round(profileChecks.filter(Boolean).length/profileChecks.length*100);
   const highestEducation=educationRecords.find(record=>record.is_highest)||null;
-  const educationProgressFields=highestEducation?[highestEducation.education_level,highestEducation.degree_title,highestEducation.institution_name,highestEducation.study_mode,highestEducation.result_status].filter(Boolean).length:0;
-  const educationProgress=highestEducation?Math.round(educationProgressFields/5*100):0;
+  const educationProgressChecks=highestEducation?[Boolean(highestEducation.education_level),Boolean(highestEducation.degree_title),Boolean(highestEducation.institution_name),Boolean(highestEducation.field_of_study),Boolean(highestEducation.country_code),Boolean(highestEducation.start_year),Boolean(highestEducation.currently_studying||highestEducation.end_year),Boolean(highestEducation.city),Boolean(highestEducation.documents.length)]:[];
+  const educationProgress=highestEducation?Math.round(educationProgressChecks.filter(Boolean).length/educationProgressChecks.length*100):0;
   const formatEducationDate=(month?:number|null,year?:number|null)=>[month?new Date(2000,month-1).toLocaleString("en",{month:"short"}):null,year].filter(Boolean).join(" ")||"Not provided";
   const educationLabel=(level:string)=>educationLevels.find(([key])=>key===level)?.[1]||statusLabel(level);
 
