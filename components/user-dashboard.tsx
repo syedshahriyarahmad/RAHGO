@@ -243,7 +243,8 @@ export function UserDashboard(){
           filename:file.name,
           mime_type:file.type,
           file_size_bytes:file.size,
-          document_type:documentType,
+          document_type:selectedType||documentType,
+          education_record_id:educationRecordId||null,
         }),
       });
       const upload=await fetchWithNetworkDiagnostics(requestData.upload_url,{
