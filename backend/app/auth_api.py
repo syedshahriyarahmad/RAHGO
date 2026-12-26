@@ -127,7 +127,12 @@ def resend_verification(payload: ResendVerificationRequest, request: Request, db
 def verify(payload: VerifyEmailRequest, request: Request, db: Session = Depends(get_db)):
     _check_browser_origin(request)
     try:
-        verify_email(db, token=payload.token)
+        verify_email(
+            db,
+            email=str(payload.email),
+            code=payload.code,
+            ip_address=_client_ip(request),
+        )
     except AuthError as error:
         _raise_auth_error(error)
     return {"message": "Email address verified. You can now sign in."}
