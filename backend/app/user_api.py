@@ -173,6 +173,8 @@ def attach_education_document(record_id: UUID, document_id: UUID, user: User = D
     education = db.scalar(select(EducationRecord).where(EducationRecord.id == record_id, EducationRecord.user_id == user.id))
     document = db.scalar(select(ApplicationDocument).where(ApplicationDocument.id == document_id, ApplicationDocument.user_id == user.id))
     if education is None or document is None: raise HTTPException(status_code=404, detail="Education record or document not found.")
+    if document.document_type not in {"academic", "certificate", "academic_certificate", "academic_transcript", "enrollment_letter", "academic_other"}:
+        raise HTTPException(status_code=422, detail="Only academic certificates, transcripts, enrollment letters, or supporting documents can be attached here.")
     if document.application_id is not None: raise HTTPException(status_code=409, detail="A document attached to an application cannot be attached to education.")
     document.education_record_id = education.id
     db.commit()
