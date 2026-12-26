@@ -2309,3 +2309,44 @@ img, svg { max-width: 100%; }
 .rahgo-education-preview article strong{color:#345a80;font-size:10px}
 .rahgo-education-preview article p,.rahgo-education-preview article small{margin:0;color:#7b8da3;font-size:9px}
 @media(max-width:760px){.rahgo-education-summary,.rahgo-education-overview,.rahgo-education-form-grid{grid-template-columns:1fr}.rahgo-education-record{flex-direction:column}.rahgo-education-section-head{align-items:flex-start;flex-direction:column}.rahgo-education-attach-row{grid-template-columns:1fr 1fr}.rahgo-education-attach-row select:first-child{grid-column:1/-1}}
+
+
+/* Student workspace sections: settings, career guidance, help and billing */
+.rahgo-settings-workspace,.rahgo-career-workspace,.rahgo-billing-workspace,.rahgo-help-workspace{display:grid;gap:18px}
+.rahgo-settings-group{display:grid;gap:0;padding:18px;border:1px solid #dfe8f2;border-radius:13px;background:#fff}
+.rahgo-settings-group h3,.rahgo-payment-status h3{margin:0 0 8px;color:#1a3b64;font-size:15px}
+.rahgo-settings-group>label{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:14px 0;border-top:1px solid #edf1f6}
+.rahgo-settings-group>label span{display:grid;gap:4px}
+.rahgo-settings-group>label strong{color:#24496f;font-size:12px}
+.rahgo-settings-group>label small,.rahgo-settings-note{color:#788ba3;font-size:10px;line-height:1.6}
+.rahgo-settings-group input[type=checkbox]{width:19px;height:19px;accent-color:#1765bd;flex:0 0 auto}
+.rahgo-settings-actions button{padding:10px 13px;border:1px solid #d5e1ee;border-radius:9px;background:#fff;color:#315b86;font-size:10px;font-weight:800}
+.rahgo-settings-note{margin:0;padding:11px 13px;border-radius:8px;background:#f3f7fc}
+.rahgo-career-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.rahgo-career-grid article{display:grid;align-content:start;gap:9px;padding:18px;border:1px solid #dfe8f2;border-radius:13px;background:#fff}
+.rahgo-career-grid article>span,.rahgo-plan-grid article>span,.rahgo-current-plan>div>span{color:#0b9996;font-size:8px;font-weight:900;letter-spacing:.12em}
+.rahgo-career-grid h3{margin:0;color:#1b3d67;font-size:14px}
+.rahgo-career-grid p{margin:0;color:#788ba3;font-size:10px;line-height:1.65}
+.rahgo-career-grid button{justify-self:start;padding:9px 11px;border:0;border-radius:8px;background:#1765bd;color:#fff;font-size:9px;font-weight:850}
+.rahgo-current-plan{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:18px;border:1px solid #cfe3f7;border-radius:13px;background:linear-gradient(110deg,#f3f9ff,#fff)}
+.rahgo-current-plan h3{margin:4px 0;color:#173d6a;font-size:24px}
+.rahgo-current-plan p{max-width:680px;margin:0;color:#71859e;font-size:10px;line-height:1.6}
+.rahgo-plan-status{padding:7px 10px;border-radius:99px;background:#e6f7f1;color:#147a61;font-size:9px;font-weight:900;white-space:nowrap}
+.rahgo-plan-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.rahgo-plan-grid article{display:grid;align-content:start;gap:10px;padding:18px;border:1px solid #dfe8f2;border-radius:13px;background:#fff}
+.rahgo-plan-grid article.current{border-color:#73b6e9;box-shadow:0 0 0 2px #e7f3ff}
+.rahgo-plan-grid h3{margin:0;color:#1b3d67;font-size:17px}
+.rahgo-plan-grid>article>strong{color:#153c68;font-size:22px}
+.rahgo-plan-grid>article>strong small{font-size:9px;color:#788ba3;font-weight:600}
+.rahgo-plan-grid>article>small{color:#7a8ca2;font-size:9px}
+.rahgo-plan-grid ul{display:grid;gap:8px;margin:0;padding-left:17px;color:#607892;font-size:10px;line-height:1.5}
+.rahgo-plan-grid article>b{padding:9px;border-radius:8px;background:#f2f6fb;color:#4d6884;text-align:center;font-size:9px}
+.rahgo-payment-status{padding:17px;border:1px solid #e0e8f2;border-radius:12px;background:#fff}
+.rahgo-payment-status p{margin:5px 0 0;color:#71859e;font-size:10px;line-height:1.7}
+.rahgo-help-faq{display:grid;gap:8px}
+.rahgo-help-faq details{padding:14px 16px;border:1px solid #dfe8f2;border-radius:10px;background:#fff}
+.rahgo-help-faq summary{color:#21476f;font-size:11px;font-weight:850;cursor:pointer}
+.rahgo-help-faq details p{margin:9px 0 0;color:#71859e;font-size:10px;line-height:1.7}
+@media(max-width:850px){.rahgo-career-grid,.rahgo-plan-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.rahgo-career-grid,.rahgo-plan-grid{grid-template-columns:1fr}.rahgo-current-plan{align-items:flex-start;flex-direction:column}}
+html[data-rahgo-reduced-motion="true"] *,html[data-rahgo-reduced-motion="true"] *::before,html[data-rahgo-reduced-motion="true"] *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}
