@@ -3,7 +3,7 @@
 import { fetchWithNetworkDiagnostics } from "@/lib/rahgo-network";
 
 import Link from "next/link";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, CircleAlert, LoaderCircle, MailCheck, ShieldCheck } from "lucide-react";
 import { launchLanguages, studyDestinations } from "@/config/platform-catalog";
@@ -23,10 +23,18 @@ export function AuthForms({ mode, verificationToken = "", redirectTo = "/dashboa
   const [language,setLanguage]=useState("en");
   const [terms,setTerms]=useState(false);
   const [privacy,setPrivacy]=useState(false);
-  const [token,setToken]=useState(verificationToken);
+  const [verificationCode,setVerificationCode]=useState("");
+  const [verificationRequested,setVerificationRequested]=useState(false);
   const [loading,setLoading]=useState(false);
   const [message,setMessage]=useState("");
   const [error,setError]=useState("");
+
+  useEffect(()=>{
+    const params=new URLSearchParams(window.location.search);
+    const address=params.get("email");
+    if(address) setEmail(address);
+    if(params.get("verified")==="1") setMessage("Your email is verified. Sign in with your email and password.");
+  },[]);
 
   const submit = async (event:FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -39,7 +47,10 @@ export function AuthForms({ mode, verificationToken = "", redirectTo = "/dashboa
     setLoading(true);
     let path="";
     let payload:Record<string,unknown>={};
-    if(mode==="register") {
+    if(mode==="register" && verificationRequested) {
+      path="/api/v1/auth/verify-email";
+      payload={email,code:verificationCode};
+    } else if(mode==="register") {
       path="/api/v1/auth/register";
       payload={full_name:[firstName.trim(),lastName.trim()].filter(Boolean).join(" "),email,password,password_confirmation:confirmation,terms_accepted:terms,privacy_accepted:privacy,country_code:country||null,preferred_language:language};
     } else if(mode==="login") {
@@ -50,10 +61,10 @@ export function AuthForms({ mode, verificationToken = "", redirectTo = "/dashboa
       payload={email};
     } else if(mode==="verify-email") {
       path="/api/v1/auth/verify-email";
-      payload={token};
+      payload={email,code:verificationCode};
     } else {
       path="/api/v1/auth/reset-password";
-      payload={token,new_password:password,password_confirmation:confirmation};
+      payload={token:verificationCode,new_password:password,password_confirmation:confirmation};
     }
 
     try {
@@ -70,7 +81,15 @@ export function AuthForms({ mode, verificationToken = "", redirectTo = "/dashboa
       if(mode==="login") {
         router.push(redirectTo);
         router.refresh();
-      } else if(mode==="verify-email"||mode==="reset-password") {
+      } else if(mode==="register" && !verificationRequested) {
+        setVerificationRequested(true);
+        setPassword("");
+        setConfirmation("");
+        setVerificationCode("");
+        setMessage("A six-digit verification code has been sent to your email. Enter it below to activate your account.");
+      } else if(mode==="verify-email" || (mode==="register" && verificationRequested)) {
+        router.push(`/login?verified=1&email=${encodeURIComponent(email)}`);
+      } else if(mode==="reset-password") {
         setTimeout(()=>router.push("/login"),900);
       }
     } catch(reason) {
@@ -92,7 +111,7 @@ export function AuthForms({ mode, verificationToken = "", redirectTo = "/dashboa
       });
       const data=await response.json().catch(()=>({}));
       if(!response.ok) throw new Error(typeof data.detail==="string"?data.detail:"Could not resend verification email.");
-      setMessage(data.message||"If the account is eligible, a new verification email has been sent.");
+      setMessage(data.message||"If the account is eligible, a new verification code has been sent.");
     } catch(reason) {
       setError(reason instanceof Error?reason.message:"A network error occurred.");
     } finally {setLoading(false);}
@@ -109,21 +128,21 @@ export function AuthForms({ mode, verificationToken = "", redirectTo = "/dashboa
     register:"Create an account to save opportunities, manage applications and receive relevant alerts.",
     login:"Sign in to access your saved opportunities and personal workspace.",
     "forgot-password":"Enter the email address linked to your RAHGO account.",
-    "verify-email":"Use the one-time link sent to your email address. It expires after 24 hours.",
+    "verify-email":"Enter the six-digit code sent to your email address. It expires after 10 minutes.",
     "reset-password":"Choose a new password. Your existing sessions will be signed out."
   };
   const disabled=!configured||loading;
 
   return (
     <div className="rahgo-auth-client">
-      <div className="rahgo-auth-client-heading"><span><ShieldCheck size={16}/></span><div><h2>{titles[mode]}</h2><p>{descriptions[mode]}</p></div></div>
+      <div className="rahgo-auth-client-heading"><span><ShieldCheck size={16}/></span><div><h2>{mode==="register"&&verificationRequested?"Verify your email address":titles[mode]}</h2><p>{mode==="register"&&verificationRequested?"Enter the six-digit code sent to your email to activate your RAHGO account.":descriptions[mode]}</p></div></div>
       {!configured&&<div className="auth-preview-warning" role="status"><strong>Account service is not connected yet.</strong><span>These fields are disabled until the FastAPI URL, PostgreSQL database and email delivery service are configured. No password or personal information will be sent from this page.</span></div>}
       {configured&&<div className="rahgo-auth-security-note"><ShieldCheck size={15}/> Passwords are sent only to the secure RAHGO API and stored using Argon2id hashing.</div>}
       {error&&<div className="rahgo-auth-error" role="alert"><CircleAlert size={16}/>{error}</div>}
       {message&&<div className="rahgo-auth-success" role="status"><MailCheck size={16}/>{message}</div>}
 
       <form className="auth-form rahgo-auth-active-form" onSubmit={submit}>
-        {mode==="register"&&<>
+        {mode==="register"&&!verificationRequested&&<>
           <div className="auth-two-column"><label className="auth-field"><span>First name</span><input required minLength={1} maxLength={90} value={firstName} onChange={e=>setFirstName(e.target.value)} autoComplete="given-name" placeholder="First name" disabled={disabled}/></label><label className="auth-field"><span>Second name</span><input required minLength={1} maxLength={90} value={lastName} onChange={e=>setLastName(e.target.value)} autoComplete="family-name" placeholder="Second name" disabled={disabled}/></label></div>
           <label className="auth-field"><span>Email address</span><input required type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" disabled={disabled}/></label>
           <div className="auth-two-column">
@@ -141,18 +160,18 @@ export function AuthForms({ mode, verificationToken = "", redirectTo = "/dashboa
           <div className="auth-form-meta"><Link href="/forgot-password">Forgot password?</Link></div>
         </>}
         {mode==="forgot-password"&&<label className="auth-field"><span>Email address</span><input required type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" disabled={disabled}/></label>}
-        {mode==="verify-email"&&<>
-          <label className="auth-field"><span>Email address (for resending)</span><input type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" disabled={disabled}/></label>
-          <label className="auth-field"><span>Verification token</span><input required value={token} onChange={e=>setToken(e.target.value)} placeholder="Paste the token from your email link" disabled={disabled}/></label>
-          <button type="button" className="rahgo-auth-resend" onClick={resend} disabled={disabled}>Resend verification email</button>
+        {(mode==="verify-email"||(mode==="register"&&verificationRequested))&&<>
+          <label className="auth-field"><span>Email address</span><input required type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" disabled={disabled}/></label>
+          <label className="auth-field"><span>Six-digit email code</span><input required value={verificationCode} onChange={e=>setVerificationCode(e.target.value.replace(/[^0-9]/g,"").slice(0,6))} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} placeholder="Enter 6-digit code" disabled={disabled}/></label>
+          <button type="button" className="rahgo-auth-resend" onClick={resend} disabled={disabled}>Resend verification code</button>
         </>}
         {mode==="reset-password"&&<>
-          <label className="auth-field"><span>Reset token</span><input required value={token} onChange={e=>setToken(e.target.value)} placeholder="Paste the token from your reset email link" disabled={disabled}/></label>
+          <label className="auth-field"><span>Reset token</span><input required value={verificationCode} onChange={e=>setVerificationCode(e.target.value)} placeholder="Paste the token from your reset email link" disabled={disabled}/></label>
           <label className="auth-field"><span>New password</span><input required type="password" minLength={12} maxLength={128} value={password} onChange={e=>setPassword(e.target.value)} autoComplete="new-password" disabled={disabled}/></label>
           <label className="auth-field"><span>Confirm new password</span><input required type="password" minLength={12} maxLength={128} value={confirmation} onChange={e=>setConfirmation(e.target.value)} autoComplete="new-password" disabled={disabled}/></label>
         </>}
         <button className="primary-button auth-submit" type="submit" disabled={disabled}>
-          {loading?<><LoaderCircle size={16} className="rahgo-feed-spin"/> Processing…</>:<>{mode==="register"?"Create account":mode==="login"?"Log in":mode==="forgot-password"?"Send recovery link":mode==="verify-email"?"Verify email":"Reset password"} <ArrowRight size={16}/></>}
+          {loading?<><LoaderCircle size={16} className="rahgo-feed-spin"/> Processing…</>:<>{mode==="register"?"Create account":mode==="login"?"Log in":mode==="forgot-password"?"Send recovery link":mode==="verify-email"?"Verify email":mode==="register"&&verificationRequested?"Verify email":"Reset password"} <ArrowRight size={16}/></>}
         </button>
       </form>
       <div className="rahgo-auth-switches">
