@@ -2227,3 +2227,23 @@ img, svg { max-width: 100%; }
 @media(prefers-reduced-motion:reduce){.rahgo-workspace-progress-track i{transition:none}}
 
 .rahgo-dashboard-note{margin-top:7px!important;padding:9px 11px;border-left:3px solid #d69a38;border-radius:6px;background:#fff9ed;color:#795d2b!important;font-size:9px!important;line-height:1.55}
+
+
+/* Student workspace opportunity discovery and apply flow */
+.rahgo-workspace-explore-cta{display:inline-flex;align-items:center;gap:7px;padding:10px 13px;border:0;border-radius:9px;background:#fff;color:#174c88;font-size:10px;font-weight:900;cursor:pointer}
+.rahgo-workspace-top-actions>button{cursor:pointer}
+.rahgo-dashboard-explore-search{display:grid;grid-template-columns:minmax(0,1fr) 190px auto;gap:9px;margin:18px 0}
+.rahgo-dashboard-explore-search input,.rahgo-dashboard-explore-search select{min-width:0;padding:11px 12px;border:1px solid #dce6f0;border-radius:9px;background:#fff;color:#244568;font-size:11px}
+.rahgo-dashboard-explore-search button,.rahgo-dashboard-opportunity-card>button,.rahgo-dashboard-apply-actions button,.rahgo-dashboard-apply-actions a{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 13px;border:0;border-radius:9px;background:#1765bd;color:#fff;font-size:10px;font-weight:850;text-decoration:none;cursor:pointer}
+.rahgo-dashboard-opportunity-list{display:grid;gap:10px}
+.rahgo-dashboard-opportunity-card{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px;border:1px solid #e0e8f2;border-radius:12px;background:#fff}
+.rahgo-dashboard-opportunity-card h3,.rahgo-dashboard-opportunity-detail h3{margin:6px 0;color:#17395f;font-size:14px}
+.rahgo-dashboard-opportunity-card p,.rahgo-dashboard-opportunity-detail p{margin:4px 0;color:#70849d;font-size:10px;line-height:1.65}
+.rahgo-dashboard-opportunity-card small,.rahgo-dashboard-opportunity-detail small{color:#8494a8;font-size:9px;line-height:1.6}
+.rahgo-dashboard-kind{display:inline-block;padding:4px 7px;border-radius:6px;background:#eaf4ff;color:#1a65ad;font-size:8px;font-weight:900;text-transform:uppercase;letter-spacing:.06em}
+.rahgo-dashboard-opportunity-detail{display:grid;gap:9px;padding:18px;border:1px solid #dce7f3;border-radius:13px;background:#fff}
+.rahgo-dashboard-back{justify-self:start;padding:6px 0;border:0;background:transparent;color:#1765bd;font-size:10px;font-weight:800;cursor:pointer}
+.rahgo-dashboard-apply-actions{display:flex;flex-wrap:wrap;gap:9px;margin:5px 0}
+.rahgo-dashboard-apply-actions button{background:#eaf2fc;color:#1a5ca4;border:1px solid #cddff3}
+.rahgo-dashboard-apply-actions a{background:#1765bd;color:#fff}
+@media(max-width:650px){.rahgo-dashboard-explore-search{grid-template-columns:1fr}.rahgo-dashboard-opportunity-card{align-items:flex-start;flex-direction:column}.rahgo-dashboard-opportunity-card>button{width:100%}}
