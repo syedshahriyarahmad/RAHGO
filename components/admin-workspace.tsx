@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Activity, ArrowLeft, BadgeCheck, Building2, CircleAlert, ClipboardList, CreditCard, FileCheck2, LogOut, RefreshCw, ShieldCheck, Users, Wallet, Search, KeyRound, CheckCircle2, XCircle, ExternalLink, LoaderCircle } from "lucide-react";
 import { AdminPlatformTools } from "@/components/admin-platform-tools";
-import { BrandMark } from "@/components/site-shell";
+import { BrandMark } from "@/components/brand-mark";
 
 type AdminProfile={id:string;name:string;email:string;mfa_enabled:boolean;roles:string[]};
 type Overview={users_total:number;users_active:number;users_pending_email:number;opportunities_total:number;opportunities_pending:number;opportunities_published:number;opportunities_expired:number;sources_total:number;sources_pending:number;organizations_total:number;organizations_pending:number};
