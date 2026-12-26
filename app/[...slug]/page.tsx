@@ -337,8 +337,8 @@ export default async function RoutedPage({
   if (filters.lowTuition) programmeParams.set("low_tuition_max", filters.lowTuition);
   if (filters.lowTuitionCurrency) programmeParams.set("low_tuition_currency", filters.lowTuitionCurrency);
   const programmeEndpoint = "/api/v1/programmes" + (programmeParams.size ? "?" + programmeParams.toString() : "");
-  const categoryCards: Card[] = Object.entries(categoryNames).filter(([key]) => key !== "events").map(([key, name]) => ({
-    title: name, description: "Browse the " + name.toLowerCase() + " category.", href: "/" + key
+  const categoryCards: Card[] = opportunityModules.map((module) => ({
+    title: module.title, description: "Browse the " + module.title.toLowerCase() + " category.", href: "/" + module.slug
   }));
   const accountCards: Card[] = [
     { title: "Saved opportunities", description: "Private bookmarks and follow-up notes.", href: "/dashboard/saved" },
@@ -664,10 +664,6 @@ export default async function RoutedPage({
             </section>
           )}
 
-          <section className="route-section related-section">
-            <div className="route-section-head"><h2>Continue with RAHGO</h2><p>Useful next steps in the same visitor journey.</p></div>
-            <div className="route-actions"><Link className="route-pill" href="/explore">Explore opportunities</Link><Link className="route-pill" href="/how-it-works">How it works</Link><Link className="route-pill" href="/organizations">For organizations</Link><Link className="route-pill" href="/help">Help centre</Link></div>
-          </section>
         </div>
       </main>
       <SiteFooter />
