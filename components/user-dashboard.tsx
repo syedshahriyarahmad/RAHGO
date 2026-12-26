@@ -242,7 +242,7 @@ export function UserDashboard(){
       <div className="rahgo-workspace-user"><span className="rahgo-workspace-avatar">{user.full_name.split(" ").map(part=>part[0]).slice(0,2).join("").toUpperCase()}</span><span><strong>{user.full_name}</strong><small>{user.email}</small></span></div>
       <span className="rahgo-workspace-nav-label">WORKSPACE</span>
       <nav className="rahgo-workspace-nav" aria-label="Student workspace">
-        {dashboardNav.map(({label,icon:Icon,action})=><button key={label} type="button" className={tab===label||((label==="Overview")&&tab==="Overview")?"active":""} onClick={action}><Icon size={17}/><span>{label}</span>{label==="Notifications"&&overview?.active_alerts?null:null}</button>)}
+        {dashboardNav.map(({label,icon:Icon,action})=><button key={label} type="button" className={(label==="Overview"&&tab==="Overview")||(label==="Saved opportunities"&&tab==="Saved")||(label==="Applications"&&tab==="Applications")||(label==="Documents"&&tab==="Documents")||(label==="My profile"&&tab==="Profile")||(label==="Alerts"&&tab==="Alerts")||(label==="Notifications"&&tab==="Notifications")?"active":""} onClick={action}><Icon size={17}/><span>{label}</span></button>)}
       </nav>
       <span className="rahgo-workspace-nav-label">DISCOVER</span>
       <nav className="rahgo-workspace-nav" aria-label="Explore RAHGO">
