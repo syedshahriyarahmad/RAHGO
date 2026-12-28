@@ -3,7 +3,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 
-DocumentType = Literal["cv","resume","cover_letter","motivation_letter","academic","certificate","academic_certificate","academic_transcript","enrollment_letter","academic_other","other"]
+DocumentType = Literal["passport","national_id","cv","resume","cover_letter","motivation_letter","academic","certificate","academic_certificate","academic_transcript","enrollment_letter","academic_other","language_test","recommendation_letter","experience_certificate","portfolio","supporting_evidence","other"]
 
 
 class DocumentUploadRequest(BaseModel):
