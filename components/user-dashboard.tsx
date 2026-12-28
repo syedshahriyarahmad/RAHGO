@@ -312,7 +312,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
   const createAlert=async(event:React.FormEvent<HTMLFormElement>)=>{
     event.preventDefault();if(!alertQuery.trim()){setError("Enter a keyword or topic for this alert.");return;}
     setBusy(true);setError("");
-    try{await request("/api/v1/users/me/alerts",{method:"POST",body:JSON.stringify({query_payload:{q:alertQuery.trim()},frequency:alertFrequency})});setAlertQuery("");setNotice("Search alert created.");await loadTab("Alerts");await load();}
+    try{await request("/api/v1/users/me/alerts",{method:"POST",body:JSON.stringify({query_payload:{q:alertQuery.trim(),kind:exploreKind!=="all"?exploreKind:undefined},frequency:alertFrequency})});setAlertQuery("");setNotice("Search alert created.");await loadTab("Alerts");await load();}
     catch(e){setError(e instanceof Error?e.message:"Could not create alert.");}
     finally{setBusy(false);}
   };
@@ -320,6 +320,13 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
     setBusy(true);
     try{await request("/api/v1/users/me/alerts/"+id,{method:"DELETE"});setNotice("Alert deleted.");await loadTab("Alerts");await load();}
     catch(e){setError(e instanceof Error?e.message:"Could not delete alert.");}
+    finally{setBusy(false);}
+  };
+
+  const toggleAlert=async(alert:Alert)=>{
+    setBusy(true);setError("");setNotice("");
+    try{await request("/api/v1/users/me/alerts/"+alert.id,{method:"PATCH",body:JSON.stringify({is_active:!alert.is_active})});setNotice(alert.is_active?"Search alert paused.":"Search alert resumed.");await loadTab("Alerts");await load();}
+    catch(e){setError(e instanceof Error?e.message:"Could not update search alert.");}
     finally{setBusy(false);}
   };
 
@@ -631,7 +638,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
     {tab==="Calendar"&&<section className="rahgo-user-data-card"><div className="rahgo-user-section-heading"><CalendarDays size={18}/><div><h2>Application calendar</h2><p>Your tracked application deadlines and reminders. Dates are taken from your saved application records.</p></div></div>{applications.length===0?<p>No application dates yet. Add an opportunity to your tracker to start planning.</p>:applications.map(item=><article className="rahgo-user-item" key={item.id}><div><strong>{item.opportunity.title}</strong><small>{item.opportunity.country_code||"Country not specified"} · Deadline: {deadline(item.personal_deadline||item.opportunity.deadline)}</small><Link href={"/opportunity/"+item.opportunity.slug}>View opportunity</Link></div><span>{statusLabel(item.status)}</span></article>)}</section>}
     {tab==="Notifications"&&<section className="rahgo-user-data-card"><div className="rahgo-user-section-heading"><BellRing size={18}/><div><h2>Notifications</h2><p>Account notices and opportunity updates.</p></div></div>{notifications.length===0?<p>You have no notifications.</p>:notifications.map(item=><article className={"rahgo-user-item "+(!item.read_at?"unread":"")} key={item.id}><div><strong>{item.title}</strong><small>{item.type.replaceAll("_"," ")} · {new Date(item.created_at).toLocaleString()}</small><p>{item.body}</p></div>{!item.read_at&&<button onClick={()=>void markNotificationRead(item.id)} disabled={busy}>Mark read</button>}</article>)}</section>}
 
-    {tab==="Alerts"&&<section className="rahgo-user-data-card"><div className="rahgo-user-section-heading"><BellRing size={18}/><div><h2>Opportunity alerts</h2><p>Save keyword alerts for later matching. Email or push delivery is not guaranteed until scheduled processing and notification delivery are tested.</p></div></div><form className="rahgo-user-alert-form" onSubmit={createAlert}><input value={alertQuery} onChange={e=>setAlertQuery(e.target.value)} placeholder="e.g. fully funded cybersecurity scholarships"/><select value={alertFrequency} onChange={e=>setAlertFrequency(e.target.value)}><option value="instant">Instant</option><option value="daily">Daily</option><option value="weekly">Weekly</option></select><button disabled={busy}>Create alert</button></form>{alerts.length===0?<p>No alerts have been created.</p>:alerts.map(alert=><article className="rahgo-user-item" key={alert.id}><div><strong>{String(alert.query_payload.q||"Custom alert")}</strong><small>{alert.frequency} · {alert.is_active?"Active":"Paused"}</small></div><button onClick={()=>void deleteAlert(alert.id)} disabled={busy}>Delete</button></article>)}</section>}
+    {tab==="Alerts"&&<section className="rahgo-user-data-card"><div className="rahgo-user-section-heading"><BellRing size={18}/><div><h2>Opportunity alerts</h2><p>Save keyword alerts for later matching. Email or push delivery is not guaranteed until scheduled processing and notification delivery are tested.</p></div></div><form className="rahgo-user-alert-form" onSubmit={createAlert}><input value={alertQuery} onChange={e=>setAlertQuery(e.target.value)} placeholder="e.g. fully funded cybersecurity scholarships"/><select value={alertFrequency} onChange={e=>setAlertFrequency(e.target.value)}><option value="instant">Instant</option><option value="daily">Daily</option><option value="weekly">Weekly</option></select><button disabled={busy}>Create alert</button></form>{alerts.length===0?<p>No alerts have been created.</p>:alerts.map(alert=><article className="rahgo-user-item" key={alert.id}><div><strong>{String(alert.query_payload.q||"Custom alert")}</strong><small>{alert.frequency} · {alert.is_active?"Active":"Paused"}</small></div><button type="button" onClick={()=>void toggleAlert(alert)} disabled={busy}>{alert.is_active?"Pause":"Resume"}</button><button type="button" onClick={()=>void deleteAlert(alert.id)} disabled={busy}>Delete</button></article>)}</section>}
   </main>
   </div>;
 }
