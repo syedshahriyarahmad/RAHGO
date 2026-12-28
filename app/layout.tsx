@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import React from "react";
 import "./globals.css";
+import { SiteAssistants } from "@/components/site-assistants";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://rahgo.vercel.app"),
@@ -37,7 +38,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>{children}<SiteAssistants /></body>
     </html>
   );
 }
