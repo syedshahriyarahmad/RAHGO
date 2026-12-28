@@ -48,6 +48,8 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
   const [exploreTotal,setExploreTotal]=useState(0);
   const [exploreQuery,setExploreQuery]=useState("");
   const [exploreKind,setExploreKind]=useState("all");
+  const [activeExploreQuery,setActiveExploreQuery]=useState("");
+  const [activeExploreKind,setActiveExploreKind]=useState("all");
   const [selectedOpportunity,setSelectedOpportunity]=useState<Opportunity|null>(null);
   const [explorePage,setExplorePage]=useState(1);
   const [exploreSort,setExploreSort]=useState<"deadline_soon"|"deadline_late"|"title">("deadline_soon");
@@ -133,7 +135,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
     setBusy(true);setError("");
     try{
       if(selected==="Recommendations"){const v=await request("/api/v1/opportunities?page=1&page_size=50&open_now=true");setRecommendedResults(v.items||[]);}
-      if(selected==="Explore"){const params=new URLSearchParams({page:String(explorePage),page_size:"30",open_now:"true"});const query=exploreFilters?.q??exploreQuery;const kind=exploreFilters?.kind??exploreKind;if(query.trim())params.set("q",query.trim());if(kind&&kind!=="all")params.set("kind",kind);const v=await request("/api/v1/opportunities?"+params.toString());setExploreResults(v.items||[]);setExploreTotal(Number(v.total||0));}
+      if(selected==="Explore"){const params=new URLSearchParams({page:String(explorePage),page_size:"30",open_now:"true"});const query=exploreFilters?.q??activeExploreQuery;const kind=exploreFilters?.kind??activeExploreKind;if(query.trim())params.set("q",query.trim());if(kind&&kind!=="all")params.set("kind",kind);const v=await request("/api/v1/opportunities?"+params.toString());setExploreResults(v.items||[]);setExploreTotal(Number(v.total||0));}
       if(selected==="Education"){const [e,d]=await Promise.all([request("/api/v1/users/me/education"),request("/api/v1/documents")]);setEducationRecords(e.items||[]);setDocuments(d.items||[]);}
       if(selected==="Saved"){const v=await request("/api/v1/users/me/saved");setSaved(v.items||[]);}
       if(selected==="Applications"||selected==="Calendar"){
@@ -159,7 +161,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
       if(selected==="Notifications"){const v=await request("/api/v1/notifications");setNotifications(v.items||[]);}
     }catch(e){setError(e instanceof Error?e.message:"Could not load dashboard data.");}
     finally{setBusy(false);}
-  },[request,explorePage]);
+  },[request,explorePage,activeExploreQuery,activeExploreKind]);
 
   useEffect(()=>{void load();},[load]);
   useEffect(()=>{try{const saved=window.localStorage.getItem("rahgo-site-preferences");if(saved){const parsed=JSON.parse(saved);setSitePreferences(current=>({...current,...parsed}));document.documentElement.dataset.rahgoReducedMotion=String(Boolean(parsed.reduceMotion));}}catch{/* Keep safe defaults when browser storage is unavailable. */}},[]);
@@ -461,7 +463,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
     {tab==="Explore"&&<section className="rahgo-user-data-card rahgo-dashboard-explore">
       <div className="rahgo-user-section-heading"><Compass size={19}/><div><h2>Explore opportunities</h2><p>Search verified public opportunities without leaving your student workspace. Select a listing to review its details and application source.</p></div></div>
       <p className="rahgo-dashboard-explore-count">Showing {exploreResults.length} of {exploreTotal} currently open, verified opportunities · Page {explorePage} of {Math.max(1,Math.ceil(exploreTotal/30))}</p>
-      <form className="rahgo-dashboard-explore-search" onSubmit={event=>{event.preventDefault();setSelectedOpportunity(null);setExplorePage(1);void loadTab("Explore",{q:exploreQuery,kind:exploreKind});}}>
+      <form className="rahgo-dashboard-explore-search" onSubmit={event=>{event.preventDefault();setSelectedOpportunity(null);setExplorePage(1);setActiveExploreQuery(exploreQuery);setActiveExploreKind(exploreKind);void loadTab("Explore",{q:exploreQuery,kind:exploreKind});}}>
         <input value={exploreQuery} onChange={e=>setExploreQuery(e.target.value)} placeholder="Search jobs, internships, scholarships…" aria-label="Search opportunities"/>
         <select value={exploreKind} onChange={e=>setExploreKind(e.target.value)} aria-label="Opportunity category"><option value="all">All categories</option><option value="job">Jobs</option><option value="internship">Internships</option><option value="scholarship">Scholarships</option><option value="fellowship">Fellowships</option><option value="grant">Grants</option><option value="research">Research</option><option value="admission">Admissions</option></select>
         <button type="submit" disabled={busy}><Search size={15}/> Search</button>
