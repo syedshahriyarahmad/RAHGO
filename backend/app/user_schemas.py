@@ -147,6 +147,9 @@ class SearchAlertCreate(BaseModel):
     query_payload: dict[str, Any]
     frequency: Literal["instant","daily","weekly"] = "daily"
 
+class SearchAlertUpdate(BaseModel):
+    is_active: bool
+
 class ApplicationResponse(BaseModel):
     id: UUID
     opportunity_id: UUID
