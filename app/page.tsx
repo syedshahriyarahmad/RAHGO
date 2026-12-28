@@ -5,7 +5,7 @@ import { NewsletterSignup } from "@/components/newsletter-signup";
 import { useState } from "react";
 import {
   ArrowRight, ArrowUpRight, Search, Laptop,
-  Trophy, Medal, CalendarDays, HandCoins, BookOpen, Globe2, ShieldCheck,
+  Trophy, Medal, CalendarDays, HandCoins, BookOpen, GraduationCap, Globe2, ShieldCheck,
   Users, Zap, Bell, Microscope, CheckCircle2, UserRoundPlus
 } from "lucide-react";
 import { SiteFooter, SiteHeader } from "@/components/site-shell";
