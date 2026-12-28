@@ -62,10 +62,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
   const [name,setName]=useState("");
   const [country,setCountry]=useState("");
   const [language,setLanguage]=useState("en");
-  const [experience,setExperience]=useState("");
-  const [experienceRecords,setExperienceRecords]=useState<ExperienceRecord[]>([]);
-  const [experienceDraft,setExperienceDraft]=useState({role:"",organization:"",type:"work",location:"",start_month:"",start_year:"",end_month:"",end_year:"",currently_working:false,description:""});
-  const [editingExperienceId,setEditingExperienceId]=useState<string|null>(null);
+  const [phoneNumber,setPhoneNumber]=useState("");
   const [skills,setSkills]=useState<string[]>([]);
   const [skillDraft,setSkillDraft]=useState("");
   const [preferredCountries,setPreferredCountries]=useState<string[]>([]);
@@ -120,15 +117,13 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
         const v=await request("/api/v1/users/me/profile");
         setProfile(v);
         if(v){
-          setExperience(v.experience_years===null||v.experience_years===undefined?"":String(v.experience_years));
+          setPhoneNumber(v.phone_number||"");
           setSkills(v.skills||[]);setPreferredCountries(v.preferred_countries||[]);setNationality(v.nationality_code||"");
           const preferences=v.discovery_preferences||{};
           setPreferredCategories(Array.isArray(preferences.opportunity_categories)?preferences.opportunity_categories as string[]:[]);
           setPreferredDegrees(Array.isArray(preferences.degree_levels)?preferences.degree_levels as string[]:[]);
           setPreferredFunding(Array.isArray(preferences.funding_types)?preferences.funding_types as string[]:[]);
           setWorkStudyPreferences(Array.isArray(preferences.work_study_preferences)?preferences.work_study_preferences as string[]:[]);
-          const savedExperience=preferences.experience_records;
-          setExperienceRecords(Array.isArray(savedExperience)?savedExperience:[]);
         }
       }
       if(selected==="Alerts"){const v=await request("/api/v1/users/me/alerts");setAlerts(v.items||[]);}
@@ -256,10 +251,10 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
     event.preventDefault();setBusy(true);setError("");setNotice("");
     const payload={
       country_code:country||null,preferred_language:language,nationality_code:nationality||null,
-      experience_years:experience?Number(experience):null,
+      phone_number:phoneNumber.trim()||null,
       skills:Array.from(new Set(skills.map(v=>v.trim()).filter(Boolean))),
       preferred_countries:preferredCountries,
-      discovery_preferences:{...(profile?.discovery_preferences||{}),experience_records:experienceRecords,opportunity_categories:preferredCategories,degree_levels:preferredDegrees,funding_types:preferredFunding,work_study_preferences:workStudyPreferences},
+      discovery_preferences:{...(profile?.discovery_preferences||{}),opportunity_categories:preferredCategories,degree_levels:preferredDegrees,funding_types:preferredFunding,work_study_preferences:workStudyPreferences},
     };
     try{await request("/api/v1/users/me/profile",{method:"PATCH",body:JSON.stringify(payload)});setNotice("Profile saved.");await loadTab("Profile");}
     catch(e){setError(e instanceof Error?e.message:"Could not save profile.");}
@@ -342,7 +337,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
   const dashboardNavGroups:{heading:string;items:DashboardNavItem[]}[]=[
     {heading:"",items:[{label:"Overview",icon:LayoutDashboard,tab:"Overview" as const}]},
     {heading:"MY ACCOUNT",items:[{label:"My Profile",icon:UserRound,tab:"Profile" as const},{label:"My Education",icon:GraduationCap,tab:"Education" as const},{label:"My Documents",icon:FileText,tab:"Documents" as const}]},
-    {heading:"OPPORTUNITIES",items:[{label:"Explore Opportunities",icon:Compass,tab:"Explore" as const},{label:"Recommended for Me",icon:Sparkles,tab:"Recommendations" as const},{label:"Saved Opportunities",icon:Bookmark,tab:"Saved" as const},{label:"Universities",icon:Building2,href:"/study-abroad"}]},
+    {heading:"OPPORTUNITIES",items:[{label:"Explore Opportunities",icon:Compass,tab:"Explore" as const},{label:"Recommended for Me",icon:Sparkles,tab:"Recommendations" as const},{label:"Saved Opportunities",icon:Bookmark,tab:"Saved" as const},{label:"Universities",icon:Building2,href:"/universities"}]},
     {heading:"APPLICATION MANAGEMENT",items:[{label:"My Applications",icon:BriefcaseBusiness,tab:"Applications" as const},{label:"Application Calendar",icon:CalendarDays,tab:"Calendar" as const},{label:"Notifications",icon:Bell,tab:"Notifications" as const}]},
     {heading:"SERVICES",items:[{label:"Career Services",icon:BookOpen,tab:"Career Services" as const},{label:"Billing & Subscription",icon:CreditCard,tab:"Billing" as const}]},
     {heading:"SUPPORT & SETTINGS",items:[{label:"Help & Support",icon:HelpCircle,tab:"Help" as const},{label:"Settings",icon:SlidersHorizontal,tab:"Settings" as const}]},
@@ -350,7 +345,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
   const activeTab=(value:string)=>tab===value;
   const chooseTab=(value:typeof tab)=>{setTab(value);setMobileSidebarOpen(false);};
   const profileChecks=[
-    Boolean(user.full_name),Boolean(profile?.nationality_code),
+    Boolean(user.full_name),Boolean(user.email),Boolean(phoneNumber),Boolean(profile?.nationality_code),
     Boolean(profile?.education_level),Boolean(profile?.field_of_study),
     Boolean(profile?.skills?.length),Boolean(profile?.preferred_countries?.length),
     documents.length>0,
@@ -474,31 +469,16 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
       {educationSubtab==="Preview Profile"&&<div className="rahgo-education-preview"><h3>Education profile preview</h3><p>This is the education information used for opportunity matching. It remains private unless you change each record's visibility.</p>{educationRecords.length===0?<p>No education information to preview.</p>:educationRecords.map(record=><article key={record.id}><span>{educationLabel(record.education_level)}{record.is_highest?" · Highest qualification":""}</span><h4>{record.degree_title}</h4><strong>{record.institution_name}</strong><p>{record.field_of_study||"Field not specified"} · {(record.subjects||[]).join(", ")||"Subjects not specified"} · {record.country_code||"Country not specified"}</p><small>{record.start_year||"Start year not provided"} – {record.currently_studying?"Present":record.end_year||"End year not provided"}</small><small>{record.is_public?"Visible on public profile":"Private"}</small></article>)}</div>}
     </section>}
     {tab==="Profile"&&<section className="rahgo-user-data-card rahgo-profile-workspace">
-      <div className="rahgo-user-section-heading"><UserRound size={18}/><div><h2>My Profile</h2><p>Manage your personal details, experience, skills and opportunity preferences. Education is managed separately in My Education.</p></div></div>
+      <div className="rahgo-user-section-heading"><UserRound size={18}/><div><h2>My Profile</h2><p>Manage your personal details, contact information, skills and opportunity preferences. Education is managed separately in My Education.</p></div></div>
       <form className="rahgo-user-profile-form" onSubmit={saveProfile}>
         <div className="rahgo-profile-section"><div><h3>Personal details</h3><p>Basic information used for your RAHGO account.</p></div><div className="rahgo-profile-fields">
           <label>Full name<input value={name} onChange={e=>setName(e.target.value)} disabled/></label>
           <label>Email<input value={user.email} disabled/></label>
+          <label>Mobile number<input type="tel" inputMode="tel" autoComplete="tel" value={phoneNumber} onChange={e=>setPhoneNumber(e.target.value)} placeholder="+923001234567" maxLength={16}/></label>
           <label>Country of residence<select value={country} onChange={e=>setCountry(e.target.value)}><option value="">Select country</option>{studyDestinations.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
           <label>Nationality (optional)<select value={nationality} onChange={e=>setNationality(e.target.value)}><option value="">Select nationality</option>{studyDestinations.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
           <label>Preferred language<select value={language} onChange={e=>setLanguage(e.target.value)}>{launchLanguages.map(l=><option key={l.code} value={l.code}>{l.name}</option>)}</select></label>
         </div></div>
-        <div className="rahgo-profile-section"><div><h3>Experience</h3><p>Add work, internship, volunteering or freelance experience. These records are private to your account.</p></div>
-          <div className="rahgo-experience-list">{experienceRecords.length===0?<p className="rahgo-profile-empty">No experience added yet. You can skip this section if you are a new student.</p>:experienceRecords.map(record=><article key={record.id}><div><strong>{record.role}</strong><span>{record.organization} · {statusLabel(record.type)}</span><small>{record.start_month||"?"}/{record.start_year||"?"} – {record.currently_working?"Present":(record.end_month||"?")+"/"+(record.end_year||"?")}{record.location?" · "+record.location:""}</small>{record.description&&<p>{record.description}</p>}</div><div className="rahgo-experience-actions"><button type="button" onClick={()=>{setEditingExperienceId(record.id);setExperienceDraft({...record});}}>Edit</button><button type="button" onClick={()=>setExperienceRecords(rows=>rows.filter(item=>item.id!==record.id))}>Remove</button></div></article>)}</div>
-          <div className="rahgo-experience-form">
-            <label>Role / position<input value={experienceDraft.role} onChange={e=>setExperienceDraft(v=>({...v,role:e.target.value}))} placeholder="e.g. Cyber Security Intern"/></label>
-            <label>Organization<input value={experienceDraft.organization} onChange={e=>setExperienceDraft(v=>({...v,organization:e.target.value}))} placeholder="Company or organization"/></label>
-            <label>Experience type<select value={experienceDraft.type} onChange={e=>setExperienceDraft(v=>({...v,type:e.target.value}))}><option value="work">Work</option><option value="internship">Internship</option><option value="volunteering">Volunteering</option><option value="freelance">Freelance</option><option value="research">Research</option></select></label>
-            <label>Location (optional)<input value={experienceDraft.location} onChange={e=>setExperienceDraft(v=>({...v,location:e.target.value}))} placeholder="City, country or remote"/></label>
-            <label>Start month<input type="number" min="1" max="12" value={experienceDraft.start_month} onChange={e=>setExperienceDraft(v=>({...v,start_month:e.target.value}))}/></label>
-            <label>Start year<input type="number" min="1950" max="2100" value={experienceDraft.start_year} onChange={e=>setExperienceDraft(v=>({...v,start_year:e.target.value}))}/></label>
-            <label>End month<input type="number" min="1" max="12" value={experienceDraft.end_month} disabled={experienceDraft.currently_working} onChange={e=>setExperienceDraft(v=>({...v,end_month:e.target.value}))}/></label>
-            <label>End year<input type="number" min="1950" max="2100" value={experienceDraft.end_year} disabled={experienceDraft.currently_working} onChange={e=>setExperienceDraft(v=>({...v,end_year:e.target.value}))}/></label>
-            <label className="wide">Description (optional)<textarea rows={2} maxLength={1500} value={experienceDraft.description} onChange={e=>setExperienceDraft(v=>({...v,description:e.target.value}))} placeholder="Briefly describe your responsibilities or achievements."/></label>
-            <label className="rahgo-experience-current"><input type="checkbox" checked={experienceDraft.currently_working} onChange={e=>setExperienceDraft(v=>({...v,currently_working:e.target.checked,end_month:"",end_year:""}))}/> I currently work here</label>
-            <button type="button" onClick={()=>{if(!experienceDraft.role.trim()||!experienceDraft.organization.trim()){setError("Enter both a role and organization before saving experience.");return;}if(experienceDraft.start_year&&experienceDraft.end_year&&!experienceDraft.currently_working&&(Number(experienceDraft.end_year)<Number(experienceDraft.start_year)||(Number(experienceDraft.end_year)===Number(experienceDraft.start_year)&&experienceDraft.end_month&&experienceDraft.start_month&&Number(experienceDraft.end_month)<Number(experienceDraft.start_month)))){setError("Experience end date cannot be earlier than its start date.");return;}setExperienceRecords(rows=>editingExperienceId?rows.map(item=>item.id===editingExperienceId?{...experienceDraft,id:editingExperienceId,role:experienceDraft.role.trim(),organization:experienceDraft.organization.trim()}:item):[...rows,{...experienceDraft,id:crypto.randomUUID(),role:experienceDraft.role.trim(),organization:experienceDraft.organization.trim()}]);setExperienceDraft({role:"",organization:"",type:"work",location:"",start_month:"",start_year:"",end_month:"",end_year:"",currently_working:false,description:""});setEditingExperienceId(null);setError("");}}>{editingExperienceId?"Save experience":"Add experience"}</button>{editingExperienceId&&<button type="button" onClick={()=>{setEditingExperienceId(null);setExperienceDraft({role:"",organization:"",type:"work",location:"",start_month:"",start_year:"",end_month:"",end_year:"",currently_working:false,description:""});}}>Cancel edit</button>}
-          </div>
-        </div>
         <div className="rahgo-profile-section"><div><h3>Skills</h3><p>Add skills individually so they can be used for search and matching.</p></div>
           <div className="rahgo-skill-editor"><div className="rahgo-skill-chips">{skills.map(skill=><span key={skill}>{skill}<button type="button" aria-label={"Remove "+skill} onClick={()=>setSkills(rows=>rows.filter(item=>item!==skill))}>×</button></span>)}</div><div className="rahgo-skill-add"><input value={skillDraft} onChange={e=>setSkillDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();const next=skillDraft.trim();if(next&&!skills.some(item=>item.toLowerCase()===next.toLowerCase()))setSkills(rows=>[...rows,next]);setSkillDraft("");}}} placeholder="Type a skill and press Enter"/><button type="button" onClick={()=>{const next=skillDraft.trim();if(next&&!skills.some(item=>item.toLowerCase()===next.toLowerCase()))setSkills(rows=>[...rows,next]);setSkillDraft("");}}>Add skill</button></div><div className="rahgo-suggested-skills"><span>Suggestions</span>{["Communication","Leadership","Problem solving","Research","Python","Data analysis","Cybersecurity","Project management"].filter(item=>!skills.some(skill=>skill.toLowerCase()===item.toLowerCase())).map(item=><button type="button" key={item} onClick={()=>setSkills(rows=>[...rows,item])}>+ {item}</button>)}</div></div>
         </div>
