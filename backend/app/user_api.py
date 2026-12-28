@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.encoders import jsonable_encoder
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -339,3 +340,91 @@ def dashboard_overview(user: User=Depends(get_current_user),db: Session=Depends(
     now=datetime.now(timezone.utc)
     upcoming=db.scalar(select(func.count()).select_from(Application).join(Opportunity,Application.opportunity_id==Opportunity.id).where(Application.user_id==user.id,Opportunity.deadline.is_not(None),Opportunity.deadline>=now,Opportunity.deadline<=now+timedelta(days=30))) or 0
     return WorkspaceOverview(saved_opportunities=saved,applications=applications,reminders=reminders,active_alerts=alerts,upcoming_deadlines=upcoming)
+
+@router.get("/users/me/export")
+def export_my_account_data(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Return an authenticated, owner-scoped JSON export without credentials or file bytes."""
+    profile = db.get(UserProfile, user.id)
+    education_rows = db.scalars(
+        select(EducationRecord).where(EducationRecord.user_id == user.id)
+        .order_by(EducationRecord.start_year.desc().nullslast(), EducationRecord.created_at.desc())
+    ).all()
+    documents = db.scalars(
+        select(ApplicationDocument).where(ApplicationDocument.user_id == user.id)
+        .order_by(ApplicationDocument.created_at.desc())
+    ).all()
+    saved_rows = db.execute(
+        select(SavedOpportunity, Opportunity)
+        .join(Opportunity, SavedOpportunity.opportunity_id == Opportunity.id)
+        .where(SavedOpportunity.user_id == user.id)
+        .order_by(SavedOpportunity.saved_at.desc())
+    ).all()
+    application_rows = db.execute(
+        select(Application, Opportunity)
+        .join(Opportunity, Application.opportunity_id == Opportunity.id)
+        .where(Application.user_id == user.id)
+        .order_by(Application.updated_at.desc())
+    ).all()
+    reminders = db.scalars(
+        select(ApplicationReminder).where(ApplicationReminder.user_id == user.id)
+        .order_by(ApplicationReminder.remind_at.asc())
+    ).all()
+    alerts = db.scalars(
+        select(SearchAlert).where(SearchAlert.user_id == user.id)
+        .order_by(SearchAlert.created_at.desc())
+    ).all()
+
+    profile_data = {
+        key: value for key, value in (profile.__dict__.items() if profile else [])
+        if not key.startswith("_")
+    }
+    return jsonable_encoder({
+        "export_version": 1,
+        "exported_at": datetime.now(timezone.utc),
+        "account": {
+            "id": user.id,
+            "full_name": user.full_name,
+            "email": user.email,
+            "country_code": user.country_code,
+            "preferred_language": user.preferred_language,
+            "account_status": user.account_status,
+        },
+        "profile": profile_data,
+        "education": [_education_payload(row, db) for row in education_rows],
+        "documents": [{
+            "id": row.id,
+            "filename": row.original_filename,
+            "mime_type": row.mime_type,
+            "size_bytes": row.file_size_bytes,
+            "document_type": row.document_type,
+            "application_id": row.application_id,
+            "education_record_id": row.education_record_id,
+            "upload_status": row.upload_status,
+            "scan_status": row.scan_status,
+            "uploaded_at": row.created_at,
+            "scanned_at": row.scanned_at,
+        } for row in documents],
+        "saved_opportunities": [{
+            "saved_at": saved.saved_at,
+            "opportunity": PublicOpportunity.model_validate(opportunity).model_dump(mode="json"),
+        } for saved, opportunity in saved_rows],
+        "applications": [
+            _application_response(record, opportunity).model_dump(mode="json")
+            for record, opportunity in application_rows
+        ],
+        "reminders": [{
+            "id": row.id,
+            "application_id": row.application_id,
+            "remind_at": row.remind_at,
+            "message": row.message,
+            "sent_at": row.sent_at,
+        } for row in reminders],
+        "search_alerts": [{
+            "id": row.id,
+            "query_payload": row.query_payload,
+            "frequency": row.frequency,
+            "is_active": row.is_active,
+            "created_at": row.created_at,
+        } for row in alerts],
+        "note": "This export contains account data and document metadata, not the private file contents.",
+    })
