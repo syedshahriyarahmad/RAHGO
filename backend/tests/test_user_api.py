@@ -103,6 +103,9 @@ def test_application_tracker_requires_published_record_and_scopes_owner():
         application_id = created.json()["id"]
         assert created.json()["status"] == "planning_to_apply"
         assert created.json()["status_source"] == "student_reported"
+        ready = client.patch(f"/api/v1/applications/{application_id}", json={"status": "ready_to_apply"})
+        assert ready.status_code == 200
+        assert ready.json()["status"] == "ready_to_apply"
 
         # A different signed-in account cannot read or update this application.
         app.dependency_overrides[get_current_user] = lambda: other
@@ -135,9 +138,11 @@ def test_profile_and_dashboard_are_account_scoped():
             "education_level": "Bachelor",
             "field_of_study": "Computer Science",
             "skills": ["Python", "Security"],
+            "discovery_preferences": {"career_goals": "Work in cybersecurity research."},
         })
         assert updated.status_code == 200
         assert updated.json()["user_id"] == str(user.id)
+        assert updated.json()["discovery_preferences"]["career_goals"] == "Work in cybersecurity research."
 
         saved = client.post(f"/api/v1/users/me/saved/{published.id}")
         assert saved.status_code == 201
