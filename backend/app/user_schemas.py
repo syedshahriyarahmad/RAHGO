@@ -151,6 +151,7 @@ class ApplicationResponse(BaseModel):
     id: UUID
     opportunity_id: UUID
     status: str
+    status_source: Literal["student_reported"] = "student_reported"
     personal_deadline: datetime | None = None
     applied_at: datetime | None = None
     notes: str | None = None
