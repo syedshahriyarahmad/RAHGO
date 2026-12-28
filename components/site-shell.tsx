@@ -16,6 +16,7 @@ export function SiteHeader() {
         <nav className="nav-links" aria-label="Main navigation">
           <Link href="/">Home</Link>
           <Link href="/explore">Explore</Link>
+          <Link href="/universities">Universities</Link>
           <Link href="/#categories">Categories</Link>
           <Link href="/#how-it-works">How it works</Link>
           <Link href="/organizations">For Organizations</Link>
@@ -30,7 +31,7 @@ export function SiteHeader() {
         <details className="rahgo-mobile-menu">
           <summary aria-label="Open navigation menu"><Menu size={20} /><span>Menu</span></summary>
           <nav aria-label="Mobile navigation">
-            <Link href="/">Home</Link><Link href="/explore">Explore</Link><Link href="/#categories">Categories</Link><Link href="/#how-it-works">How it works</Link>
+            <Link href="/">Home</Link><Link href="/explore">Explore</Link><Link href="/universities">Universities</Link><Link href="/#categories">Categories</Link><Link href="/#how-it-works">How it works</Link>
             <Link href="/study-abroad">Study Abroad</Link><Link href="/scholarships">Scholarships</Link>
             <Link href="/university-admissions">Admissions</Link><Link href="/jobs">Jobs</Link>
             <Link href="/internships">Internships</Link><Link href="/research">Research</Link>
