@@ -106,11 +106,16 @@ def test_application_tracker_requires_published_record_and_scopes_owner():
         ready = client.patch(f"/api/v1/applications/{application_id}", json={"status": "ready_to_apply"})
         assert ready.status_code == 200
         assert ready.json()["status"] == "ready_to_apply"
+        history = client.get(f"/api/v1/applications/{application_id}/history")
+        assert history.status_code == 200
+        assert [event["to_status"] for event in history.json()["items"]] == ["planning_to_apply", "ready_to_apply"]
 
         # A different signed-in account cannot read or update this application.
         app.dependency_overrides[get_current_user] = lambda: other
         hidden = client.patch(f"/api/v1/applications/{application_id}", json={"status": "accepted"})
         assert hidden.status_code == 404
+        hidden_history = client.get(f"/api/v1/applications/{application_id}/history")
+        assert hidden_history.status_code == 404
         listed = client.get("/api/v1/applications")
         assert listed.status_code == 200
         assert listed.json() == []
