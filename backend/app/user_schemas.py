@@ -87,7 +87,7 @@ class EducationRecordUpdate(BaseModel):
                 cleaned.append(subject)
         return cleaned
 
-ApplicationStatus = Literal["interested","planning_to_apply","preparing_documents","applied","under_review","interview","accepted","rejected","withdrawn"]
+ApplicationStatus = Literal["interested","planning_to_apply","preparing_documents","ready_to_apply","applied","under_review","interview","accepted","rejected","withdrawn"]
 
 class UserProfileUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=180)
