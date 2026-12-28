@@ -2461,7 +2461,7 @@ html[data-rahgo-reduced-motion="true"] *,html[data-rahgo-reduced-motion="true"] 
 .rahgo-workspace.is-sidebar-collapsed .rahgo-workspace-user{justify-content:center;padding:9px 3px}
 .rahgo-workspace.is-sidebar-collapsed .rahgo-workspace-nav button,
 .rahgo-workspace.is-sidebar-collapsed .rahgo-workspace-nav a{justify-content:center;padding-inline:0}
-.rahgo-workspace.is-sidebar-collapsed .rahgo-workspace-sidebar-bottom button{justify-content:center}
+.rahgo-workspace.is-sidebar-collapsed .rahgo-workspace-sidebar-bottom button{justify-content:center;font-size:0}
 .rahgo-preference-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .rahgo-preference-groups fieldset{min-width:0;margin:0;padding:11px 12px;border:1px solid #e1eaf4;border-radius:10px}
 .rahgo-preference-groups legend{padding:0 5px;color:#2c4f75;font-size:10px;font-weight:850}
@@ -2503,3 +2503,5 @@ html[data-rahgo-reduced-motion="true"] *,html[data-rahgo-reduced-motion="true"] 
 @media(prefers-reduced-motion:reduce){
  .rahgo-workspace-sidebar{transition:none}
 }
+
+.rahgo-workspace-topbar-heading>div>span{color:#0e9b9a;font-size:9px;font-weight:900;letter-spacing:.15em}
