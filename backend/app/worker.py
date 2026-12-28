@@ -19,6 +19,7 @@ from app.services.auth import _send_email, hash_secret
 from app.models import AgentRun, AgentTask, ApplicationDocument, ApplicationReminder, BackgroundJobLog, Notification, Opportunity, Source, NewsletterCampaign, NewsletterSubscriber, SystemSetting, SourceDiscoveryCandidate
 
 import os
+import redis
 
 REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
 celery = Celery("rahgo", broker=REDIS_URL, backend=REDIS_URL)
@@ -46,6 +47,10 @@ celery.conf.update(
         "scan-private-documents-every-minute": {
             "task": "rahgo.scan_pending_documents",
             "schedule": 60.0,
+        },
+        "refresh-background-scheduler-heartbeat": {
+            "task": "rahgo.background_scheduler_heartbeat",
+            "schedule": 30.0,
         },
         "deliver-newsletter-campaigns-every-minute": {
             "task": "rahgo.send_newsletter_campaigns",
@@ -475,3 +480,17 @@ def deliver_application_reminders() -> dict:
         ))
         db.commit()
     return {"delivered": delivered}
+
+
+@celery.task(name="rahgo.background_scheduler_heartbeat")
+def background_scheduler_heartbeat() -> dict:
+    """Record a short-lived heartbeat proving Celery Beat is dispatching jobs."""
+    broker_url = os.getenv("REDIS_URL", "").strip()
+    if not broker_url:
+        raise RuntimeError("REDIS_URL is not configured.")
+    client = redis.Redis.from_url(
+        broker_url, socket_connect_timeout=2, socket_timeout=2
+    )
+    client.set("rahgo:beat:heartbeat", str(datetime.now(timezone.utc).timestamp()), ex=120)
+    client.close()
+    return {"heartbeat": "ok"}

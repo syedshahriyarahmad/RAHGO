@@ -33,15 +33,20 @@ def test_health_reports_missing_database_as_degraded(monkeypatch):
     assert body["ai_execution_enabled"] is False
     assert body["openai_api_configured"] is False
     assert body["openai_assistant_enabled"] is False
+    assert body["public_ai_assistant_enabled"] is False
     assert body["feature_readiness"] == {
         "email_delivery_configured": False,
         "document_storage_configured": False,
         "document_scanning_configured": False,
         "redis_broker_configured": False,
+        "background_worker_connected": False,
+        "background_scheduler_connected": False,
+        "background_processing_configured": False,
         "document_uploads_enabled": False,
         "search_index_configured": False,
         "openai_api_configured": False,
         "openai_assistant_enabled": False,
+        "public_ai_assistant_enabled": False,
     }
     assert "DATABASE_URL" in body["reason"]
 

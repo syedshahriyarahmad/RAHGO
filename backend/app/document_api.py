@@ -18,6 +18,7 @@ from .storage import (
     presign_download, presign_upload, read_object,
 )
 from .integrations.document_scanner import DocumentScanError, validate_document_bytes
+from .integrations.document_readiness import document_pipeline_readiness
 from .document_schemas import DocumentUploadRequest
 
 router = APIRouter(prefix="/api/v1/documents", tags=["private-documents"])
@@ -65,14 +66,22 @@ def create_document_upload(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    if (
-        os.getenv("RAHGO_DOCUMENT_UPLOADS_ENABLED", "false").lower() != "true"
-        or not os.getenv("CLAMD_HOST", "").strip()
-        or not os.getenv("REDIS_URL", "").strip()
-    ):
+    pipeline = document_pipeline_readiness()
+    if not pipeline["document_uploads_enabled"]:
+        missing = [
+            name for name, ready in (
+                ("private storage", pipeline["document_storage_configured"]),
+                ("ClamAV malware scanner", pipeline["document_scanning_configured"]),
+                ("Redis broker", pipeline["redis_broker_configured"]),
+                ("Celery background worker", pipeline["background_worker_connected"]),
+                ("Celery Beat scheduler", pipeline["background_scheduler_connected"]),
+            ) if not ready
+        ]
+        if os.getenv("RAHGO_DOCUMENT_UPLOADS_ENABLED", "false").lower() != "true":
+            missing.append("RAHGO_DOCUMENT_UPLOADS_ENABLED feature flag")
         raise HTTPException(
             status_code=503,
-            detail="Private document uploads are disabled until the malware scanner and background worker are deployed and verified.",
+            detail="Private document uploads are unavailable because these checks are not ready: " + ", ".join(missing) + ".",
         )
     filename = _safe_filename(payload.filename)
     extension = Path(filename).suffix.lower()

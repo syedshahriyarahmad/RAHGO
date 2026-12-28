@@ -336,8 +336,9 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
 
   const dashboardNavGroups:{heading:string;items:DashboardNavItem[]}[]=[
     {heading:"",items:[{label:"Overview",icon:LayoutDashboard,tab:"Overview" as const}]},
-    {heading:"MY ACCOUNT",items:[{label:"My Profile",icon:UserRound,tab:"Profile" as const},{label:"My Education",icon:GraduationCap,tab:"Education" as const},{label:"My Documents",icon:FileText,tab:"Documents" as const}]},
+    {heading:"MY ACCOUNT",items:[{label:"My Profile",icon:UserRound,href:"/dashboard/profile"},{label:"My Education",icon:GraduationCap,tab:"Education" as const},{label:"My Documents",icon:FileText,tab:"Documents" as const}]},
     {heading:"OPPORTUNITIES",items:[{label:"Explore Opportunities",icon:Compass,tab:"Explore" as const},{label:"Recommended for Me",icon:Sparkles,tab:"Recommendations" as const},{label:"Saved Opportunities",icon:Bookmark,tab:"Saved" as const},{label:"Universities",icon:Building2,href:"/universities"}]},
+    {heading:"REGIONAL OPPORTUNITIES",items:[{label:"Pakistan Jobs",icon:BriefcaseBusiness,href:"/jobs/pakistan"},{label:"International Jobs",icon:Globe2,href:"/jobs/international"},{label:"Pakistan Internships",icon:BriefcaseBusiness,href:"/internships/pakistan"},{label:"International Internships",icon:Globe2,href:"/internships/international"}]},
     {heading:"APPLICATION MANAGEMENT",items:[{label:"My Applications",icon:BriefcaseBusiness,tab:"Applications" as const},{label:"Application Calendar",icon:CalendarDays,tab:"Calendar" as const},{label:"Notifications",icon:Bell,tab:"Notifications" as const}]},
     {heading:"SERVICES",items:[{label:"Career Services",icon:BookOpen,tab:"Career Services" as const},{label:"Billing & Subscription",icon:CreditCard,tab:"Billing" as const}]},
     {heading:"SUPPORT & SETTINGS",items:[{label:"Help & Support",icon:HelpCircle,tab:"Help" as const},{label:"Settings",icon:SlidersHorizontal,tab:"Settings" as const}]},
@@ -366,7 +367,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
       <Link href="/dashboard" className="rahgo-workspace-brand"><BrandMark className="rahgo-workspace-brand-mark" /><span>RAHGO<small>STUDENT WORKSPACE</small></span></Link>
       <div className="rahgo-workspace-user"><span className="rahgo-workspace-avatar">{user.full_name.split(" ").map(part=>part[0]).slice(0,2).join("").toUpperCase()}</span><span><strong>{user.full_name}</strong><small>{user.email}</small></span></div>
       <nav className="rahgo-workspace-nav rahgo-workspace-nav-full" aria-label="Student workspace">
-        {dashboardNavGroups.map(group=><div className="rahgo-workspace-nav-group" key={group.heading||"overview"}>{group.heading&&<span className="rahgo-workspace-nav-label">{group.heading}</span>}{group.items.map(({label,icon:Icon,tab:target,href})=>href?<Link key={label} href={href} onClick={()=>setMobileSidebarOpen(false)}><Icon size={16}/><span>{label}</span></Link>:<button key={label} type="button" className={activeTab(target!)?"active":""} aria-current={activeTab(target!)?"page":undefined} onClick={()=>chooseTab(target!)}><Icon size={16}/><span>{label}</span></button>)}</div>)}
+        {dashboardNavGroups.map(group=><div className="rahgo-workspace-nav-group" key={group.heading||"overview"}>{group.heading&&<span className="rahgo-workspace-nav-label">{group.heading}</span>}{group.items.map(({label,icon:Icon,tab:target,href})=>href?<Link key={label} href={href} className={href==="/dashboard/profile"&&activeTab("Profile")?"active":""} aria-current={href==="/dashboard/profile"&&activeTab("Profile")?"page":undefined} onClick={()=>setMobileSidebarOpen(false)}><Icon size={16}/><span>{label}</span></Link>:<button key={label} type="button" className={activeTab(target!)?"active":""} aria-current={activeTab(target!)?"page":undefined} onClick={()=>chooseTab(target!)}><Icon size={16}/><span>{label}</span></button>)}</div>)}
       </nav>
       <div className="rahgo-workspace-sidebar-bottom"><button type="button" onClick={logout}><LogOut size={15}/> Logout</button></div>
     </aside>
@@ -456,7 +457,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
           <label>Percentage (optional)<input name="percentage" type="number" min="0" max="100" step="0.01" defaultValue={editingEducation?.percentage??""}/></label>
           <label>Class / division (optional)<input name="class_division" defaultValue={editingEducation?.class_division||""}/></label>
           <label className="wide">Notes<textarea name="notes" rows={3} defaultValue={editingEducation?.notes||""}/></label>
-          <label>Academic document (optional)<input name="academic_document" type="file" disabled accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/png,image/jpeg"/></label>
+          <label>Academic document (optional)<input name="academic_document" type="file" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/png,image/jpeg"/></label>
           <label>Document category<select name="academic_document_type" defaultValue="academic_certificate"><option value="academic_certificate">Certificate</option><option value="academic_transcript">Transcript / marksheet</option><option value="enrollment_letter">Enrollment letter</option><option value="academic_other">Other supporting document</option></select></label>
           <div className="rahgo-education-checks"><label><input type="checkbox" name="currently_studying" defaultChecked={editingEducation?.currently_studying||false}/> Currently studying</label><label><input type="checkbox" name="is_highest" defaultChecked={editingEducation?.is_highest||educationRecords.length===0}/> Mark as highest qualification</label><label><input type="checkbox" name="is_public" defaultChecked={editingEducation?.is_public||false}/> Allow public-profile display (private by default)</label></div>
         </div>
@@ -543,10 +544,10 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
     {tab==="Documents"&&<section className="rahgo-user-data-card">
       <div className="rahgo-user-section-heading"><FileText size={18}/><div><h2>Private documents</h2><p>Only your signed-in account can access these files. Downloads stay locked until malware scanning reports clean.</p></div></div>
       <div className="rahgo-user-document-upload">
-        <p className="rahgo-document-upload-status">Secure uploads are temporarily unavailable while malware scanning is being configured. Your existing private documents remain available below.</p>
+        <p className="rahgo-document-upload-status">Upload a private CV, resume, certificate or supporting document. Files remain private and downloads are enabled only after the security scan completes.</p>
         <label>Document type<select value={documentType} onChange={e=>setDocumentType(e.target.value)} disabled={busy}><option value="cv">CV</option><option value="resume">Resume</option><option value="cover_letter">Cover letter</option><option value="motivation_letter">Motivation letter</option><option value="academic">Academic document</option><option value="certificate">Certificate</option><option value="other">Other</option></select></label>
-        <label className="rahgo-user-document-file">Upload temporarily unavailable<input type="file" disabled accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/png,image/jpeg" onChange={uploadDocument}/></label>
-        <small>File upload will be enabled after malware scanning and background processing are configured.</small>
+        <label className="rahgo-user-document-file">Choose a document<input type="file" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/png,image/jpeg" onChange={uploadDocument}/></label>
+        <small>PDF, DOCX, TXT, PNG and JPG files are accepted. If the service is not ready, RAHGO will show the actual API error; a file will not be marked uploaded unless storage confirms it.</small>
       </div>
       {busy&&<p>Processing your request…</p>}
       {documents.length===0?<p>No documents uploaded.</p>:documents.map(document=><article className="rahgo-user-item" key={document.id}>

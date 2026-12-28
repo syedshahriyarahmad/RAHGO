@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from cryptography.fernet import Fernet
@@ -21,6 +22,7 @@ from .device_api import router as device_router
 from .platform_api import router as platform_router
 from .database import get_engine
 from .models import Base
+from .integrations.document_readiness import document_pipeline_readiness
 
 app = FastAPI(
     title="RAHGO API",
@@ -109,22 +111,17 @@ def health() -> dict[str, object]:
         and os.getenv("SMTP_PASSWORD", "")
         and os.getenv("RAHGO_PUBLIC_APP_URL", "").strip().startswith("https://")
     )
-    document_storage_configured = all(
-        os.getenv(name, "").strip()
-        for name in ("S3_ENDPOINT_URL", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "S3_DOCUMENTS_BUCKET")
-    )
-    document_scanning_configured = bool(os.getenv("CLAMD_HOST", "").strip())
-    redis_broker_configured = bool(os.getenv("REDIS_URL", "").strip())
-    document_uploads_enabled = (
-        os.getenv("RAHGO_DOCUMENT_UPLOADS_ENABLED", "false").lower() == "true"
-        and document_scanning_configured and redis_broker_configured
-    )
+    document_readiness = document_pipeline_readiness()
     search_index_configured = bool(
         os.getenv("MEILI_HOST", "").strip() and os.getenv("MEILI_MASTER_KEY", "").strip()
     )
     openai_api_configured = bool(os.getenv("OPENAI_API_KEY", "").strip())
     openai_assistant_enabled = (
         openai_api_configured and os.getenv("RAHGO_AI_EXECUTION_ENABLED", "false").lower() == "true"
+    )
+    public_ai_assistant_enabled = (
+        openai_assistant_enabled
+        and os.getenv("RAHGO_PUBLIC_AI_ENABLED", "false").lower() == "true"
     )
 
     if not database_configured:
@@ -152,16 +149,21 @@ def health() -> dict[str, object]:
         "admin_bootstrap_configured": bootstrap_configured,
         "feature_readiness": {
             "email_delivery_configured": email_delivery_configured,
-            "document_storage_configured": document_storage_configured,
-            "document_scanning_configured": document_scanning_configured,
-            "redis_broker_configured": redis_broker_configured,
-            "document_uploads_enabled": document_uploads_enabled,
+            "document_storage_configured": document_readiness["document_storage_configured"],
+            "document_scanning_configured": document_readiness["document_scanning_configured"],
+            "redis_broker_configured": document_readiness["redis_broker_configured"],
+            "background_worker_connected": document_readiness["background_worker_connected"],
+            "background_scheduler_connected": document_readiness["background_scheduler_connected"],
+            "background_processing_configured": document_readiness["background_processing_configured"],
+            "document_uploads_enabled": document_readiness["document_uploads_enabled"],
             "search_index_configured": search_index_configured,
             "openai_api_configured": openai_api_configured,
             "openai_assistant_enabled": openai_assistant_enabled,
+            "public_ai_assistant_enabled": public_ai_assistant_enabled,
         },
         "openai_api_configured": openai_api_configured,
         "openai_assistant_enabled": openai_assistant_enabled,
+        "public_ai_assistant_enabled": public_ai_assistant_enabled,
         "tinyfish_configured": bool(os.getenv("TINYFISH_API_KEY")),
         "ai_execution_enabled": os.getenv("RAHGO_AI_EXECUTION_ENABLED", "false").lower() == "true",
         "public_opportunities_api": True,
