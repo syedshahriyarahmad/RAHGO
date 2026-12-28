@@ -408,3 +408,24 @@ def test_education_attachment_rejects_non_academic_document_types():
         assert response.status_code == 422
     finally:
         teardown_client(client, session)
+
+
+def test_account_export_is_authenticated_owner_scoped_and_excludes_credentials():
+    client, session, user, other, published, draft = build_client()
+    try:
+        client.post(f"/api/v1/users/me/saved/{published.id}")
+        response = client.get("/api/v1/users/me/export")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["account"]["id"] == str(user.id)
+        assert data["saved_opportunities"][0]["opportunity"]["slug"] == "verified-opportunity"
+        assert "password_hash" not in data["account"]
+        assert "documents" in data and "education" in data
+
+        app.dependency_overrides[get_current_user] = lambda: other
+        other_export = client.get("/api/v1/users/me/export")
+        assert other_export.status_code == 200
+        assert other_export.json()["account"]["id"] == str(other.id)
+        assert other_export.json()["saved_opportunities"] == []
+    finally:
+        teardown_client(client, session)
