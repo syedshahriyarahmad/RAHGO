@@ -153,6 +153,7 @@ def health() -> dict[str, object]:
             "document_scanning_configured": document_readiness["document_scanning_configured"],
             "redis_broker_configured": document_readiness["redis_broker_configured"],
             "background_worker_connected": document_readiness["background_worker_connected"],
+            "background_scheduler_connected": document_readiness["background_scheduler_connected"],
             "background_processing_configured": document_readiness["background_processing_configured"],
             "document_uploads_enabled": document_readiness["document_uploads_enabled"],
             "search_index_configured": search_index_configured,
