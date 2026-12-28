@@ -28,6 +28,9 @@ def test_public_opportunity_is_mapped_from_verified_catalogue_fields_only():
         "official_url": "https://provider.example/apply",
         "source_url": "https://provider.example/opportunity",
         "last_checked_at": None,
+        "last_verified_at": "2026-12-28T10:00:00+00:00",
+        "required_documents": ["CV", "Transcript"],
+        "application_url": "https://provider.example/apply-now",
         "verification_status": "verified",
     })
 
@@ -40,6 +43,9 @@ def test_public_opportunity_is_mapped_from_verified_catalogue_fields_only():
     assert opportunity.compensation_status == "unknown"
     assert opportunity.official_url == "https://provider.example/apply"
     assert opportunity.original_source_url == "https://provider.example/opportunity"
+    assert opportunity.required_documents == ["CV", "Transcript"]
+    assert opportunity.application_url == "https://provider.example/apply-now"
+    assert opportunity.last_verified_at is not None
     assert opportunity.verification_status == "verified"
 
 
