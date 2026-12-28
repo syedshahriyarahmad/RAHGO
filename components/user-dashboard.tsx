@@ -29,7 +29,7 @@ const educationLevels=[["primary","Primary"],["middle","Middle"],["secondary","S
 const monthOptions=[["1","January"],["2","February"],["3","March"],["4","April"],["5","May"],["6","June"],["7","July"],["8","August"],["9","September"],["10","October"],["11","November"],["12","December"]] as const;
 
 
-const statuses=["interested","planning_to_apply","preparing_documents","applied","under_review","interview","accepted","rejected","withdrawn"];
+const statuses=["interested","planning_to_apply","preparing_documents","ready_to_apply","applied","under_review","interview","accepted","rejected","withdrawn"];
 const statusLabel=(value:string)=>value.replaceAll("_"," ").replace(/\b\w/g,letter=>letter.toUpperCase());
 
 export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"Profile"}){
@@ -47,6 +47,9 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
   const [exploreQuery,setExploreQuery]=useState("");
   const [exploreKind,setExploreKind]=useState("all");
   const [selectedOpportunity,setSelectedOpportunity]=useState<Opportunity|null>(null);
+  const [explorePage,setExplorePage]=useState(1);
+  const [exploreSort,setExploreSort]=useState<"deadline_soon"|"deadline_late"|"title">("deadline_soon");
+  const [applicationEdits,setApplicationEdits]=useState<Record<string,{deadline:string;notes:string}>>({});
   const [saved,setSaved]=useState<Saved[]>([]);
   const [applications,setApplications]=useState<Application[]>([]);
   const [alerts,setAlerts]=useState<Alert[]>([]);
@@ -84,6 +87,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
   const [preferredDegrees,setPreferredDegrees]=useState<string[]>([]);
   const [preferredFunding,setPreferredFunding]=useState<string[]>([]);
   const [workStudyPreferences,setWorkStudyPreferences]=useState<string[]>([]);
+  const [careerGoals,setCareerGoals]=useState("");
 
   const request=useCallback(async(path:string,options:RequestInit={})=>{
     if(!api)throw new Error("RAHGO API is not configured.");
@@ -111,6 +115,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
       setPreferredDegrees(Array.isArray(preferences.degree_levels)?preferences.degree_levels:[]);
       setPreferredFunding(Array.isArray(preferences.funding_types)?preferences.funding_types:[]);
       setWorkStudyPreferences(Array.isArray(preferences.work_study_preferences)?preferences.work_study_preferences:[]);
+      setCareerGoals(typeof preferences.career_goals==="string"?preferences.career_goals:"");
     }catch(e){
       const message=e instanceof Error?e.message:"Could not load your account.";
       if(message.toLowerCase().includes("authentication")||message.includes("401"))router.replace("/login");
@@ -122,7 +127,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
     setBusy(true);setError("");
     try{
       if(selected==="Recommendations"){const v=await request("/api/v1/opportunities?page=1&page_size=50&open_now=true");setRecommendedResults(v.items||[]);}
-      if(selected==="Explore"){const params=new URLSearchParams({page:"1",page_size:"30",open_now:"true"});if(exploreFilters?.q.trim())params.set("q",exploreFilters.q.trim());if(exploreFilters?.kind&&exploreFilters.kind!=="all")params.set("kind",exploreFilters.kind);const v=await request("/api/v1/opportunities?"+params.toString());setExploreResults(v.items||[]);setExploreTotal(Number(v.total||0));}
+      if(selected==="Explore"){const params=new URLSearchParams({page:String(explorePage),page_size:"30",open_now:"true"});if(exploreFilters?.q.trim())params.set("q",exploreFilters.q.trim());if(exploreFilters?.kind&&exploreFilters.kind!=="all")params.set("kind",exploreFilters.kind);const v=await request("/api/v1/opportunities?"+params.toString());setExploreResults(v.items||[]);setExploreTotal(Number(v.total||0));}
       if(selected==="Education"){const [e,d]=await Promise.all([request("/api/v1/users/me/education"),request("/api/v1/documents")]);setEducationRecords(e.items||[]);setDocuments(d.items||[]);}
       if(selected==="Saved"){const v=await request("/api/v1/users/me/saved");setSaved(v.items||[]);}
       if(selected==="Applications"||selected==="Calendar"){
@@ -147,7 +152,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
       if(selected==="Notifications"){const v=await request("/api/v1/notifications");setNotifications(v.items||[]);}
     }catch(e){setError(e instanceof Error?e.message:"Could not load dashboard data.");}
     finally{setBusy(false);}
-  },[request]);
+  },[request,explorePage]);
 
   useEffect(()=>{void load();},[load]);
   useEffect(()=>{try{const saved=window.localStorage.getItem("rahgo-site-preferences");if(saved){const parsed=JSON.parse(saved);setSitePreferences(current=>({...current,...parsed}));document.documentElement.dataset.rahgoReducedMotion=String(Boolean(parsed.reduceMotion));}}catch{/* Keep safe defaults when browser storage is unavailable. */}},[]);
@@ -160,6 +165,15 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
     finally{setBusy(false);}
   };
 
+  const updateApplicationDetails=async(id:string)=>{
+    const values=applicationEdits[id];if(!values)return;
+    setBusy(true);setError("");setNotice("");
+    try{
+      await request("/api/v1/applications/"+id,{method:"PATCH",body:JSON.stringify({personal_deadline:values.deadline?new Date(values.deadline).toISOString():null,notes:values.notes.trim()||null})});
+      setNotice("Application deadline and notes saved.");await loadTab("Applications");await load();
+    }catch(e){setError(e instanceof Error?e.message:"Could not save application details.");}
+    finally{setBusy(false);}
+  };
   const changeStatus=async(id:string,status:string)=>{
     setBusy(true);setError("");setNotice("");
     try{await request("/api/v1/applications/"+id,{method:"PATCH",body:JSON.stringify({status})});setNotice("Application status updated.");await loadTab("Applications");await load();}
@@ -271,7 +285,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
       phone_number:phoneNumber.trim()||null,
       skills:Array.from(new Set(skills.map(v=>v.trim()).filter(Boolean))),
       preferred_countries:preferredCountries,
-      discovery_preferences:{...(profile?.discovery_preferences||{}),opportunity_categories:preferredCategories,degree_levels:preferredDegrees,funding_types:preferredFunding,work_study_preferences:workStudyPreferences},
+      discovery_preferences:{...(profile?.discovery_preferences||{}),opportunity_categories:preferredCategories,degree_levels:preferredDegrees,funding_types:preferredFunding,work_study_preferences:workStudyPreferences,career_goals:careerGoals.trim()},
     };
     try{await request("/api/v1/users/me/profile",{method:"PATCH",body:JSON.stringify(payload)});setNotice("Profile saved.");await loadTab("Profile");}
     catch(e){setError(e instanceof Error?e.message:"Could not save profile.");}
@@ -413,11 +427,12 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
       </section>}
     {tab==="Explore"&&<section className="rahgo-user-data-card rahgo-dashboard-explore">
       <div className="rahgo-user-section-heading"><Compass size={19}/><div><h2>Explore opportunities</h2><p>Search verified public opportunities without leaving your student workspace. Select a listing to review its details and application source.</p></div></div>
-      <p className="rahgo-dashboard-explore-count">Showing {exploreResults.length} of {exploreTotal} currently open, verified opportunities</p>
-      <form className="rahgo-dashboard-explore-search" onSubmit={event=>{event.preventDefault();setSelectedOpportunity(null);void loadTab("Explore",{q:exploreQuery,kind:exploreKind});}}>
+      <p className="rahgo-dashboard-explore-count">Showing {exploreResults.length} of {exploreTotal} currently open, verified opportunities · Page {explorePage} of {Math.max(1,Math.ceil(exploreTotal/30))}</p>
+      <form className="rahgo-dashboard-explore-search" onSubmit={event=>{event.preventDefault();setSelectedOpportunity(null);setExplorePage(1);void loadTab("Explore",{q:exploreQuery,kind:exploreKind});}}>
         <input value={exploreQuery} onChange={e=>setExploreQuery(e.target.value)} placeholder="Search jobs, internships, scholarships…" aria-label="Search opportunities"/>
         <select value={exploreKind} onChange={e=>setExploreKind(e.target.value)} aria-label="Opportunity category"><option value="all">All categories</option><option value="job">Jobs</option><option value="internship">Internships</option><option value="scholarship">Scholarships</option><option value="fellowship">Fellowships</option><option value="grant">Grants</option><option value="research">Research</option><option value="admission">Admissions</option></select>
         <button type="submit" disabled={busy}><Search size={15}/> Search</button>
+        <label className="rahgo-explore-sort">Sort results<select value={exploreSort} onChange={e=>setExploreSort(e.target.value as typeof exploreSort)}><option value="deadline_soon">Deadline: soonest</option><option value="deadline_late">Deadline: latest</option><option value="title">Title: A–Z</option></select></label>
       </form>
       {selectedOpportunity?<div className="rahgo-dashboard-opportunity-detail">
         <button type="button" className="rahgo-dashboard-back" onClick={()=>setSelectedOpportunity(null)}>← Back to results</button>
@@ -433,13 +448,13 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
           <a href={selectedOpportunity.official_url} target="_blank" rel="noopener noreferrer">Apply on official site <ArrowUpRight size={15}/></a>
         </div>
         <small>RAHGO keeps your application records and profile here. The official provider receives applications on its own website; RAHGO cannot submit an external provider form on your behalf.</small>
-      </div>:busy?<p>Loading opportunities…</p>:exploreResults.length===0?<p>No verified opportunities match this search yet. Try another keyword or category.</p>:<div className="rahgo-dashboard-opportunity-list">{exploreResults.map(opportunity=><article className="rahgo-dashboard-opportunity-card" key={opportunity.id}>
+      </div>:busy?<p>Loading opportunities…</p>:exploreResults.length===0?<p>No verified opportunities match this search yet. Try another keyword or category.</p>:<><div className="rahgo-dashboard-opportunity-list">{[...exploreResults].sort((a,b)=>exploreSort==="title"?a.title.localeCompare(b.title):exploreSort==="deadline_late"?(b.deadline?new Date(b.deadline).getTime():0)-(a.deadline?new Date(a.deadline).getTime():0):(a.deadline?new Date(a.deadline).getTime():Number.MAX_SAFE_INTEGER)-(b.deadline?new Date(b.deadline).getTime():Number.MAX_SAFE_INTEGER)).map(opportunity=><article className="rahgo-dashboard-opportunity-card" key={opportunity.id}>
         <div><span className="rahgo-dashboard-kind">{statusLabel(opportunity.kind)}</span><h3>{opportunity.title}</h3><p>{opportunity.provider_name||"Provider not specified"} · {opportunity.country_code||"Location not specified"}</p><small>Deadline: {deadline(opportunity.deadline)}</small></div>
         <button type="button" onClick={()=>setSelectedOpportunity(opportunity)}>View opportunity <ChevronRight size={14}/></button>
-      </article>)}</div>}
+      </article>)}</div><div className="rahgo-explore-pagination"><button type="button" disabled={busy||explorePage<=1} onClick={()=>setExplorePage(page=>Math.max(1,page-1))}>Previous</button><span>Page {explorePage} of {Math.max(1,Math.ceil(exploreTotal/30))}</span><button type="button" disabled={busy||explorePage>=Math.ceil(exploreTotal/30)} onClick={()=>setExplorePage(page=>page+1)}>Next</button></div></>}
     </section>}
     {tab==="Saved"&&<section className="rahgo-user-data-card"><h2>Saved opportunities</h2>{busy?<p>Loading…</p>:saved.length===0?<p>No saved opportunities yet. Browse published listings and save ones you may apply for.</p>:saved.map(item=><article className="rahgo-user-item" key={item.opportunity.id}><div><strong>{item.opportunity.title}</strong><small>{item.opportunity.kind} · {item.opportunity.country_code||"Country not specified"} · Deadline: {deadline(item.opportunity.deadline)}</small><Link href={"/opportunity/"+item.opportunity.slug}>View opportunity</Link></div><button onClick={()=>void removeSaved(item.opportunity.id)} disabled={busy}>Remove saved</button></article>)}</section>}
-    {tab==="Applications"&&<section className="rahgo-user-data-card"><div className="rahgo-user-section-heading"><CalendarClock size={18}/><div><h2>Application tracker and reminders</h2><p>Track your own progress and schedule reminders. Statuses are self-reported by you; RAHGO does not receive live acceptance, rejection or review updates from universities or employers.</p></div></div>{busy?<p>Loading…</p>:applications.length===0?<p>You have no application records yet. Open a saved listing and add it to your tracker.</p>:applications.map(item=><article className="rahgo-user-item rahgo-application-item" key={item.id}><div><strong>{item.opportunity.title}</strong><small>{item.opportunity.kind} · Personal deadline: {deadline(item.personal_deadline)}</small><Link href={"/opportunity/"+item.opportunity.slug}>Open listing</Link>{item.notes&&<small>{item.notes}</small>}<div className="rahgo-reminder-list">{reminders.filter(reminder=>reminder.application_id===item.id).map(reminder=><div className="rahgo-reminder-row" key={reminder.id}><span><CalendarClock size={12}/>{new Date(reminder.remind_at).toLocaleString()} · {reminder.message}{reminder.sent_at?" · Sent":""}</span>{!reminder.sent_at&&<button type="button" onClick={()=>void deleteReminder(reminder)} disabled={busy}>Remove</button>}</div>)}</div><div className="rahgo-reminder-form"><label>Reminder time<input type="datetime-local" value={reminderInputs[item.id]?.at||""} onChange={e=>setReminderInput(item.id,"at",e.target.value)} disabled={busy}/></label><label>Reminder message<input value={reminderInputs[item.id]?.message||""} onChange={e=>setReminderInput(item.id,"message",e.target.value)} placeholder="e.g. Finish motivation letter" maxLength={240} disabled={busy}/></label><button type="button" onClick={()=>void createReminder(item.id)} disabled={busy}>Schedule reminder</button></div></div><label>Your status<select value={item.status} onChange={e=>void changeStatus(item.id,e.target.value)} disabled={busy}>{statuses.map(v=><option key={v} value={v}>{statusLabel(v)}</option>)}</select></label></article>)}</section>}
+    {tab==="Applications"&&<section className="rahgo-user-data-card"><div className="rahgo-user-section-heading"><CalendarClock size={18}/><div><h2>Application tracker and reminders</h2><p>Track your own progress and schedule reminders. Statuses are self-reported by you; RAHGO does not receive live acceptance, rejection or review updates from universities or employers.</p></div></div>{busy?<p>Loading…</p>:applications.length===0?<p>You have no application records yet. Open a saved listing and add it to your tracker.</p>:applications.map(item=><article className="rahgo-user-item rahgo-application-item" key={item.id}><div><strong>{item.opportunity.title}</strong><small>{item.opportunity.kind} · Personal deadline: {deadline(item.personal_deadline)}</small><Link href={"/opportunity/"+item.opportunity.slug}>Open listing</Link><a href={item.opportunity.official_url} target="_blank" rel="noopener noreferrer">Official provider application page <ArrowUpRight size={12}/></a>{item.notes&&<small>{item.notes}</small>}<div className="rahgo-reminder-list">{reminders.filter(reminder=>reminder.application_id===item.id).map(reminder=><div className="rahgo-reminder-row" key={reminder.id}><span><CalendarClock size={12}/>{new Date(reminder.remind_at).toLocaleString()} · {reminder.message}{reminder.sent_at?" · Sent":""}</span>{!reminder.sent_at&&<button type="button" onClick={()=>void deleteReminder(reminder)} disabled={busy}>Remove</button>}</div>)}</div><div className="rahgo-application-edit-form"><label>Personal deadline<input type="datetime-local" value={applicationEdits[item.id]?.deadline??(item.personal_deadline?new Date(item.personal_deadline).toISOString().slice(0,16):"")} onChange={e=>setApplicationEdits(current=>({...current,[item.id]:{deadline:e.target.value,notes:current[item.id]?.notes??item.notes??""}}))} disabled={busy}/></label><label>Application notes<textarea rows={2} maxLength={5000} value={applicationEdits[item.id]?.notes??item.notes??""} onChange={e=>setApplicationEdits(current=>({...current,[item.id]:{deadline:current[item.id]?.deadline??(item.personal_deadline?new Date(item.personal_deadline).toISOString().slice(0,16):""),notes:e.target.value}}))} disabled={busy}/></label><button type="button" onClick={()=>void updateApplicationDetails(item.id)} disabled={busy}>Save application details</button></div><div className="rahgo-reminder-form"><label>Reminder time<input type="datetime-local" value={reminderInputs[item.id]?.at||""} onChange={e=>setReminderInput(item.id,"at",e.target.value)} disabled={busy}/></label><label>Reminder message<input value={reminderInputs[item.id]?.message||""} onChange={e=>setReminderInput(item.id,"message",e.target.value)} placeholder="e.g. Finish motivation letter" maxLength={240} disabled={busy}/></label><button type="button" onClick={()=>void createReminder(item.id)} disabled={busy}>Schedule reminder</button></div></div><label>Student-updated status<select value={item.status} onChange={e=>void changeStatus(item.id,e.target.value)} disabled={busy}>{statuses.map(v=><option key={v} value={v}>{statusLabel(v)}</option>)}</select><small>This is your own tracking status, not a provider-confirmed result.</small></label></article>)}</section>}
     {tab==="Education"&&<section className="rahgo-user-data-card rahgo-education-workspace">
       <div className="rahgo-user-section-heading"><GraduationCap size={20}/><div><h2>My Education</h2><p>Manage your academic qualifications and build your education profile for global opportunities.</p></div></div>
       <div className="rahgo-education-summary"><div><span>EDUCATION PROFILE</span><strong>{educationRecords.length} qualification{educationRecords.length===1?"":"s"} added</strong><small>Up to 30 records · Private by default</small></div><div><span>PROFILE COMPLETION</span><strong>{educationProgress}%</strong><div className="rahgo-education-progress"><i style={{width:educationProgress+"%"}}/></div></div></div>
@@ -503,6 +518,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
         </div>
         <div className="rahgo-profile-section"><div><h3>Opportunity preferences</h3><p>Choose countries where you would like to study or work. You can change these any time.</p></div>
           <div className="rahgo-country-picker"><input type="search" value={countrySearch} onChange={e=>setCountrySearch(e.target.value)} placeholder="Search countries…"/><div className="rahgo-country-selected">{preferredCountries.map(code=>{const found=studyDestinations.find(c=>c.code===code);return found?<span key={code}>{found.name}<button type="button" aria-label={"Remove "+found.name} onClick={()=>setPreferredCountries(rows=>rows.filter(v=>v!==code))}>×</button></span>:null;})}</div><div className="rahgo-country-results">{studyDestinations.filter(c=>c.name.toLowerCase().includes(countrySearch.toLowerCase())&&!preferredCountries.includes(c.code)).slice(0,8).map(c=><button type="button" key={c.code} onClick={()=>{setPreferredCountries(rows=>[...rows,c.code]);setCountrySearch("");}}>{c.name}<span>+</span></button>)}</div></div>
+          <label className="rahgo-career-goals-field">Career goals (optional)<textarea value={careerGoals} onChange={e=>setCareerGoals(e.target.value)} rows={3} maxLength={2000} placeholder="Describe your study or career goals, target roles, or areas you want to develop."/></label>
           <div className="rahgo-preference-groups">
             <fieldset><legend>Opportunity categories</legend><div>{[["scholarship","Scholarships"],["job","Jobs"],["internship","Internships"],["fellowship","Fellowships"],["grant","Grants"],["research","Research"],["course","Courses"],["competition","Competitions"]].map(([value,label])=><label key={value}><input type="checkbox" checked={preferredCategories.includes(value)} onChange={e=>setPreferredCategories(rows=>e.target.checked?[...rows,value]:rows.filter(v=>v!==value))}/>{label}</label>)}</div></fieldset>
             <fieldset><legend>Degree levels</legend><div>{[["undergraduate","Undergraduate"],["masters","Master's"],["doctoral","Doctoral / PhD"],["postdoctoral","Postdoctoral"],["diploma","Diploma / Certificate"]].map(([value,label])=><label key={value}><input type="checkbox" checked={preferredDegrees.includes(value)} onChange={e=>setPreferredDegrees(rows=>e.target.checked?[...rows,value]:rows.filter(v=>v!==value))}/>{label}</label>)}</div></fieldset>
