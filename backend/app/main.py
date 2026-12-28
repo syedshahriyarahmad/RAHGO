@@ -3,9 +3,6 @@ from __future__ import annotations
 
 import os
 
-import clamd
-import redis
-from celery import Celery
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -25,6 +22,7 @@ from .device_api import router as device_router
 from .platform_api import router as platform_router
 from .database import get_engine
 from .models import Base
+from .integrations.document_readiness import document_pipeline_readiness
 
 app = FastAPI(
     title="RAHGO API",
@@ -113,58 +111,7 @@ def health() -> dict[str, object]:
         and os.getenv("SMTP_PASSWORD", "")
         and os.getenv("RAHGO_PUBLIC_APP_URL", "").strip().startswith("https://")
     )
-    document_storage_configured = all(
-        os.getenv(name, "").strip()
-        for name in ("S3_ENDPOINT_URL", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "S3_DOCUMENTS_BUCKET")
-    )
-    # Readiness means the dependency answers a live probe, not merely that an
-    # environment variable exists. These checks fail closed and use short timeouts.
-    clamd_host = os.getenv("CLAMD_HOST", "").strip()
-    document_scanning_configured = False
-    if clamd_host:
-        try:
-            scanner = clamd.ClamdNetworkSocket(
-                host=clamd_host,
-                port=int(os.getenv("CLAMD_PORT", "3310")),
-                timeout=2,
-            )
-            document_scanning_configured = scanner.ping() == "PONG"
-        except Exception:
-            document_scanning_configured = False
-
-    redis_url = os.getenv("REDIS_URL", "").strip()
-    redis_broker_configured = False
-    if redis_url:
-        try:
-            broker = redis.Redis.from_url(
-                redis_url, socket_connect_timeout=1.5, socket_timeout=1.5,
-                health_check_interval=0,
-            )
-            redis_broker_configured = bool(broker.ping())
-            broker.close()
-        except Exception:
-            redis_broker_configured = False
-
-    background_worker_connected = False
-    if redis_broker_configured:
-        try:
-            worker_app = Celery("rahgo-health-probe", broker=redis_url)
-            worker_app.conf.broker_connection_timeout = 1.5
-            worker_app.conf.broker_connection_retry_on_startup = False
-            worker_replies = worker_app.control.inspect(timeout=1.5).ping() or {}
-            background_worker_connected = bool(worker_replies)
-        except Exception:
-            background_worker_connected = False
-
-    background_processing_configured = (
-        redis_broker_configured and background_worker_connected
-    )
-    document_uploads_enabled = (
-        os.getenv("RAHGO_DOCUMENT_UPLOADS_ENABLED", "false").lower() == "true"
-        and document_storage_configured
-        and document_scanning_configured
-        and background_processing_configured
-    )
+    document_readiness = document_pipeline_readiness()
     search_index_configured = bool(
         os.getenv("MEILI_HOST", "").strip() and os.getenv("MEILI_MASTER_KEY", "").strip()
     )
@@ -202,12 +149,12 @@ def health() -> dict[str, object]:
         "admin_bootstrap_configured": bootstrap_configured,
         "feature_readiness": {
             "email_delivery_configured": email_delivery_configured,
-            "document_storage_configured": document_storage_configured,
-            "document_scanning_configured": document_scanning_configured,
-            "redis_broker_configured": redis_broker_configured,
-            "background_worker_connected": background_worker_connected,
-            "background_processing_configured": background_processing_configured,
-            "document_uploads_enabled": document_uploads_enabled,
+            "document_readiness["document_storage_configured"]": document_readiness["document_storage_configured"],
+            "document_readiness["document_scanning_configured"]": document_readiness["document_scanning_configured"],
+            "document_readiness["redis_broker_configured"]": document_readiness["redis_broker_configured"],
+            "document_readiness["background_worker_connected"]": document_readiness["background_worker_connected"],
+            "document_readiness["background_processing_configured"]": document_readiness["background_processing_configured"],
+            "document_readiness["document_uploads_enabled"]": document_readiness["document_uploads_enabled"],
             "search_index_configured": search_index_configured,
             "openai_api_configured": openai_api_configured,
             "openai_assistant_enabled": openai_assistant_enabled,
