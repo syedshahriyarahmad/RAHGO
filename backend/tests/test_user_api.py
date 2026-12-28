@@ -102,6 +102,7 @@ def test_application_tracker_requires_published_record_and_scopes_owner():
         assert created.status_code == 201
         application_id = created.json()["id"]
         assert created.json()["status"] == "planning_to_apply"
+        assert created.json()["status_source"] == "student_reported"
 
         # A different signed-in account cannot read or update this application.
         app.dependency_overrides[get_current_user] = lambda: other
