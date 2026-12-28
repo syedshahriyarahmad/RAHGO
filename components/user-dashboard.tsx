@@ -552,7 +552,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
       <div className="rahgo-user-document-upload">
         <p className="rahgo-document-upload-status">Secure uploads are temporarily unavailable while malware scanning is being configured. Your existing private documents remain available below.</p>
         <label>Document type<select value={documentType} onChange={e=>setDocumentType(e.target.value)} disabled={busy}><option value="cv">CV</option><option value="resume">Resume</option><option value="cover_letter">Cover letter</option><option value="motivation_letter">Motivation letter</option><option value="academic">Academic document</option><option value="certificate">Certificate</option><option value="other">Other</option></select></label>
-        <label className="rahgo-user-document-file">Upload temporarily unavailable<input type="file" disabled accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/png,image/jpeg" onChange={uploadDocument} disabled={busy}/></label>
+        <label className="rahgo-user-document-file">Upload temporarily unavailable<input type="file" disabled accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/png,image/jpeg" onChange={uploadDocument}/></label>
         <small>File upload will be enabled after malware scanning and background processing are configured.</small>
       </div>
       {busy&&<p>Processing your request…</p>}
