@@ -13,7 +13,7 @@ import { BrandMark } from "@/components/brand-mark";
 type Me={id:string;full_name:string;email:string;country_code?:string|null;preferred_language:string};
 type DashboardNavItem={label:string;icon:LucideIcon;tab?: "Overview"|"Explore"|"Recommendations"|"Saved"|"Applications"|"Documents"|"Profile"|"Education"|"Alerts"|"Notifications"|"Calendar"|"Career Services"|"Billing"|"Help"|"Settings";href?:string};
 type Overview={saved_opportunities:number;applications:number;reminders:number;active_alerts:number;upcoming_deadlines:number};
-type Opportunity={id:string;title:string;slug:string;kind:string;provider_name?:string|null;country_code?:string|null;deadline?:string|null;description?:string|null;eligibility_summary?:string|null;official_url:string;verification_status?:string};
+type Opportunity={id:string;title:string;slug:string;kind:string;provider_name?:string|null;country_code?:string|null;deadline?:string|null;description?:string|null;eligibility_summary?:string|null;required_documents?:string[]|null;official_url:string;application_url?:string|null;original_source_url?:string|null;last_checked_at?:string|null;last_verified_at?:string|null;verification_status?:string};
 type Saved={saved_at:string;opportunity:Opportunity};
 type Application={id:string;opportunity_id:string;status:string;status_source?:"student_reported";personal_deadline?:string|null;applied_at?:string|null;notes?:string|null;opportunity:Opportunity};
 type Alert={id:string;query_payload:Record<string,unknown>;frequency:string;is_active:boolean;created_at:string};
@@ -127,7 +127,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
     setBusy(true);setError("");
     try{
       if(selected==="Recommendations"){const v=await request("/api/v1/opportunities?page=1&page_size=50&open_now=true");setRecommendedResults(v.items||[]);}
-      if(selected==="Explore"){const params=new URLSearchParams({page:String(explorePage),page_size:"30",open_now:"true"});if(exploreFilters?.q.trim())params.set("q",exploreFilters.q.trim());if(exploreFilters?.kind&&exploreFilters.kind!=="all")params.set("kind",exploreFilters.kind);const v=await request("/api/v1/opportunities?"+params.toString());setExploreResults(v.items||[]);setExploreTotal(Number(v.total||0));}
+      if(selected==="Explore"){const params=new URLSearchParams({page:String(explorePage),page_size:"30",open_now:"true"});const query=exploreFilters?.q??exploreQuery;const kind=exploreFilters?.kind??exploreKind;if(query.trim())params.set("q",query.trim());if(kind&&kind!=="all")params.set("kind",kind);const v=await request("/api/v1/opportunities?"+params.toString());setExploreResults(v.items||[]);setExploreTotal(Number(v.total||0));}
       if(selected==="Education"){const [e,d]=await Promise.all([request("/api/v1/users/me/education"),request("/api/v1/documents")]);setEducationRecords(e.items||[]);setDocuments(d.items||[]);}
       if(selected==="Saved"){const v=await request("/api/v1/users/me/saved");setSaved(v.items||[]);}
       if(selected==="Applications"||selected==="Calendar"){
@@ -145,6 +145,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
           setPreferredDegrees(Array.isArray(preferences.degree_levels)?preferences.degree_levels as string[]:[]);
           setPreferredFunding(Array.isArray(preferences.funding_types)?preferences.funding_types as string[]:[]);
           setWorkStudyPreferences(Array.isArray(preferences.work_study_preferences)?preferences.work_study_preferences as string[]:[]);
+          setCareerGoals(typeof preferences.career_goals==="string"?preferences.career_goals:"");
         }
       }
       if(selected==="Alerts"){const v=await request("/api/v1/users/me/alerts");setAlerts(v.items||[]);}
@@ -443,13 +444,16 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
         {selectedOpportunity.eligibility_summary&&<div><strong>Eligibility</strong><p>{selectedOpportunity.eligibility_summary}</p></div>}
         <p><strong>Deadline:</strong> {deadline(selectedOpportunity.deadline)}</p>
         <p><strong>Verification:</strong> {selectedOpportunity.verification_status||"Status not provided"}</p>
+        <p><strong>Last verified:</strong> {selectedOpportunity.last_verified_at?deadline(selectedOpportunity.last_verified_at):"Not stated"}</p>
+        {selectedOpportunity.required_documents?.length?<div><strong>Provider-stated required documents</strong><ul>{selectedOpportunity.required_documents.map((document,index)=><li key={index}>{document}</li>)}</ul></div>:<p><strong>Required documents:</strong> Not stated by the provider. Check the official listing.</p>}
+        {selectedOpportunity.original_source_url&&<p><a href={selectedOpportunity.original_source_url} target="_blank" rel="noopener noreferrer">View original source</a></p>}
         <div className="rahgo-dashboard-apply-actions">
           <button type="button" onClick={()=>void trackOpportunity(selectedOpportunity)} disabled={busy}><Bookmark size={15}/> Add to My Applications</button>
-          <a href={selectedOpportunity.official_url} target="_blank" rel="noopener noreferrer">Apply on official site <ArrowUpRight size={15}/></a>
+          <a href={selectedOpportunity.application_url||selectedOpportunity.official_url} target="_blank" rel="noopener noreferrer">Apply on official site <ArrowUpRight size={15}/></a>
         </div>
         <small>RAHGO keeps your application records and profile here. The official provider receives applications on its own website; RAHGO cannot submit an external provider form on your behalf.</small>
       </div>:busy?<p>Loading opportunities…</p>:exploreResults.length===0?<p>No verified opportunities match this search yet. Try another keyword or category.</p>:<><div className="rahgo-dashboard-opportunity-list">{[...exploreResults].sort((a,b)=>exploreSort==="title"?a.title.localeCompare(b.title):exploreSort==="deadline_late"?(b.deadline?new Date(b.deadline).getTime():0)-(a.deadline?new Date(a.deadline).getTime():0):(a.deadline?new Date(a.deadline).getTime():Number.MAX_SAFE_INTEGER)-(b.deadline?new Date(b.deadline).getTime():Number.MAX_SAFE_INTEGER)).map(opportunity=><article className="rahgo-dashboard-opportunity-card" key={opportunity.id}>
-        <div><span className="rahgo-dashboard-kind">{statusLabel(opportunity.kind)}</span><h3>{opportunity.title}</h3><p>{opportunity.provider_name||"Provider not specified"} · {opportunity.country_code||"Location not specified"}</p><small>Deadline: {deadline(opportunity.deadline)}</small></div>
+        <div><span className="rahgo-dashboard-kind">{statusLabel(opportunity.kind)}</span><h3>{opportunity.title}</h3><p>{opportunity.provider_name||"Provider not specified"} · {opportunity.country_code||"Location not specified"}</p><small>Deadline: {deadline(opportunity.deadline)}</small><small>Last verified: {opportunity.last_verified_at?deadline(opportunity.last_verified_at):"Not stated"}</small></div>
         <button type="button" onClick={()=>setSelectedOpportunity(opportunity)}>View opportunity <ChevronRight size={14}/></button>
       </article>)}</div><div className="rahgo-explore-pagination"><button type="button" disabled={busy||explorePage<=1} onClick={()=>setExplorePage(page=>Math.max(1,page-1))}>Previous</button><span>Page {explorePage} of {Math.max(1,Math.ceil(exploreTotal/30))}</span><button type="button" disabled={busy||explorePage>=Math.ceil(exploreTotal/30)} onClick={()=>setExplorePage(page=>page+1)}>Next</button></div></>}
     </section>}
@@ -545,7 +549,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
 
     {tab==="Recommendations"&&<section className="rahgo-user-data-card rahgo-dashboard-explore">
       <div className="rahgo-user-section-heading"><Sparkles size={19}/><div><h2>Recommended for me</h2><p>These are preference-based matches from the published catalogue, ranked using your saved country, skills and study field. They are not AI-generated decisions or provider-confirmed eligibility results.</p></div></div>
-      {busy?<p>Finding published opportunities…</p>:recommendedMatches.length===0?<div className="rahgo-dashboard-empty"><p>No open verified opportunities are available to recommend right now.</p><button type="button" onClick={()=>setTab("Explore")}>Search all opportunities</button></div>:<div className="rahgo-dashboard-opportunity-list">{recommendedMatches.slice(0,30).map(opportunity=><article className="rahgo-dashboard-opportunity-card" key={opportunity.id}><div><span className="rahgo-dashboard-kind">{statusLabel(opportunity.kind)}</span><h3>{opportunity.title}</h3><p>{opportunity.provider_name||"Provider not specified"} · {opportunity.country_code||"Location not specified"}</p><small>Deadline: {deadline(opportunity.deadline)}</small></div><button type="button" onClick={()=>{setSelectedOpportunity(opportunity);setTab("Explore");}}>View in Explore <ChevronRight size={14}/></button></article>)}</div>}
+      {busy?<p>Finding published opportunities…</p>:recommendedMatches.length===0?<div className="rahgo-dashboard-empty"><p>No open verified opportunities are available to recommend right now.</p><button type="button" onClick={()=>setTab("Explore")}>Search all opportunities</button></div>:<div className="rahgo-dashboard-opportunity-list">{recommendedMatches.slice(0,30).map(opportunity=><article className="rahgo-dashboard-opportunity-card" key={opportunity.id}><div><span className="rahgo-dashboard-kind">{statusLabel(opportunity.kind)}</span><h3>{opportunity.title}</h3><p>{opportunity.provider_name||"Provider not specified"} · {opportunity.country_code||"Location not specified"}</p><small>Deadline: {deadline(opportunity.deadline)}</small><small>Last verified: {opportunity.last_verified_at?deadline(opportunity.last_verified_at):"Not stated"}</small></div><button type="button" onClick={()=>{setSelectedOpportunity(opportunity);setTab("Explore");}}>View in Explore <ChevronRight size={14}/></button></article>)}</div>}
     </section>}
 
     {tab==="Career Services"&&<section className="rahgo-user-data-card rahgo-career-workspace">
