@@ -462,6 +462,7 @@ class EducationRecord(TimestampMixin, Base):
     degree_title: Mapped[str] = mapped_column(String(180), nullable=False)
     field_of_study: Mapped[str | None] = mapped_column(String(180))
     specialization: Mapped[str | None] = mapped_column(String(180))
+    subjects: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     institution_name: Mapped[str] = mapped_column(String(240), nullable=False)
     country_code: Mapped[str | None] = mapped_column(ForeignKey("countries.country_code"))
     city: Mapped[str | None] = mapped_column(String(140))
