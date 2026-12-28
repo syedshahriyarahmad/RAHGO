@@ -119,9 +119,12 @@ def health() -> dict[str, object]:
         os.getenv("RAHGO_DOCUMENT_UPLOADS_ENABLED", "false").lower() == "true"
         and document_scanning_configured and redis_broker_configured
     )
-    search_index_configured = bool(
+    meilisearch_configured = bool(
         os.getenv("MEILI_HOST", "").strip() and os.getenv("MEILI_MASTER_KEY", "").strip()
     )
+    # Public opportunity discovery is served from PostgreSQL today. Meilisearch
+    # is an optional accelerator, not a prerequisite for search availability.
+    search_index_configured = schema_ready or meilisearch_configured
     openai_api_configured = bool(os.getenv("OPENAI_API_KEY", "").strip())
     openai_assistant_enabled = (
         openai_api_configured and os.getenv("RAHGO_AI_EXECUTION_ENABLED", "false").lower() == "true"

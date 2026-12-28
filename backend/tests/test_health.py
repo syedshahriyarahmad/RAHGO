@@ -85,6 +85,7 @@ def test_health_reports_ready_database_and_complete_schema(monkeypatch):
     assert body["missing_table_count"] == 0
     assert body["admin_security_configured"] is True
     assert body["admin_totp_encryption_key_valid"] is True
+    assert body["feature_readiness"]["search_index_configured"] is True
 
 
 def test_health_reports_missing_application_tables_as_degraded(monkeypatch):
