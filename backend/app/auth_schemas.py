@@ -21,7 +21,8 @@ class RegisterRequest(BaseModel):
 
 
 class VerifyEmailRequest(BaseModel):
-    token: str = Field(min_length=20, max_length=256)
+    email: EmailStr
+    code: str = Field(pattern=r"^[0-9]{6}$")
 
 
 class LoginRequest(BaseModel):

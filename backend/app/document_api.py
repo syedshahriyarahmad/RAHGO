@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from .auth_api import get_current_user
 from .database import get_db
-from .models import Application, ApplicationDocument, User
+from .models import Application, ApplicationDocument, EducationRecord, User
 from .storage import (
     StorageNotConfigured, StorageOperationError, delete_object, head_object,
     presign_download, presign_upload, read_object,
@@ -46,6 +46,7 @@ def _serialize(row: ApplicationDocument) -> dict:
     return {
         "id": str(row.id),
         "application_id": str(row.application_id) if row.application_id else None,
+        "education_record_id": str(row.education_record_id) if row.education_record_id else None,
         "filename": row.original_filename,
         "mime_type": row.mime_type,
         "size_bytes": row.file_size_bytes,
@@ -80,6 +81,14 @@ def create_document_upload(
         raise HTTPException(status_code=415, detail="Allowed file types are PDF, DOCX, TXT, PNG and JPEG. The extension and MIME type must match.")
     if payload.file_size_bytes > MAX_DOCUMENT_SIZE:
         raise HTTPException(status_code=413, detail="Documents must be 20 MB or smaller.")
+    if payload.application_id and payload.education_record_id:
+        raise HTTPException(status_code=422, detail="A document can be linked to an application or an education record, not both.")
+    if payload.education_record_id:
+        education = db.scalar(select(EducationRecord).where(EducationRecord.id == payload.education_record_id, EducationRecord.user_id == user.id))
+        if education is None:
+            raise HTTPException(status_code=404, detail="Education record not found.")
+        if payload.document_type not in {"academic", "certificate", "academic_certificate", "academic_transcript", "enrollment_letter", "academic_other"}:
+            raise HTTPException(status_code=422, detail="Choose an academic document type for an education attachment.")
     if payload.application_id:
         application = db.scalar(select(Application).where(
             Application.id == payload.application_id,
@@ -93,6 +102,7 @@ def create_document_upload(
         id=document_id,
         user_id=user.id,
         application_id=payload.application_id,
+        education_record_id=payload.education_record_id,
         original_filename=filename,
         object_key=object_key,
         mime_type=payload.mime_type,

@@ -175,7 +175,9 @@ class Opportunity(TimestampMixin, Base):
     university_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("universities.id", ondelete="SET NULL"))
     country_code: Mapped[str | None] = mapped_column(ForeignKey("countries.country_code"))
     city: Mapped[str | None] = mapped_column(String(140))
+    location_text: Mapped[str | None] = mapped_column(Text)
     description: Mapped[str | None] = mapped_column(Text)
+    eligibility_summary: Mapped[str | None] = mapped_column(Text)
     degree_level: Mapped[str | None] = mapped_column(String(90))
     field_of_study: Mapped[list[str] | None] = mapped_column(JSON)
     eligible_nationalities: Mapped[list[str] | None] = mapped_column(JSON)
@@ -398,6 +400,7 @@ class ApplicationDocument(TimestampMixin, Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     application_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"))
+    education_record_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("education_records.id", ondelete="SET NULL"), index=True)
     original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
     object_key: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
     mime_type: Mapped[str] = mapped_column(String(120), nullable=False)
@@ -445,6 +448,40 @@ class UserProfile(TimestampMixin, Base):
     languages: Mapped[list[str] | None] = mapped_column(JSON)
     preferred_countries: Mapped[list[str] | None] = mapped_column(JSON)
     discovery_preferences: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+
+
+class EducationRecord(TimestampMixin, Base):
+    __tablename__ = "education_records"
+    __table_args__ = (
+        Index("ix_education_user_chronology", "user_id", "start_year", "start_month"),
+        Index("ix_education_user_highest", "user_id", "is_highest"),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    education_level: Mapped[str] = mapped_column(String(50), nullable=False)
+    degree_title: Mapped[str] = mapped_column(String(180), nullable=False)
+    field_of_study: Mapped[str | None] = mapped_column(String(180))
+    specialization: Mapped[str | None] = mapped_column(String(180))
+    subjects: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    institution_name: Mapped[str] = mapped_column(String(240), nullable=False)
+    country_code: Mapped[str | None] = mapped_column(ForeignKey("countries.country_code"))
+    city: Mapped[str | None] = mapped_column(String(140))
+    institution_type: Mapped[str | None] = mapped_column(String(60))
+    study_mode: Mapped[str] = mapped_column(String(30), default="full_time", nullable=False)
+    start_month: Mapped[int | None] = mapped_column(Integer)
+    start_year: Mapped[int | None] = mapped_column(Integer)
+    end_month: Mapped[int | None] = mapped_column(Integer)
+    end_year: Mapped[int | None] = mapped_column(Integer)
+    currently_studying: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    result_status: Mapped[str] = mapped_column(String(30), default="in_progress", nullable=False)
+    grade_value: Mapped[str | None] = mapped_column(String(80))
+    grading_scale: Mapped[str | None] = mapped_column(String(80))
+    percentage: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
+    class_division: Mapped[str | None] = mapped_column(String(80))
+    verification_status: Mapped[str] = mapped_column(String(30), default="unverified", nullable=False)
+    notes: Mapped[str | None] = mapped_column(Text)
+    is_public: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    is_highest: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
 
 class UserSession(Base):

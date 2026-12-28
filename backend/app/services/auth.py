@@ -1,8 +1,9 @@
 """Secure public account operations for RAHGO.
 
-Passwords use Argon2id. Sessions and one-time links are random bearer secrets
-stored only as SHA-256 hashes. Account creation is pending until email is
-verified. SMTP and rate-limit secrets are mandatory for account operations.
+Passwords use Argon2id. Sessions and password-reset links are random bearer
+secrets stored only as SHA-256 hashes. Email verification uses short-lived,
+six-digit OTP codes stored as keyed hashes. Account creation remains pending
+until the email address is verified.
 """
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ import hmac
 import os
 import secrets
 import smtplib
+import uuid
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 from urllib.parse import quote
@@ -33,7 +35,7 @@ PASSWORD_HASHER = PasswordHasher(type=Type.ID)
 DUMMY_PASSWORD_HASH = PASSWORD_HASHER.hash("RahgoDummyHashForTimingOnly2026")
 SESSION_COOKIE = "rahgo_session"
 SESSION_TTL = timedelta(days=14)
-VERIFY_TTL = timedelta(hours=24)
+VERIFY_TTL = timedelta(minutes=10)
 RESET_TTL = timedelta(minutes=30)
 RATE_WINDOW = timedelta(minutes=15)
 RATE_LIMIT = 5
@@ -62,6 +64,16 @@ def normalize_email(email: str) -> str:
 
 def hash_secret(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def _verification_code_hash(user_id: UUID, verification_id: UUID, code: str) -> str:
+    # A six-digit OTP has low entropy; HMAC prevents offline guessing if the
+    # verification table is exposed without the server-only rate-limit secret.
+    # Binding the digest to the user and row ID also prevents cross-account and
+    # resend collisions in the table's unique token_hash column.
+    secret = _rate_secret()
+    message = f"rahgo-email-verification:{user_id}:{verification_id}:{code}"
+    return hmac.new(secret.encode("utf-8"), message.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
 def _rate_key(value: str, secret: str) -> str:
@@ -200,7 +212,7 @@ def register_user(
         db.commit()
         return
 
-    raw_token = secrets.token_urlsafe(32)
+    raw_code = f"{secrets.randbelow(1_000_000):06d}"
     user = User(
         full_name=full_name.strip(),
         email=normalized_email,
@@ -215,36 +227,65 @@ def register_user(
     )
     db.add(user)
     db.flush()
+    verification_id = uuid.uuid4()
     db.add(EmailVerificationToken(
+        id=verification_id,
         user_id=user.id,
-        token_hash=hash_secret(raw_token),
+        token_hash=_verification_code_hash(user.id, verification_id, raw_code),
         expires_at=now_utc() + VERIFY_TTL,
     ))
     _record_attempt(db, "register", ip_hash, subject_hash, True)
 
-    verification_url = f'{config["app_url"]}/verify-email?token={quote(raw_token)}'
     _send_email(
         normalized_email,
-        "Verify your RAHGO account",
-        "Welcome to RAHGO. Verify your email address using this one-time link:\n\n"
-        f"{verification_url}\n\nThis link expires in 24 hours. If you did not create this account, ignore this message.",
+        "Your RAHGO email verification code",
+        "Welcome to RAHGO. Enter this six-digit verification code on the RAHGO "
+        "registration page:\n\n"
+        f"{raw_code}\n\nThis code expires in 10 minutes. RAHGO staff will never "
+        "ask you to share it. If you did not create this account, ignore this message.",
     )
     db.commit()
 
 
-def verify_email(db: Session, *, token: str) -> None:
-    token_hash = hash_secret(token)
+def verify_email(db: Session, *, email: str, code: str, ip_address: str) -> None:
+    normalized_email = normalize_email(email)
+    ip_hash, subject_hash = _check_rate_limit(db, "verify_email", ip_address, normalized_email)
+    valid_format = len(code) == 6 and code.isascii() and code.isdigit()
+    user = db.scalar(
+        select(User).where(
+            User.email == normalized_email,
+            User.account_status == "pending_email",
+        )
+    ) if valid_format else None
     record = db.scalar(
-        select(EmailVerificationToken).where(EmailVerificationToken.token_hash == token_hash)
-    )
-    if record is None or record.consumed_at is not None or _as_utc(record.expires_at) <= now_utc():
-        raise AuthError("This verification link is invalid or expired.")
-    user = db.get(User, record.user_id)
-    if user is None:
-        raise AuthError("This verification link is invalid or expired.")
+        select(EmailVerificationToken)
+        .where(
+            EmailVerificationToken.user_id == user.id,
+            EmailVerificationToken.consumed_at.is_(None),
+        )
+        .order_by(EmailVerificationToken.created_at.desc())
+    ) if user is not None else None
+    code_matches = (
+        user is not None
+        and record is not None
+        and hmac.compare_digest(
+            record.token_hash,
+            _verification_code_hash(user.id, record.id, code),
+        )
+    ) if valid_format else False
+    if (
+        user is None
+        or record is None
+        or not code_matches
+        or _as_utc(record.expires_at) <= now_utc()
+    ):
+        _record_attempt(db, "verify_email", ip_hash, subject_hash, False)
+        db.commit()
+        raise AuthError("The verification code is incorrect or expired.")
     user.email_verified_at = now_utc()
     user.account_status = "active"
     record.consumed_at = now_utc()
+    _record_attempt(db, "verify_email", ip_hash, subject_hash, True)
     db.commit()
 
 
@@ -363,18 +404,19 @@ def resend_verification_email(db: Session, *, email: str, ip_address: str) -> No
         old_tokens = db.scalars(select(EmailVerificationToken).where(EmailVerificationToken.user_id == user.id, EmailVerificationToken.consumed_at.is_(None))).all()
         for old_token in old_tokens:
             old_token.consumed_at = now_utc()
-        raw_token = secrets.token_urlsafe(32)
+        raw_code = f"{secrets.randbelow(1_000_000):06d}"
+        verification_id = uuid.uuid4()
         db.add(EmailVerificationToken(
+            id=verification_id,
             user_id=user.id,
-            token_hash=hash_secret(raw_token),
+            token_hash=_verification_code_hash(user.id, verification_id, raw_code),
             expires_at=now_utc() + VERIFY_TTL,
         ))
-        verification_url = f'{config["app_url"]}/verify-email?token={quote(raw_token)}'
         _send_email(
             normalized_email,
-            "Verify your RAHGO account",
-            "Use this new one-time link to verify your RAHGO account:\n\n"
-            f"{verification_url}\n\nThis link expires in 24 hours.",
+            "Your RAHGO email verification code",
+            "Enter this new six-digit verification code on the RAHGO registration page:\n\n"
+            f"{raw_code}\n\nThis code expires in 10 minutes. If you did not request it, ignore this message.",
         )
     _record_attempt(db, "resend_verification", ip_hash, subject_hash, True)
     db.commit()

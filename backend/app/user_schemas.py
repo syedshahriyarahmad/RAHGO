@@ -1,11 +1,96 @@
 from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+
+EducationLevel = Literal["primary","middle","secondary","higher_secondary","diploma","certificate","associate_degree","bachelors","masters","mphil","doctoral","postdoctoral","other"]
+EducationStudyMode = Literal["full_time","part_time","distance","online"]
+EducationResultStatus = Literal["completed","in_progress","discontinued"]
+EducationVerificationStatus = Literal["unverified","pending","verified","rejected"]
+
+class EducationRecordCreate(BaseModel):
+    education_level: EducationLevel
+    degree_title: str = Field(min_length=1,max_length=180)
+    field_of_study: str | None = Field(default=None,max_length=180)
+    specialization: str | None = Field(default=None,max_length=180)
+    subjects: list[str] = Field(default_factory=list, max_length=30)
+    institution_name: str = Field(min_length=1,max_length=240)
+    country_code: str | None = Field(default=None,min_length=2,max_length=2)
+    city: str | None = Field(default=None,max_length=140)
+    institution_type: str | None = Field(default=None,max_length=60)
+    study_mode: EducationStudyMode = "full_time"
+    start_month: int | None = Field(default=None,ge=1,le=12)
+    start_year: int | None = Field(default=None,ge=1900,le=2100)
+    end_month: int | None = Field(default=None,ge=1,le=12)
+    end_year: int | None = Field(default=None,ge=1900,le=2100)
+    currently_studying: bool = False
+    result_status: EducationResultStatus = "in_progress"
+    grade_value: str | None = Field(default=None,max_length=80)
+    grading_scale: str | None = Field(default=None,max_length=80)
+    percentage: float | None = Field(default=None,ge=0,le=100)
+    class_division: str | None = Field(default=None,max_length=80)
+    notes: str | None = Field(default=None,max_length=3000)
+    is_public: bool = False
+    is_highest: bool = False
+
+    @field_validator("subjects")
+    @classmethod
+    def normalize_subjects(cls, value: list[str]) -> list[str]:
+        cleaned: list[str] = []
+        seen: set[str] = set()
+        for item in value:
+            subject = " ".join(item.split())[:100]
+            key = subject.casefold()
+            if subject and key not in seen:
+                seen.add(key)
+                cleaned.append(subject)
+        return cleaned
+
+class EducationRecordUpdate(BaseModel):
+    education_level: EducationLevel | None = None
+    degree_title: str | None = Field(default=None,min_length=1,max_length=180)
+    field_of_study: str | None = Field(default=None,max_length=180)
+    specialization: str | None = Field(default=None,max_length=180)
+    subjects: list[str] | None = Field(default=None, max_length=30)
+    institution_name: str | None = Field(default=None,min_length=1,max_length=240)
+    country_code: str | None = Field(default=None,min_length=2,max_length=2)
+    city: str | None = Field(default=None,max_length=140)
+    institution_type: str | None = Field(default=None,max_length=60)
+    study_mode: EducationStudyMode | None = None
+    start_month: int | None = Field(default=None,ge=1,le=12)
+    start_year: int | None = Field(default=None,ge=1900,le=2100)
+    end_month: int | None = Field(default=None,ge=1,le=12)
+    end_year: int | None = Field(default=None,ge=1900,le=2100)
+    currently_studying: bool | None = None
+    result_status: EducationResultStatus | None = None
+    grade_value: str | None = Field(default=None,max_length=80)
+    grading_scale: str | None = Field(default=None,max_length=80)
+    percentage: float | None = Field(default=None,ge=0,le=100)
+    class_division: str | None = Field(default=None,max_length=80)
+    notes: str | None = Field(default=None,max_length=3000)
+    is_public: bool | None = None
+    is_highest: bool | None = None
+
+    @field_validator("subjects")
+    @classmethod
+    def normalize_subjects(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        cleaned: list[str] = []
+        seen: set[str] = set()
+        for item in value:
+            subject = " ".join(item.split())[:100]
+            key = subject.casefold()
+            if subject and key not in seen:
+                seen.add(key)
+                cleaned.append(subject)
+        return cleaned
 
 ApplicationStatus = Literal["interested","planning_to_apply","preparing_documents","applied","under_review","interview","accepted","rejected","withdrawn"]
 
 class UserProfileUpdate(BaseModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=180)
     country_code: str | None = Field(default=None, min_length=2, max_length=2)
     preferred_language: str | None = Field(default=None, min_length=2, max_length=10)
     nationality_code: str | None = Field(default=None, min_length=2, max_length=2)
@@ -18,6 +103,16 @@ class UserProfileUpdate(BaseModel):
     languages: list[str] | None = None
     preferred_countries: list[str] | None = None
     discovery_preferences: dict[str, Any] | None = None
+
+    @field_validator("full_name")
+    @classmethod
+    def clean_full_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = " ".join(value.split())
+        if len(cleaned) < 2:
+            raise ValueError("Enter your full name.")
+        return cleaned
 
 class UserProfileResponse(UserProfileUpdate):
     user_id: UUID

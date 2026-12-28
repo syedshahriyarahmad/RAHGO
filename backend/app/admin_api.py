@@ -81,7 +81,7 @@ def overview(
     return {
         "users_total": count(User),
         "users_active": count(User, User.account_status == "active"),
-        "users_pending_email": count(User, User.account_status == "pending_email"),
+        "users_pending_email": count(User, User.email_verified_at.is_(None)),
         "opportunities_total": count(Opportunity),
         "opportunities_pending": count(Opportunity, Opportunity.publication_status == "pending_review"),
         "opportunities_published": count(Opportunity, Opportunity.publication_status == "published"),

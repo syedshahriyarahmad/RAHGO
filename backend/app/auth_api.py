@@ -5,6 +5,7 @@ raw session tokens are never written to the database or logs.
 """
 from __future__ import annotations
 
+import ipaddress
 import os
 from typing import Annotated
 
@@ -28,6 +29,16 @@ router = APIRouter(prefix="/api/v1/auth", tags=["authentication"])
 
 
 def _client_ip(request: Request) -> str:
+    # Vercel overwrites x-forwarded-for at its trusted edge. Use it only in
+    # the Vercel runtime; never trust caller-supplied forwarding headers locally.
+    if os.getenv("VERCEL") == "1":
+        forwarded = request.headers.get("x-forwarded-for", "")
+        candidate = forwarded.split(",", 1)[0].strip()
+        if candidate:
+            try:
+                return str(ipaddress.ip_address(candidate))
+            except ValueError:
+                pass
     return request.client.host if request.client else "unknown"
 
 
@@ -108,7 +119,7 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
         )
     except AuthError as error:
         _raise_auth_error(error)
-    return {"message": "If the address can be registered, a verification email has been sent."}
+    return {"message": "If the address can be registered, a verification code has been sent by email."}
 
 
 
@@ -120,14 +131,19 @@ def resend_verification(payload: ResendVerificationRequest, request: Request, db
         resend_verification_email(db, email=str(payload.email), ip_address=_client_ip(request))
     except AuthError as error:
         _raise_auth_error(error)
-    return {"message": "If the account is eligible, a new verification email has been sent."}
+    return {"message": "If the account is eligible, a new verification code has been sent by email."}
 
 
 @router.post("/verify-email")
 def verify(payload: VerifyEmailRequest, request: Request, db: Session = Depends(get_db)):
     _check_browser_origin(request)
     try:
-        verify_email(db, token=payload.token)
+        verify_email(
+            db,
+            email=str(payload.email),
+            code=payload.code,
+            ip_address=_client_ip(request),
+        )
     except AuthError as error:
         _raise_auth_error(error)
     return {"message": "Email address verified. You can now sign in."}

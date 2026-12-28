@@ -9,9 +9,9 @@ from sqlalchemy.orm import Session
 
 from .auth_api import get_current_user
 from .database import get_db
-from .models import Application, ApplicationReminder, Country, Opportunity, SavedOpportunity, SearchAlert, User, UserProfile
+from .models import Application, ApplicationDocument, ApplicationReminder, Country, EducationRecord, Opportunity, SavedOpportunity, SearchAlert, User, UserProfile
 from .schemas import PublicOpportunity
-from .user_schemas import ApplicationCreate, ApplicationReminderCreate, ApplicationResponse, ApplicationUpdate, SearchAlertCreate, UserProfileResponse, UserProfileUpdate, WorkspaceOverview
+from .user_schemas import EducationRecordCreate, EducationRecordUpdate, ApplicationCreate, ApplicationReminderCreate, ApplicationResponse, ApplicationUpdate, SearchAlertCreate, UserProfileResponse, UserProfileUpdate, WorkspaceOverview
 
 router = APIRouter(prefix="/api/v1", tags=["user-workspace"])
 
@@ -25,7 +25,7 @@ def _published_opportunity(db: Session, opportunity_id: UUID) -> Opportunity:
 def get_profile(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     profile = db.get(UserProfile, user.id)
     values = profile.__dict__.copy() if profile else {"user_id": user.id}
-    values.update({"country_code": user.country_code, "preferred_language": user.preferred_language})
+    values.update({"country_code": user.country_code, "preferred_language": user.preferred_language, "full_name": user.full_name})
     values.pop("_sa_instance_state", None)
     return values
 
@@ -34,6 +34,8 @@ def update_profile(payload: UserProfileUpdate, user: User = Depends(get_current_
     for country_code in (payload.country_code, payload.nationality_code):
         if country_code and db.get(Country, country_code.upper()) is None:
             raise HTTPException(status_code=422, detail="Country code is not in the country directory.")
+    if payload.full_name is not None:
+        user.full_name = payload.full_name
     if payload.country_code:
         user.country_code = payload.country_code.upper()
     if payload.preferred_language:
@@ -45,13 +47,148 @@ def update_profile(payload: UserProfileUpdate, user: User = Depends(get_current_
     if profile is None:
         profile = UserProfile(user_id=user.id)
         db.add(profile)
-    for key, value in payload.model_dump(exclude_unset=True, exclude={"country_code", "preferred_language"}).items():
+    for key, value in payload.model_dump(exclude_unset=True, exclude={"full_name", "country_code", "preferred_language"}).items():
         setattr(profile, key, value)
     db.commit()
     db.refresh(profile)
     values = {key: value for key, value in profile.__dict__.items() if not key.startswith("_")}
-    values.update({"country_code": user.country_code, "preferred_language": user.preferred_language})
+    values.update({"country_code": user.country_code, "preferred_language": user.preferred_language, "full_name": user.full_name})
     return values
+
+
+def _education_payload(row: EducationRecord, db: Session) -> dict:
+    documents = db.scalars(select(ApplicationDocument).where(
+        ApplicationDocument.user_id == row.user_id,
+        ApplicationDocument.education_record_id == row.id,
+    ).order_by(ApplicationDocument.created_at.desc())).all()
+    return {
+        "id": str(row.id), "education_level": row.education_level, "degree_title": row.degree_title,
+        "field_of_study": row.field_of_study, "specialization": row.specialization, "subjects": row.subjects or [],
+        "institution_name": row.institution_name, "country_code": row.country_code, "city": row.city,
+        "institution_type": row.institution_type, "study_mode": row.study_mode,
+        "start_month": row.start_month, "start_year": row.start_year, "end_month": row.end_month,
+        "end_year": row.end_year, "currently_studying": row.currently_studying,
+        "result_status": row.result_status, "grade_value": row.grade_value, "grading_scale": row.grading_scale,
+        "percentage": float(row.percentage) if row.percentage is not None else None,
+        "class_division": row.class_division, "verification_status": row.verification_status,
+        "notes": row.notes, "is_public": row.is_public, "is_highest": row.is_highest,
+        "documents": [{"id": str(d.id), "filename": d.original_filename, "document_type": d.document_type,
+            "upload_status": d.upload_status, "scan_status": d.scan_status,
+            "download_available": d.upload_status == "uploaded" and d.scan_status == "clean"} for d in documents],
+        "created_at": row.created_at.isoformat(), "updated_at": row.updated_at.isoformat(),
+    }
+
+def _sync_highest_profile(db: Session, user_id: UUID) -> None:
+    highest = db.scalar(select(EducationRecord).where(
+        EducationRecord.user_id == user_id, EducationRecord.is_highest.is_(True)
+    ).limit(1))
+    profile = db.get(UserProfile, user_id)
+    if profile is None:
+        profile = UserProfile(user_id=user_id)
+        db.add(profile)
+    profile.education_level = highest.education_level if highest else None
+    profile.institution_name = highest.institution_name if highest else None
+    profile.graduation_year = highest.end_year if highest and highest.result_status == "completed" else None
+    profile.field_of_study = highest.field_of_study if highest else None
+
+@router.get("/users/me/education")
+def list_education(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    rows = db.scalars(select(EducationRecord).where(EducationRecord.user_id == user.id)
+        .order_by(EducationRecord.start_year.desc().nullslast(), EducationRecord.start_month.desc().nullslast(), EducationRecord.created_at.desc())).all()
+    highest = next((row for row in rows if row.is_highest), None)
+    return {"items": [_education_payload(row, db) for row in rows], "total": len(rows),
+        "highest_education_level": highest.education_level if highest else None,
+        "highest_record_id": str(highest.id) if highest else None}
+
+@router.post("/users/me/education", status_code=201)
+def create_education(payload: EducationRecordCreate, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if payload.country_code and db.get(Country, payload.country_code.upper()) is None:
+        raise HTTPException(status_code=422, detail="Country code is not in the country directory.")
+    if payload.start_year and payload.end_year and (payload.end_year, payload.end_month or 12) < (payload.start_year, payload.start_month or 1):
+        raise HTTPException(status_code=422, detail="End date cannot be earlier than start date.")
+    duplicate = db.scalar(select(EducationRecord).where(
+        EducationRecord.user_id == user.id,
+        func.lower(EducationRecord.institution_name) == payload.institution_name.strip().lower(),
+        func.lower(EducationRecord.degree_title) == payload.degree_title.strip().lower(),
+    ))
+    if duplicate:
+        raise HTTPException(status_code=409, detail="A similar education record already exists. Edit the existing record instead.")
+    count = db.scalar(select(func.count()).select_from(EducationRecord).where(EducationRecord.user_id == user.id)) or 0
+    if count >= 30:
+        raise HTTPException(status_code=409, detail="You can add up to 30 education records.")
+    values = payload.model_dump()
+    values["institution_name"] = values["institution_name"].strip()
+    values["degree_title"] = values["degree_title"].strip()
+    if values["country_code"]: values["country_code"] = values["country_code"].upper()
+    if values["currently_studying"]:
+        values["result_status"] = "in_progress"; values["end_month"] = None; values["end_year"] = None
+    if values["is_highest"]:
+        db.query(EducationRecord).filter(EducationRecord.user_id == user.id).update({"is_highest": False})
+    elif count == 0:
+        values["is_highest"] = True
+    row = EducationRecord(user_id=user.id, **values)
+    db.add(row); db.flush(); _sync_highest_profile(db, user.id); db.commit(); db.refresh(row)
+    return _education_payload(row, db)
+
+@router.patch("/users/me/education/{record_id}")
+def update_education(record_id: UUID, payload: EducationRecordUpdate, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    row = db.scalar(select(EducationRecord).where(EducationRecord.id == record_id, EducationRecord.user_id == user.id))
+    if row is None: raise HTTPException(status_code=404, detail="Education record not found.")
+    was_highest = row.is_highest
+    updates = payload.model_dump(exclude_unset=True)
+    if "country_code" in updates and updates["country_code"] and db.get(Country, updates["country_code"].upper()) is None:
+        raise HTTPException(status_code=422, detail="Country code is not in the country directory.")
+    merged = {**{k: getattr(row, k) for k in ("start_year","start_month","end_year","end_month")}, **updates}
+    if merged["start_year"] and merged["end_year"] and (merged["end_year"], merged["end_month"] or 12) < (merged["start_year"], merged["start_month"] or 1):
+        raise HTTPException(status_code=422, detail="End date cannot be earlier than start date.")
+    if updates.get("currently_studying"):
+        updates["result_status"] = "in_progress"; updates["end_month"] = None; updates["end_year"] = None
+    if updates.get("country_code"):
+        updates["country_code"] = updates["country_code"].upper()
+    if updates.get("is_highest") is True:
+        db.query(EducationRecord).filter(EducationRecord.user_id == user.id).update({"is_highest": False})
+    for key, value in updates.items(): setattr(row, key, value)
+    db.flush()
+    if was_highest and updates.get("is_highest") is False and row.is_highest is False:
+        another = db.scalar(select(EducationRecord).where(EducationRecord.user_id == user.id, EducationRecord.id != row.id)
+            .order_by(EducationRecord.currently_studying.desc(), EducationRecord.start_year.desc().nullslast(), EducationRecord.end_year.desc().nullslast()).limit(1))
+        if another: another.is_highest = True
+    _sync_highest_profile(db, user.id); db.commit(); db.refresh(row)
+    return _education_payload(row, db)
+
+@router.delete("/users/me/education/{record_id}")
+def delete_education(record_id: UUID, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    row = db.scalar(select(EducationRecord).where(EducationRecord.id == record_id, EducationRecord.user_id == user.id))
+    if row is None: raise HTTPException(status_code=404, detail="Education record not found.")
+    was_highest = row.is_highest
+    db.delete(row); db.flush()
+    if was_highest:
+        next_highest = db.scalar(select(EducationRecord).where(EducationRecord.user_id == user.id)
+            .order_by(EducationRecord.end_year.desc().nullslast(), EducationRecord.start_year.desc().nullslast()).limit(1))
+        if next_highest: next_highest.is_highest = True
+    _sync_highest_profile(db, user.id); db.commit()
+    return {"deleted": True}
+
+@router.post("/users/me/education/{record_id}/documents/{document_id}")
+def attach_education_document(record_id: UUID, document_id: UUID, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    education = db.scalar(select(EducationRecord).where(EducationRecord.id == record_id, EducationRecord.user_id == user.id))
+    document = db.scalar(select(ApplicationDocument).where(ApplicationDocument.id == document_id, ApplicationDocument.user_id == user.id))
+    if education is None or document is None: raise HTTPException(status_code=404, detail="Education record or document not found.")
+    if document.document_type not in {"academic", "certificate", "academic_certificate", "academic_transcript", "enrollment_letter", "academic_other"}:
+        raise HTTPException(status_code=422, detail="Only academic certificates, transcripts, enrollment letters, or supporting documents can be attached here.")
+    if document.application_id is not None: raise HTTPException(status_code=409, detail="A document attached to an application cannot be attached to education.")
+    document.education_record_id = education.id
+    db.commit()
+    return {"attached": True, "education_record_id": str(education.id), "document_id": str(document.id)}
+
+@router.delete("/users/me/education/{record_id}/documents/{document_id}")
+def detach_education_document(record_id: UUID, document_id: UUID, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    document = db.scalar(select(ApplicationDocument).where(
+        ApplicationDocument.id == document_id, ApplicationDocument.user_id == user.id,
+        ApplicationDocument.education_record_id == record_id))
+    if document is None: raise HTTPException(status_code=404, detail="Attached document not found.")
+    document.education_record_id = None; db.commit()
+    return {"detached": True}
 
 @router.get("/users/me/saved")
 def list_saved_opportunities(page: int = Query(default=1,ge=1), page_size: int = Query(default=20,ge=1,le=100), user: User = Depends(get_current_user), db: Session = Depends(get_db)):

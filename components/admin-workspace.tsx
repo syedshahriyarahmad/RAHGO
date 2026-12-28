@@ -4,15 +4,16 @@ import { fetchWithNetworkDiagnostics } from "@/lib/rahgo-network";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Activity, ArrowLeft, BadgeCheck, Building2, CircleAlert, ClipboardList, FileCheck2, LogOut, RefreshCw, ShieldCheck, Users, Wallet, Search, KeyRound, CheckCircle2, XCircle, ExternalLink, LoaderCircle } from "lucide-react";
+import { Activity, ArrowLeft, BadgeCheck, Building2, CircleAlert, ClipboardList, CreditCard, FileCheck2, LogOut, RefreshCw, ShieldCheck, Users, Wallet, Search, KeyRound, CheckCircle2, XCircle, ExternalLink, LoaderCircle } from "lucide-react";
 import { AdminPlatformTools } from "@/components/admin-platform-tools";
+import { BrandMark } from "@/components/brand-mark";
 
 type AdminProfile={id:string;name:string;email:string;mfa_enabled:boolean;roles:string[]};
 type Overview={users_total:number;users_active:number;users_pending_email:number;opportunities_total:number;opportunities_pending:number;opportunities_published:number;opportunities_expired:number;sources_total:number;sources_pending:number;organizations_total:number;organizations_pending:number};
-type Row={id:string;title?:string;name?:string;slug?:string;kind?:string;publication_status?:string;verification_status?:string;approval_status?:string;permission_status?:string;official_domain?:string;canonical_url?:string;url?:string;domain?:string;country_code?:string|null;website_url?:string|null;ip_address?:string|null;action?:string;actor_type?:string;resource_type?:string;email?:string;full_name?:string;account_status?:string;verification_status_org?:string;created_at?:string;source_name?:string;summary?:string|null;status?:string;published_at_raw?:string|null;review_reason?:string|null;duplicate_of_opportunity_id?:string|null};
+type Row={id:string;title?:string;name?:string;slug?:string;kind?:string;publication_status?:string;verification_status?:string;approval_status?:string;permission_status?:string;official_domain?:string;canonical_url?:string;url?:string;domain?:string;country_code?:string|null;website_url?:string|null;ip_address?:string|null;action?:string;actor_type?:string;resource_type?:string;email?:string;full_name?:string;account_status?:string;email_verified?:boolean;verification_status_org?:string;created_at?:string;source_name?:string;summary?:string|null;status?:string;published_at_raw?:string|null;review_reason?:string|null;duplicate_of_opportunity_id?:string|null;provider?:string;amount?:string;currency?:string;paid_at?:string|null};
 type Review={opportunity:{id:string;title:string;kind:string;description?:string;official_url:string;original_source_url:string;deadline?:string;publication_status:string;verification_status:string;quality_flags:string[]};source?:{id:string;name:string;canonical_url:string;approval_status:string;permission_status:string;domain:string}|null;evidence:{id:string;field_name:string;checked_value?:string;evidence_url:string;result:string;review_notes?:string}[];reviews:unknown[]};
 
-const tabs=["Overview","Opportunity queue","Published","Discovery candidates","Sources","Organizations","Users","Audit logs","Platform","Account security"] as const;
+const tabs=["Overview","Opportunity queue","Published","Discovery candidates","Sources","Organizations","Users","Payments","Audit logs","Platform","Account security"] as const;
 type Tab=(typeof tabs)[number];
 
 export function AdminWorkspace(){
@@ -85,7 +86,7 @@ export function AdminWorkspace(){
   const loadRows=useCallback(async(selected:Tab)=>{
     setBusy(true);setError("");setRows([]);setReview(null);
     try{
-      const paths:Record<Tab,string>={"Account security":"/api/v1/admin/auth/me","Overview":"/api/v1/admin/overview","Opportunity queue":"/api/v1/admin/opportunities?status=pending_review","Published":"/api/v1/admin/opportunities?status=published","Discovery candidates":"/api/v1/admin/discoveries?status=pending_review","Sources":"/api/v1/admin/sources?status=pending_review","Organizations":"/api/v1/admin/organizations?status=pending","Users":"/api/v1/admin/users","Audit logs":"/api/v1/admin/audit-logs","Platform":"/api/v1/admin/pages"};
+      const paths:Record<Tab,string>={"Account security":"/api/v1/admin/auth/me","Overview":"/api/v1/admin/overview","Opportunity queue":"/api/v1/admin/opportunities?status=pending_review","Published":"/api/v1/admin/opportunities?status=published","Discovery candidates":"/api/v1/admin/discoveries?status=pending_review","Sources":"/api/v1/admin/sources?status=pending_review","Organizations":"/api/v1/admin/organizations?status=pending","Users":"/api/v1/admin/users","Payments":"/api/v1/admin/billing/payments","Audit logs":"/api/v1/admin/audit-logs","Platform":"/api/v1/admin/pages"};
       const data=await request(paths[selected]);
       setRows(data.items||[]);
     }catch(e){setError(e instanceof Error?e.message:"Could not load records.");}
@@ -259,9 +260,9 @@ export function AdminWorkspace(){
 
   return <div className="rahgo-admin-app">
     <aside className="rahgo-admin-sidebar">
-      <a className="rahgo-admin-brand" href="/"><span>R</span><div><strong>RAHGO</strong><small>ADMIN CONSOLE</small></div></a>
+      <a className="rahgo-admin-brand" href="/" aria-label="RAHGO home"><BrandMark className="rahgo-admin-brand-mark" /><div><strong>RAHGO</strong><small>ADMIN CONSOLE</small></div></a>
       <div className="rahgo-admin-sidebar-label">WORKSPACE</div>
-      {tabs.map((item,index)=><button key={item} className={tab===item?"active":""} onClick={()=>{setTab(item);setReview(null);}}><span>{[<Activity size={16}/>,<ClipboardList size={16}/>,<BadgeCheck size={16}/>,<Search size={16}/>,<FileCheck2 size={16}/>,<Building2 size={16}/>,<Users size={16}/>,<ShieldCheck size={16}/>,<Wallet size={16}/>,<KeyRound size={16}/>][index]}</span>{item}</button>)}
+      {tabs.map((item,index)=><button key={item} className={tab===item?"active":""} onClick={()=>{setTab(item);setReview(null);}}><span>{[<Activity size={16}/>,<ClipboardList size={16}/>,<BadgeCheck size={16}/>,<Search size={16}/>,<FileCheck2 size={16}/>,<Building2 size={16}/>,<Users size={16}/>,<CreditCard size={16}/>,<ShieldCheck size={16}/>,<Wallet size={16}/>,<KeyRound size={16}/>][index]}</span>{item}</button>)}
       <div className="rahgo-admin-sidebar-bottom"><small>{profile.name}</small><small>{profile.roles.join(", ")||"Admin"}</small><button onClick={logout}><LogOut size={14}/> Sign out</button></div>
     </aside>
     <main className="rahgo-admin-main">
@@ -325,7 +326,7 @@ export function AdminWorkspace(){
 
       {tab==="Sources"&&<section className="rahgo-admin-card"><div className="rahgo-admin-card-head"><h2>Source review queue</h2><span>{rows.length} pending</span></div>{rows.length===0?<p>No pending sources currently.</p>:rows.map(row=><article className="rahgo-admin-data-row" key={row.id}><div><strong>{row.name}</strong><small>{row.domain||row.id} · {row.approval_status}</small><a href={row.canonical_url} target="_blank" rel="noreferrer">Open source <ExternalLink size={12}/></a></div><div className="rahgo-admin-source-review-form"><input aria-label="Permission evidence URL" placeholder="Official terms / RSS policy URL" value={sourceEvidence} onChange={e=>setSourceEvidence(e.target.value)}/><input aria-label="Review notes" placeholder="Review notes (minimum 10 characters)" value={sourceNote} onChange={e=>setSourceNote(e.target.value)}/><label className="rahgo-admin-robot-confirm"><input type="checkbox" checked={robotsReviewed} onChange={e=>setRobotsReviewed(e.target.checked)}/> Robots / collection policy reviewed</label><button onClick={()=>void approveSource(row.id)} disabled={busy||!profile.mfa_enabled}>Approve source</button></div></article>)}</section>}
       {tab==="Organizations"&&<section className="rahgo-admin-card"><div className="rahgo-admin-card-head"><h2>Organization verification queue</h2><span>{rows.length} pending</span></div>{rows.length===0?<p>No pending organizations.</p>:rows.map(row=><article className="rahgo-admin-data-row" key={row.id}><div><strong>{row.name}</strong><small>{row.domain||row.official_domain} · {row.country_code||"Country not set"}</small>{row.website_url&&<a href={row.website_url} target="_blank" rel="noreferrer">Official website <ExternalLink size={12}/></a>}</div><div className="rahgo-admin-inline-actions"><button onClick={()=>void reviewOrg(row.id,"verified")} disabled={busy||!profile.mfa_enabled}>Verify</button><button className="danger" onClick={()=>void reviewOrg(row.id,"rejected")} disabled={busy||!profile.mfa_enabled}>Reject</button></div></article>)}</section>}
-      {tab==="Users"&&<section className="rahgo-admin-card"><div className="rahgo-admin-card-head"><h2>User accounts</h2><span>{rows.length} loaded</span></div>{rows.map(row=><article className="rahgo-admin-data-row" key={row.id}><div><strong>{row.full_name}</strong><small>{row.email} · {row.account_status}</small></div><div className="rahgo-admin-inline-actions"><button onClick={()=>void setUserStatus(row.id,"active")} disabled={busy||!profile.mfa_enabled}>Activate</button><button className="danger" onClick={()=>void setUserStatus(row.id,"suspended")} disabled={busy||!profile.mfa_enabled}>Suspend</button></div></article>)}</section>}
+      {tab==="Users"&&<section className="rahgo-admin-card"><div className="rahgo-admin-card-head"><h2>User accounts</h2><span>{rows.length} loaded</span></div>{rows.map(row=><article className="rahgo-admin-data-row" key={row.id}><div><strong>{row.full_name}</strong><small>{row.email} · {row.account_status} · {row.email_verified?"Email verified":"Email not verified"}</small></div><div className="rahgo-admin-inline-actions"><button onClick={()=>void setUserStatus(row.id,"active")} disabled={busy||!profile.mfa_enabled}>Activate</button><button className="danger" onClick={()=>void setUserStatus(row.id,"suspended")} disabled={busy||!profile.mfa_enabled}>Suspend</button></div></article>)}</section>}
       {tab==="Account security"&&<section className="rahgo-admin-card">
         <div className="rahgo-admin-card-head"><h2>Password and account security</h2><span>{profile.email}</span></div>
         <p>Change your administrator password. Your current password is required. After a successful change, all active administrator sessions are revoked and you must sign in again.</p>
@@ -337,6 +338,13 @@ export function AdminWorkspace(){
           <button className="primary" onClick={()=>void changePassword()} disabled={busy||!currentPassword||newPassword.length<12||newPassword!==confirmPassword}>{busy?"Updating password…":"Change password"}</button>
         </div>
         <div className="rahgo-admin-evidence-form"><strong>Forgot your password?</strong><p>If you cannot remember your current password, sign out and use the recovery link on the administrator login page.</p><a href="/admin/forgot-password">Open administrator password recovery</a></div>
+      </section>}
+      {tab==="Payments"&&<section className="rahgo-admin-card">
+        <div className="rahgo-admin-card-head"><h2>Payment transactions</h2><span>{rows.length} loaded</span></div>
+        <p>Only transactions recorded by the backend are displayed. Checkout remains disabled until a payment provider and signed webhook credentials are configured.</p>
+        {busy?<p>Loading payment transactions…</p>:rows.length===0?<p>No payment transactions have been recorded yet.</p>:rows.map(row=><article className="rahgo-admin-data-row" key={row.id}>
+          <div><strong>{row.amount||"—"} {row.currency||""} · {row.status||"unknown"}</strong><small>{row.provider||"Payment provider unavailable"} · {row.paid_at?new Date(row.paid_at).toLocaleString():"Not marked as paid"} · Reference {row.id.slice(0,8)}</small></div>
+        </article>)}
       </section>}
       {tab==="Platform"&&<AdminPlatformTools/>}
       {tab==="Audit logs"&&<section className="rahgo-admin-card"><div className="rahgo-admin-card-head"><h2>Recent audit activity</h2><span>{rows.length} events</span></div>{rows.map(row=><article className="rahgo-admin-data-row" key={row.id}><div><strong>{row.action}</strong><small>{row.actor_type} · {row.resource_type} · {row.created_at}</small></div><span>{row.ip_address||"IP unavailable"}</span></article>)}</section>}

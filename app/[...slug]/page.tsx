@@ -288,7 +288,7 @@ export default async function RoutedPage({
   if (path === "international-jobs" || path === "international-internships") opportunityParams.set("exclude_country", "PK");
   if (selectedCountry) opportunityParams.set("country", selectedCountry.code);
   else if (filters.country && /^[A-Za-z]{2}$/.test(filters.country)) opportunityParams.set("country", filters.country.toUpperCase());
-  if (filters.deadline === "open") opportunityParams.set("open_now", "true");
+  opportunityParams.set("open_now", "true");
   if (filters.deadline === "closing-soon") opportunityParams.set("closing_soon_days", "30");
   if (filters.closingSoon) opportunityParams.set("closing_soon_days", filters.closingSoon);
 
@@ -337,8 +337,8 @@ export default async function RoutedPage({
   if (filters.lowTuition) programmeParams.set("low_tuition_max", filters.lowTuition);
   if (filters.lowTuitionCurrency) programmeParams.set("low_tuition_currency", filters.lowTuitionCurrency);
   const programmeEndpoint = "/api/v1/programmes" + (programmeParams.size ? "?" + programmeParams.toString() : "");
-  const categoryCards: Card[] = Object.entries(categoryNames).filter(([key]) => key !== "events").map(([key, name]) => ({
-    title: name, description: "Browse the " + name.toLowerCase() + " category.", href: "/" + key
+  const categoryCards: Card[] = opportunityModules.map((module) => ({
+    title: module.title, description: "Browse the " + module.title.toLowerCase() + " category.", href: "/" + module.slug
   }));
   const accountCards: Card[] = [
     { title: "Saved opportunities", description: "Private bookmarks and follow-up notes.", href: "/dashboard/saved" },
@@ -436,7 +436,7 @@ export default async function RoutedPage({
               <div className="route-section-head"><h2>Universities in {selectedCountry.name}</h2><p>University profiles are loaded from the central directory. Only records entered with official provider evidence can appear.</p></div>
               <UniversityDirectoryFeed endpoint={"/api/v1/universities?country=" + selectedCountry.code} />
               <div className="route-section-head"><h2>Published opportunities in {selectedCountry.name}</h2><p>Scholarships, admissions, jobs and other published records linked to this destination.</p></div>
-              <OpportunityFeed endpoint={"/api/v1/opportunities?country=" + selectedCountry.code} label={selectedCountry.name.toLowerCase() + " opportunities"} />
+              <OpportunityFeed endpoint={"/api/v1/opportunities?country=" + selectedCountry.code + "&open_now=true"} label={selectedCountry.name.toLowerCase() + " opportunities"} />
             </section>
           )}
 
@@ -664,10 +664,6 @@ export default async function RoutedPage({
             </section>
           )}
 
-          <section className="route-section related-section">
-            <div className="route-section-head"><h2>Continue with RAHGO</h2><p>Useful next steps in the same visitor journey.</p></div>
-            <div className="route-actions"><Link className="route-pill" href="/explore">Explore opportunities</Link><Link className="route-pill" href="/how-it-works">How it works</Link><Link className="route-pill" href="/organizations">For organizations</Link><Link className="route-pill" href="/help">Help centre</Link></div>
-          </section>
         </div>
       </main>
       <SiteFooter />
