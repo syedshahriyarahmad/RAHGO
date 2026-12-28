@@ -5,6 +5,7 @@ Revises: 0006_student_education_history
 """
 from alembic import op
 import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql
 
 revision = "0007_education_subjects"
 down_revision = "0006_student_education_history"
@@ -15,7 +16,7 @@ depends_on = None
 def upgrade() -> None:
     op.add_column(
         "education_records",
-        sa.Column("subjects", sa.JSON(), nullable=False, server_default=sa.text("'[]'::json")),
+        sa.Column("subjects", postgresql.JSONB(), nullable=False, server_default=sa.text("'[]'::jsonb")),
     )
 
 
