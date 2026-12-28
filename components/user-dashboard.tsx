@@ -326,22 +326,13 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
   if(loading)return <div className="rahgo-user-dashboard-state"><RefreshCw size={18} className="rahgo-feed-spin"/> Loading your workspace…</div>;
   if(!user)return <div className="rahgo-user-dashboard-state"><CircleAlert size={18}/><strong>Sign in required</strong><p>{error||"Your account could not be loaded."}</p><Link href="/login">Go to login</Link></div>;
 
-  const dashboardNav=[
-    {label:"Overview",icon:LayoutDashboard,tab:"Overview" as const},
-    {label:"My Profile",icon:UserRound,tab:"Profile" as const},
-    {label:"My Education",icon:GraduationCap,tab:"Education" as const},
-    {label:"My Documents",icon:FileText,tab:"Documents" as const},
-    {label:"Explore Opportunities",icon:Compass,tab:"Explore" as const},
-    {label:"Recommended for Me",icon:Sparkles,tab:"Recommendations" as const},
-    {label:"Saved Opportunities",icon:Bookmark,tab:"Saved" as const},
-    {label:"My Applications",icon:BriefcaseBusiness,tab:"Applications" as const},
-    {label:"Application Calendar",icon:CalendarDays,tab:"Calendar" as const},
-    {label:"Universities",icon:Building2,href:"/study-abroad"},
-    {label:"Career Services",icon:BookOpen,tab:"Career Services" as const},
-    {label:"Notifications",icon:Bell,tab:"Notifications" as const},
-    {label:"Billing & Subscription",icon:CreditCard,tab:"Billing" as const},
-    {label:"Help & Support",icon:HelpCircle,tab:"Help" as const},
-    {label:"Settings",icon:SlidersHorizontal,tab:"Settings" as const},
+  const dashboardNavGroups=[
+    {heading:"",items:[{label:"Overview",icon:LayoutDashboard,tab:"Overview" as const}]},
+    {heading:"MY ACCOUNT",items:[{label:"My Profile",icon:UserRound,tab:"Profile" as const},{label:"My Education",icon:GraduationCap,tab:"Education" as const},{label:"My Documents",icon:FileText,tab:"Documents" as const}]},
+    {heading:"OPPORTUNITIES",items:[{label:"Explore Opportunities",icon:Compass,tab:"Explore" as const},{label:"Recommended for Me",icon:Sparkles,tab:"Recommendations" as const},{label:"Saved Opportunities",icon:Bookmark,tab:"Saved" as const},{label:"Universities",icon:Building2,href:"/study-abroad"}]},
+    {heading:"APPLICATION MANAGEMENT",items:[{label:"My Applications",icon:BriefcaseBusiness,tab:"Applications" as const},{label:"Application Calendar",icon:CalendarDays,tab:"Calendar" as const},{label:"Notifications",icon:Bell,tab:"Notifications" as const}]},
+    {heading:"SERVICES",items:[{label:"Career Services",icon:BookOpen,tab:"Career Services" as const},{label:"Billing & Subscription",icon:CreditCard,tab:"Billing" as const}]},
+    {heading:"SUPPORT & SETTINGS",items:[{label:"Help & Support",icon:HelpCircle,tab:"Help" as const},{label:"Settings",icon:SlidersHorizontal,tab:"Settings" as const}]},
   ];
   const activeTab=(value:string)=>tab===value;
   const profileChecks=[
@@ -364,11 +355,10 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
     <aside className="rahgo-workspace-sidebar">
       <Link href="/dashboard" className="rahgo-workspace-brand"><BrandMark className="rahgo-workspace-brand-mark" /><span>RAHGO<small>STUDENT WORKSPACE</small></span></Link>
       <div className="rahgo-workspace-user"><span className="rahgo-workspace-avatar">{user.full_name.split(" ").map(part=>part[0]).slice(0,2).join("").toUpperCase()}</span><span><strong>{user.full_name}</strong><small>{user.email}</small></span></div>
-      <span className="rahgo-workspace-nav-label">STUDENT MENU</span>
       <nav className="rahgo-workspace-nav rahgo-workspace-nav-full" aria-label="Student workspace">
-        {dashboardNav.map(({label,icon:Icon,tab:target,href})=>href?<Link key={label} href={href}><Icon size={16}/><span>{label}</span><ChevronRight size={13}/></Link>:<button key={label} type="button" className={activeTab(target!)?"active":""} onClick={()=>setTab(target!)}><Icon size={16}/><span>{label}</span></button>)}
+        {dashboardNavGroups.map(group=><div className="rahgo-workspace-nav-group" key={group.heading||"overview"}>{group.heading&&<span className="rahgo-workspace-nav-label">{group.heading}</span>}{group.items.map(({label,icon:Icon,tab:target,href})=>href?<Link key={label} href={href}><Icon size={16}/><span>{label}</span></Link>:<button key={label} type="button" className={activeTab(target!)?"active":""} aria-current={activeTab(target!)?"page":undefined} onClick={()=>setTab(target!)}><Icon size={16}/><span>{label}</span></button>)}</div>)}
       </nav>
-      <div className="rahgo-workspace-sidebar-bottom"><button type="button" onClick={()=>setTab("Explore")}><Compass size={14}/> Explore opportunities</button><button onClick={logout}><LogOut size={15}/> Logout</button></div>
+      <div className="rahgo-workspace-sidebar-bottom"><button type="button" onClick={logout}><LogOut size={15}/> Logout</button></div>
     </aside>
     <main className="rahgo-workspace-main">
       <header className="rahgo-workspace-topbar"><div><span>RAHGO · STUDENT WORKSPACE</span><h1>{tab==="Overview"?"Welcome back, "+user.full_name.split(" ")[0]:tab}</h1><p>Your next opportunity starts here. Discover, prepare and keep everything organised.</p></div><div className="rahgo-workspace-top-actions"><button type="button" onClick={()=>setTab("Explore")}><Search size={15}/> Explore opportunities</button><button type="button" aria-label="Notifications" onClick={()=>setTab("Notifications")}><Bell size={16}/></button><label className="rahgo-workspace-language"><Globe2 size={14}/><select aria-label="Preferred language" value={language} onChange={async e=>{setLanguage(e.target.value);try{await request("/api/v1/users/me/profile",{method:"PATCH",body:JSON.stringify({preferred_language:e.target.value})});setNotice("Language preference saved.");}catch(err){setError(err instanceof Error?err.message:"Could not save language.");}}}>{launchLanguages.map(l=><option key={l.code} value={l.code}>{l.name}</option>)}</select></label><div className="rahgo-workspace-account"><button type="button" onClick={()=>setAccountMenuOpen(v=>!v)}><span className="rahgo-workspace-avatar small">{user.full_name.split(" ").map(part=>part[0]).slice(0,2).join("").toUpperCase()}</span>{user.full_name.split(" ")[0]}<ChevronRight size={13}/></button>{accountMenuOpen&&<div><button onClick={()=>{setTab("Profile");setAccountMenuOpen(false)}}>My profile</button><button onClick={()=>{setTab("Settings");setAccountMenuOpen(false)}}>Settings</button><button onClick={logout}>Logout</button></div>}</div></div></header>
@@ -469,7 +459,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
       {educationSubtab==="Preview Profile"&&<div className="rahgo-education-preview"><h3>Education profile preview</h3><p>This is the education information used for opportunity matching. It remains private unless you change each record's visibility.</p>{educationRecords.length===0?<p>No education information to preview.</p>:educationRecords.map(record=><article key={record.id}><span>{educationLabel(record.education_level)}{record.is_highest?" · Highest qualification":""}</span><h4>{record.degree_title}</h4><strong>{record.institution_name}</strong><p>{record.field_of_study||"Field not specified"} · {(record.subjects||[]).join(", ")||"Subjects not specified"} · {record.country_code||"Country not specified"}</p><small>{record.start_year||"Start year not provided"} – {record.currently_studying?"Present":record.end_year||"End year not provided"}</small><small>{record.is_public?"Visible on public profile":"Private"}</small></article>)}</div>}
     </section>}
     {tab==="Profile"&&<section className="rahgo-user-data-card rahgo-profile-workspace">
-      <div className="rahgo-user-section-heading"><UserRound size={18}/><div><h2>"My Profile"</h2><p>Manage your personal details, experience, skills and opportunity preferences. Education is managed separately in My Education.</p></div></div>
+      <div className="rahgo-user-section-heading"><UserRound size={18}/><div><h2>My Profile</h2><p>Manage your personal details, experience, skills and opportunity preferences. Education is managed separately in My Education.</p></div></div>
       <form className="rahgo-user-profile-form" onSubmit={saveProfile}>
         <div className="rahgo-profile-section"><div><h3>Personal details</h3><p>Basic information used for your RAHGO account.</p></div><div className="rahgo-profile-fields">
           <label>Full name<input value={name} onChange={e=>setName(e.target.value)} disabled/></label>
