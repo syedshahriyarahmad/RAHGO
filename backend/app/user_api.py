@@ -63,7 +63,7 @@ def _education_payload(row: EducationRecord, db: Session) -> dict:
     ).order_by(ApplicationDocument.created_at.desc())).all()
     return {
         "id": str(row.id), "education_level": row.education_level, "degree_title": row.degree_title,
-        "field_of_study": row.field_of_study, "specialization": row.specialization,
+        "field_of_study": row.field_of_study, "specialization": row.specialization, "subjects": row.subjects or [],
         "institution_name": row.institution_name, "country_code": row.country_code, "city": row.city,
         "institution_type": row.institution_type, "study_mode": row.study_mode,
         "start_month": row.start_month, "start_year": row.start_year, "end_month": row.end_month,
