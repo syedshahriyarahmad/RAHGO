@@ -2413,3 +2413,95 @@ html[data-rahgo-reduced-motion="true"] *,html[data-rahgo-reduced-motion="true"] 
   height:46px;
   max-width:none;
 }
+
+
+/* Profile layout refinement: compact, balanced cards that use desktop width. */
+.rahgo-workspace-main{max-width:1240px}
+.rahgo-profile-workspace{width:100%;max-width:100%}
+.rahgo-profile-workspace .rahgo-user-profile-form{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px}
+.rahgo-profile-workspace .rahgo-profile-section{align-content:start;gap:11px;min-width:0;padding:17px}
+.rahgo-profile-workspace .rahgo-profile-section:nth-of-type(1){grid-column:1}
+.rahgo-profile-workspace .rahgo-profile-section:nth-of-type(2){grid-column:2;grid-row:1}
+.rahgo-profile-workspace .rahgo-profile-section:nth-of-type(3){grid-column:1;grid-row:2}
+.rahgo-profile-workspace .rahgo-profile-section:nth-of-type(4){grid-column:2;grid-row:2}
+.rahgo-profile-workspace .rahgo-profile-save{grid-column:1/-1}
+.rahgo-profile-section>div:first-child p{margin-top:4px}
+.rahgo-profile-fields,.rahgo-experience-form{gap:10px}
+.rahgo-experience-form{padding:12px}
+.rahgo-workspace-nav{display:grid;gap:12px}
+.rahgo-workspace-nav-group{display:grid;gap:4px}
+.rahgo-workspace-nav-label{padding:7px 11px 4px;color:#8fa9c9;font-size:8px;font-weight:900;letter-spacing:.13em}
+.rahgo-workspace-nav button,.rahgo-workspace-nav a{min-height:38px;font-size:10px}
+.rahgo-workspace-nav button.active{box-shadow:inset 3px 0 #5ee0d0}
+.rahgo-workspace-sidebar-bottom{padding-top:12px}
+@media(max-width:760px){
+ .rahgo-profile-workspace .rahgo-user-profile-form{grid-template-columns:1fr}
+ .rahgo-profile-workspace .rahgo-profile-section:nth-of-type(n){grid-column:1;grid-row:auto}
+ .rahgo-profile-workspace .rahgo-profile-save{grid-column:1}
+ .rahgo-workspace-nav{display:grid;grid-template-columns:1fr 1fr;overflow:visible;gap:8px}
+ .rahgo-workspace-nav-group{min-width:0}
+ .rahgo-workspace-nav-label{white-space:normal}
+}
+@media(max-width:480px){.rahgo-workspace-nav{grid-template-columns:1fr}}
+
+
+/* Student sidebar: collapsible desktop rail and accessible mobile drawer. */
+.rahgo-workspace-topbar-heading{display:flex;align-items:flex-start;gap:12px;min-width:0}
+.rahgo-workspace-sidebar-toggle{display:inline-flex;align-items:center;justify-content:center;flex:0 0 38px;width:38px;height:38px;margin-top:2px;border:1px solid #d8e4f1;border-radius:9px;background:#fff;color:#234e7b;cursor:pointer}
+.rahgo-workspace-sidebar-toggle:hover{background:#edf5ff;border-color:#a9c7e6}
+.rahgo-workspace.is-sidebar-collapsed{grid-template-columns:78px minmax(0,1fr)}
+.rahgo-workspace.is-sidebar-collapsed .rahgo-workspace-sidebar{padding-inline:10px}
+.rahgo-workspace.is-sidebar-collapsed .rahgo-workspace-brand{justify-content:center;padding-inline:0}
+.rahgo-workspace.is-sidebar-collapsed .rahgo-workspace-brand>span,
+.rahgo-workspace.is-sidebar-collapsed .rahgo-workspace-user>span:last-child,
+.rahgo-workspace.is-sidebar-collapsed .rahgo-workspace-nav-label,
+.rahgo-workspace.is-sidebar-collapsed .rahgo-workspace-nav button span,
+.rahgo-workspace.is-sidebar-collapsed .rahgo-workspace-nav a span,
+.rahgo-workspace.is-sidebar-collapsed .rahgo-workspace-sidebar-bottom button:not(:has(svg)){display:none}
+.rahgo-workspace.is-sidebar-collapsed .rahgo-workspace-user{justify-content:center;padding:9px 3px}
+.rahgo-workspace.is-sidebar-collapsed .rahgo-workspace-nav button,
+.rahgo-workspace.is-sidebar-collapsed .rahgo-workspace-nav a{justify-content:center;padding-inline:0}
+.rahgo-workspace.is-sidebar-collapsed .rahgo-workspace-sidebar-bottom button{justify-content:center;font-size:0}
+.rahgo-preference-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.rahgo-preference-groups fieldset{min-width:0;margin:0;padding:11px 12px;border:1px solid #e1eaf4;border-radius:10px}
+.rahgo-preference-groups legend{padding:0 5px;color:#2c4f75;font-size:10px;font-weight:850}
+.rahgo-preference-groups fieldset>div{display:flex;flex-wrap:wrap;gap:7px 12px}
+.rahgo-preference-groups label{display:inline-flex!important;align-items:center;gap:5px;color:#536b86!important;font-size:10px!important;font-weight:650!important}
+.rahgo-preference-groups input{width:14px;height:14px;min-height:0!important;margin:0;accent-color:#1765bd}
+.rahgo-suggested-skills{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.rahgo-suggested-skills>span{color:#73869c;font-size:10px;font-weight:800}
+.rahgo-suggested-skills button{padding:6px 9px;border:1px solid #dbe7f3;border-radius:99px;background:#fff;color:#35618d;font-size:10px;cursor:pointer}
+.rahgo-suggested-skills button:hover{background:#eef6ff;border-color:#a9c7e6}
+.rahgo-workspace-sidebar-backdrop{display:none}
+@media(max-width:900px){
+ .rahgo-workspace,.rahgo-workspace.is-sidebar-collapsed{display:block;min-height:100vh}
+ .rahgo-workspace-sidebar{position:fixed;z-index:1001;top:0;bottom:0;left:0;width:min(310px,86vw);height:100dvh;min-height:0;overflow-y:auto;transform:translateX(-105%);transition:transform .22s ease;box-shadow:14px 0 34px rgba(5,23,48,.22)}
+ .rahgo-workspace.is-sidebar-open .rahgo-workspace-sidebar{transform:translateX(0)}
+ .rahgo-workspace.is-sidebar-collapsed .rahgo-workspace-sidebar{padding:23px 15px 17px}
+ .rahgo-workspace.is-sidebar-collapsed .rahgo-workspace-brand{justify-content:flex-start;padding:3px 10px 24px}
+ .rahgo-workspace.is-sidebar-collapsed .rahgo-workspace-brand>span,
+ .rahgo-workspace.is-sidebar-collapsed .rahgo-workspace-user>span:last-child,
+ .rahgo-workspace.is-sidebar-collapsed .rahgo-workspace-nav-label,
+ .rahgo-workspace.is-sidebar-collapsed .rahgo-workspace-nav button span,
+ .rahgo-workspace.is-sidebar-collapsed .rahgo-workspace-nav a span{display:initial}
+ .rahgo-workspace.is-sidebar-collapsed .rahgo-workspace-user{justify-content:flex-start;padding:13px 10px}
+ .rahgo-workspace.is-sidebar-collapsed .rahgo-workspace-nav button,
+ .rahgo-workspace.is-sidebar-collapsed .rahgo-workspace-nav a{justify-content:flex-start;padding:9px 11px}
+ .rahgo-workspace-sidebar-backdrop{display:block;position:fixed;inset:0;z-index:1000;width:100%;height:100%;border:0;background:rgba(8,24,45,.52)}
+ .rahgo-workspace-main{max-width:none;padding:22px 18px 44px}
+ .rahgo-workspace-topbar{align-items:flex-start;flex-wrap:wrap}
+ .rahgo-workspace-topbar-heading{flex:1 1 100%}
+ .rahgo-workspace-top-actions{width:100%;flex-wrap:wrap}
+ .rahgo-workspace-top-actions>button:first-child{display:none}
+}
+@media(max-width:650px){
+ .rahgo-preference-groups{grid-template-columns:1fr}
+ .rahgo-workspace-topbar{gap:12px}
+ .rahgo-workspace-topbar h1{font-size:25px}
+ .rahgo-workspace-top-actions{gap:6px}
+}
+@media(prefers-reduced-motion:reduce){
+ .rahgo-workspace-sidebar{transition:none}
+}
+
+.rahgo-workspace-topbar-heading>div>span{color:#0e9b9a;font-size:9px;font-weight:900;letter-spacing:.15em}
