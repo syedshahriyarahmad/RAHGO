@@ -141,6 +141,9 @@ def _public_catalogue_opportunity(row: Any) -> PublicOpportunity:
         "official_url": data["official_url"],
         "original_source_url": data["source_url"],
         "last_checked_at": data.get("last_checked_at"),
+        "last_verified_at": data.get("last_verified_at"),
+        "required_documents": data.get("required_documents"),
+        "application_url": data.get("application_url"),
         "verification_status": data["verification_status"],
     })
 
@@ -154,7 +157,7 @@ def _page_opportunities(db: Session, filters: SearchFilters, page: int, page_siz
     rows = db.execute(
         text(
             "SELECT id, slug, title, kind, provider_name, country_code, location_text, description, eligibility_summary, benefits, "
-            "deadline, deadline_timezone, official_url, source_url, last_checked_at, verification_status "
+            "deadline, deadline_timezone, official_url, source_url, last_checked_at, verification_status, required_documents, application_url, last_verified_at "
             "FROM catalog_public_discovery WHERE " + where_sql +
             " ORDER BY deadline ASC NULLS LAST, discovered_at DESC "
             "OFFSET :offset LIMIT :limit"
@@ -188,7 +191,7 @@ def get_opportunity(slug: str, db: Session = Depends(get_db)):
     row = db.execute(
         text(
             "SELECT id, slug, title, kind, provider_name, country_code, location_text, description, eligibility_summary, benefits, "
-            "deadline, deadline_timezone, official_url, source_url, last_checked_at, verification_status "
+            "deadline, deadline_timezone, official_url, source_url, last_checked_at, verification_status, required_documents, application_url, last_verified_at "
             "FROM catalog_public_discovery "
             "WHERE slug = :slug AND official_url IS NOT NULL AND trim(official_url) <> '' "
             "AND source_url IS NOT NULL AND trim(source_url) <> ''"
