@@ -215,7 +215,7 @@ def remove_saved_opportunity(opportunity_id: UUID,user: User=Depends(get_current
     return {"saved":False}
 
 def _application_response(record: Application,opportunity: Opportunity)->ApplicationResponse:
-    return ApplicationResponse(id=record.id,opportunity_id=record.opportunity_id,status=record.status,personal_deadline=record.personal_deadline,applied_at=record.applied_at,notes=record.notes,created_at=record.created_at,updated_at=record.updated_at,opportunity=PublicOpportunity.model_validate(opportunity).model_dump(mode="json"))
+    return ApplicationResponse(id=record.id,opportunity_id=record.opportunity_id,status=record.status,status_source="student_reported",personal_deadline=record.personal_deadline,applied_at=record.applied_at,notes=record.notes,created_at=record.created_at,updated_at=record.updated_at,opportunity=PublicOpportunity.model_validate(opportunity).model_dump(mode="json"))
 
 @router.get("/applications",response_model=list[ApplicationResponse])
 def list_applications(user: User=Depends(get_current_user),db: Session=Depends(get_db)):
