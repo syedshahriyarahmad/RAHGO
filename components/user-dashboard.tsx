@@ -72,6 +72,8 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
   const [language,setLanguage]=useState("en");
   const [phoneNumber,setPhoneNumber]=useState("");
   const [skills,setSkills]=useState<string[]>([]);
+  const [experienceYears,setExperienceYears]=useState("");
+  const [languagesText,setLanguagesText]=useState("");
   const [skillDraft,setSkillDraft]=useState("");
   const [preferredCountries,setPreferredCountries]=useState<string[]>([]);
   const [countrySearch,setCountrySearch]=useState("");
@@ -110,7 +112,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
       setUser(me);setOverview({...stats,documents_uploaded:(documentRows.items||[]).length} as Overview & {documents_uploaded:number});
       setDocuments(documentRows.items||[]);setProfile(profileRow);setEducationRecords(educationRows.items||[]);setApplications(applicationRows||[]);
       setFeatureReadiness(health?.feature_readiness||null);setName(me.full_name);setCountry(me.country_code||"");setLanguage(me.preferred_language||"en");
-      setPhoneNumber(profileRow?.phone_number||"");setSkills(profileRow?.skills||[]);setPreferredCountries(profileRow?.preferred_countries||[]);
+      setPhoneNumber(profileRow?.phone_number||"");setSkills(profileRow?.skills||[]);setExperienceYears(profileRow?.experience_years==null?"":String(profileRow.experience_years));setLanguagesText(Array.isArray(profileRow?.languages)?profileRow.languages.join(", "):"");setPreferredCountries(profileRow?.preferred_countries||[]);
       setNationality(profileRow?.nationality_code||"");
       const preferences=profileRow?.discovery_preferences||{};
       setPreferredCategories(Array.isArray(preferences.opportunity_categories)?preferences.opportunity_categories:[]);
@@ -141,7 +143,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
         setProfile(v);
         if(v){
           setPhoneNumber(v.phone_number||"");
-          setSkills(v.skills||[]);setPreferredCountries(v.preferred_countries||[]);setNationality(v.nationality_code||"");
+          setSkills(v.skills||[]);setExperienceYears(v.experience_years==null?"":String(v.experience_years));setLanguagesText(Array.isArray(v.languages)?v.languages.join(", "):"");setPreferredCountries(v.preferred_countries||[]);setNationality(v.nationality_code||"");
           const preferences=v.discovery_preferences||{};
           setPreferredCategories(Array.isArray(preferences.opportunity_categories)?preferences.opportunity_categories as string[]:[]);
           setPreferredDegrees(Array.isArray(preferences.degree_levels)?preferences.degree_levels as string[]:[]);
@@ -288,6 +290,8 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
       country_code:country||null,preferred_language:language,nationality_code:nationality||null,
       phone_number:phoneNumber.trim()||null,
       skills:Array.from(new Set(skills.map(v=>v.trim()).filter(Boolean))),
+      experience_years:experienceYears.trim()?Number(experienceYears):null,
+      languages:Array.from(new Set(languagesText.split(",").map(value=>value.trim()).filter(Boolean))),
       preferred_countries:preferredCountries,
       discovery_preferences:{...(profile?.discovery_preferences||{}),opportunity_categories:preferredCategories,degree_levels:preferredDegrees,funding_types:preferredFunding,work_study_preferences:workStudyPreferences,career_goals:careerGoals.trim()},
     };
@@ -521,6 +525,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
           <label>Nationality (optional)<select value={nationality} onChange={e=>setNationality(e.target.value)}><option value="">Select nationality</option>{studyDestinations.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
           <label>Preferred language<select value={language} onChange={e=>setLanguage(e.target.value)}>{launchLanguages.map(l=><option key={l.code} value={l.code}>{l.name}</option>)}</select></label>
         </div></div>
+        <div className="rahgo-profile-section"><div><h3>Experience and languages</h3><p>Add your professional experience and the languages you can use for study or work.</p></div><div className="rahgo-profile-fields"><label>Years of experience<input type="number" min="0" max="80" step="0.5" value={experienceYears} onChange={e=>setExperienceYears(e.target.value)} placeholder="e.g. 2"/></label><label>Languages (comma-separated)<input value={languagesText} onChange={e=>setLanguagesText(e.target.value)} maxLength={500} placeholder="e.g. English, Urdu, Pashto"/></label></div></div>
         <div className="rahgo-profile-section"><div><h3>Skills</h3><p>Add skills individually so they can be used for search and matching.</p></div>
           <div className="rahgo-skill-editor"><div className="rahgo-skill-chips">{skills.map(skill=><span key={skill}>{skill}<button type="button" aria-label={"Remove "+skill} onClick={()=>setSkills(rows=>rows.filter(item=>item!==skill))}>×</button></span>)}</div><div className="rahgo-skill-add"><input value={skillDraft} onChange={e=>setSkillDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();const next=skillDraft.trim();if(next&&!skills.some(item=>item.toLowerCase()===next.toLowerCase()))setSkills(rows=>[...rows,next]);setSkillDraft("");}}} placeholder="Type a skill and press Enter"/><button type="button" onClick={()=>{const next=skillDraft.trim();if(next&&!skills.some(item=>item.toLowerCase()===next.toLowerCase()))setSkills(rows=>[...rows,next]);setSkillDraft("");}}>Add skill</button></div><div className="rahgo-suggested-skills"><span>Suggestions</span>{["Communication","Leadership","Problem solving","Research","Python","Data analysis","Cybersecurity","Project management"].filter(item=>!skills.some(skill=>skill.toLowerCase()===item.toLowerCase())).map(item=><button type="button" key={item} onClick={()=>setSkills(rows=>[...rows,item])}>+ {item}</button>)}</div></div>
         </div>
