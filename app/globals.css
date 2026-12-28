@@ -2695,3 +2695,56 @@ html[data-rahgo-reduced-motion="true"] *,html[data-rahgo-reduced-motion="true"] 
   font: inherit;
   resize: vertical;
 }
+
+
+.rahgo-application-document-controls,
+.rahgo-application-linked-documents,
+.rahgo-application-requirements {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--rahgo-border, #dbe3ed);
+  border-radius: 10px;
+  background: var(--rahgo-panel, #f8fafc);
+}
+.rahgo-application-document-controls label {
+  display: grid;
+  gap: 5px;
+  color: var(--rahgo-ink, #243247);
+  font-size: 11px;
+  font-weight: 600;
+}
+.rahgo-application-document-controls select,
+.rahgo-application-document-controls input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--rahgo-border, #dbe3ed);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: #fff;
+  font: inherit;
+}
+.rahgo-application-document-controls input:disabled,
+.rahgo-application-document-controls select:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+.rahgo-application-linked-documents > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+}
+.rahgo-application-linked-documents > div small {
+  color: var(--rahgo-muted, #66758a);
+}
+.rahgo-application-linked-documents > div button {
+  margin-left: auto;
+}
+.rahgo-application-requirements ul {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 12px;
+}
