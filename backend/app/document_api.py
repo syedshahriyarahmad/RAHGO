@@ -74,6 +74,7 @@ def create_document_upload(
                 ("ClamAV malware scanner", pipeline["document_scanning_configured"]),
                 ("Redis broker", pipeline["redis_broker_configured"]),
                 ("Celery background worker", pipeline["background_worker_connected"]),
+                ("Celery Beat scheduler", pipeline["background_scheduler_connected"]),
             ) if not ready
         ]
         if os.getenv("RAHGO_DOCUMENT_UPLOADS_ENABLED", "false").lower() != "true":
