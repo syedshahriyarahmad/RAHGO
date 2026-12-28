@@ -412,6 +412,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
   const profileChecks=[
     Boolean(user.full_name),Boolean(user.email),Boolean(phoneNumber),Boolean(country),
     Boolean(profile?.nationality_code),Boolean(language),Boolean(skills.length),
+    Boolean(experienceYears.trim()),Boolean(languagesText.trim()),Boolean(careerGoals.trim()),
     Boolean(preferredCountries.length),Boolean(preferredCategories.length),
   ];
   const profileProgress=Math.round(profileChecks.filter(Boolean).length/profileChecks.length*100);
