@@ -102,13 +102,13 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
   const load=useCallback(async()=>{
     setLoading(true);setError("");
     try{
-      const [me,stats,documentRows,profileRow,educationRows,health]=await Promise.all([
+      const [me,stats,documentRows,profileRow,educationRows,applicationRows,health]=await Promise.all([
         request("/api/v1/auth/me"),request("/api/v1/dashboard/overview"),request("/api/v1/documents"),
         request("/api/v1/users/me/profile"),request("/api/v1/users/me/education").catch(()=>({items:[]})),
-        request("/api/v1/health").catch(()=>null),
+        request("/api/v1/applications"),request("/api/v1/health").catch(()=>null),
       ]);
       setUser(me);setOverview({...stats,documents_uploaded:(documentRows.items||[]).length} as Overview & {documents_uploaded:number});
-      setDocuments(documentRows.items||[]);setProfile(profileRow);setEducationRecords(educationRows.items||[]);
+      setDocuments(documentRows.items||[]);setProfile(profileRow);setEducationRecords(educationRows.items||[]);setApplications(applicationRows||[]);
       setFeatureReadiness(health?.feature_readiness||null);setName(me.full_name);setCountry(me.country_code||"");setLanguage(me.preferred_language||"en");
       setPhoneNumber(profileRow?.phone_number||"");setSkills(profileRow?.skills||[]);setPreferredCountries(profileRow?.preferred_countries||[]);
       setNationality(profileRow?.nationality_code||"");
@@ -133,8 +133,8 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
       if(selected==="Education"){const [e,d]=await Promise.all([request("/api/v1/users/me/education"),request("/api/v1/documents")]);setEducationRecords(e.items||[]);setDocuments(d.items||[]);}
       if(selected==="Saved"){const v=await request("/api/v1/users/me/saved");setSaved(v.items||[]);}
       if(selected==="Applications"||selected==="Calendar"){
-        const [applicationRows,reminderRows]=await Promise.all([request("/api/v1/applications"),request("/api/v1/users/me/reminders")]);
-        setApplications(applicationRows);setReminders(reminderRows.items||[]);
+        const [applicationRows,reminderRows,documentRows]=await Promise.all([request("/api/v1/applications"),request("/api/v1/users/me/reminders"),request("/api/v1/documents")]);
+        setApplications(applicationRows);setReminders(reminderRows.items||[]);setDocuments(documentRows.items||[]);
       }
       if(selected==="Profile"||selected==="Education"){
         const v=await request("/api/v1/users/me/profile");
@@ -593,7 +593,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
       </div>
       {busy&&<p>Processing your request…</p>}
       {documents.length===0?<p>No documents uploaded.</p>:documents.map(document=><article className="rahgo-user-item" key={document.id}>
-        <div><strong>{document.filename}</strong><small>{document.document_type.replaceAll("_"," ")} · {(document.size_bytes/1024/1024).toFixed(2)} MB · {document.upload_status}</small><span className={"rahgo-document-scan scan-"+document.scan_status}><ShieldCheck size={12}/>{document.scan_status.replaceAll("_"," ")}</span></div>
+        <div><strong>{document.filename}</strong><small>{document.document_type.replaceAll("_"," ")} · {(document.size_bytes/1024/1024).toFixed(2)} MB · {document.upload_status}</small><small>Linked to: {document.application_id?(applications.find(item=>item.id===document.application_id)?.opportunity.title||"Application"):document.education_record_id?(educationRecords.find(record=>record.id===document.education_record_id)?.degree_title||"Education record"):"Not linked"}</small><span className={"rahgo-document-scan scan-"+document.scan_status}><ShieldCheck size={12}/>{document.scan_status.replaceAll("_"," ")}</span></div>
         <div className="rahgo-user-document-actions">{document.download_available?<button onClick={()=>void downloadDocument(document.id)} disabled={busy}><Download size={13}/> Download</button>:<span className="rahgo-document-wait">Scan: {document.scan_status}</span>}<button onClick={()=>void deleteDocument(document.id)} disabled={busy}><Trash2 size={13}/> Delete</button></div>
       </article>)}
     </section>}
