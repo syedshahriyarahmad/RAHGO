@@ -10,7 +10,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "lucide-react": "0.545.0",
@@ -19,6 +20,7 @@
     "react-dom": "19.1.10"
   },
   "devDependencies": {
+    "@playwright/test": "1.57.0",
     "@types/node": "22.15.3",
     "@types/react": "19.1.0",
     "@types/react-dom": "19.1.0",
