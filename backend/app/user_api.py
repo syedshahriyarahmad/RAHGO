@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from .auth_api import get_current_user
 from .database import get_db
-from .models import Application, ApplicationDocument, ApplicationReminder, Country, EducationRecord, Opportunity, SavedOpportunity, SearchAlert, User, UserProfile
+from .models import Application, ApplicationDocument, ApplicationReminder, AuditLog, Country, EducationRecord, Opportunity, SavedOpportunity, SearchAlert, User, UserProfile
 from .schemas import PublicOpportunity
 from .user_schemas import EducationRecordCreate, EducationRecordUpdate, ApplicationCreate, ApplicationReminderCreate, ApplicationResponse, ApplicationUpdate, SearchAlertCreate, UserProfileResponse, UserProfileUpdate, WorkspaceOverview
 
@@ -230,7 +230,9 @@ def create_application(payload: ApplicationCreate,user: User=Depends(get_current
     if existing:raise HTTPException(status_code=409,detail="An application tracker record already exists for this opportunity.")
     applied_at=datetime.now(timezone.utc) if payload.status=="applied" else None
     record=Application(user_id=user.id,opportunity_id=opportunity.id,status=payload.status,personal_deadline=payload.personal_deadline,applied_at=applied_at,notes=payload.notes)
-    db.add(record);db.commit();db.refresh(record)
+    db.add(record);db.flush()
+    db.add(AuditLog(actor_type="user",actor_id=user.id,action="application.status_changed",resource_type="application",resource_id=record.id,metadata_json={"from_status":None,"to_status":record.status}))
+    db.commit();db.refresh(record)
     return _application_response(record,opportunity)
 
 @router.patch("/applications/{application_id}",response_model=ApplicationResponse)
@@ -238,8 +240,11 @@ def update_application(application_id: UUID,payload: ApplicationUpdate,user: Use
     record=db.scalar(select(Application).where(Application.id==application_id,Application.user_id==user.id))
     if record is None:raise HTTPException(status_code=404,detail="Application record not found.")
     updates=payload.model_dump(exclude_unset=True)
+    previous_status=record.status
     if "status" in updates and updates["status"]=="applied" and record.applied_at is None:record.applied_at=datetime.now(timezone.utc)
     for key,value in updates.items():setattr(record,key,value)
+    if "status" in updates and updates["status"] != previous_status:
+        db.add(AuditLog(actor_type="user",actor_id=user.id,action="application.status_changed",resource_type="application",resource_id=record.id,metadata_json={"from_status":previous_status,"to_status":updates["status"]}))
     db.commit();db.refresh(record)
     opportunity=_published_opportunity(db,record.opportunity_id)
     return _application_response(record,opportunity)
@@ -428,3 +433,23 @@ def export_my_account_data(user: User = Depends(get_current_user), db: Session =
         } for row in alerts],
         "note": "This export contains account data and document metadata, not the private file contents.",
     })
+
+@router.get("/applications/{application_id}/history")
+def list_application_status_history(application_id: UUID,user: User=Depends(get_current_user),db: Session=Depends(get_db)):
+    record=db.scalar(select(Application).where(Application.id==application_id,Application.user_id==user.id))
+    if record is None:
+        raise HTTPException(status_code=404,detail="Application record not found.")
+    rows=db.scalars(
+        select(AuditLog).where(
+            AuditLog.actor_type=="user",
+            AuditLog.actor_id==user.id,
+            AuditLog.action=="application.status_changed",
+            AuditLog.resource_type=="application",
+            AuditLog.resource_id==record.id,
+        ).order_by(AuditLog.created_at.asc())
+    ).all()
+    return {"items":[{
+        "from_status":(row.metadata_json or {}).get("from_status"),
+        "to_status":(row.metadata_json or {}).get("to_status"),
+        "changed_at":row.created_at.isoformat(),
+    } for row in rows]}
