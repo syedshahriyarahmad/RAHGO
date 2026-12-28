@@ -5,12 +5,13 @@ import { fetchWithNetworkDiagnostics } from "@/lib/rahgo-network";
 import { useCallback, useEffect, useState, type FormEvent, type ChangeEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BellRing, Bookmark, CalendarClock, CheckCircle2, CircleAlert, FileText, LoaderCircle, LogOut, RefreshCw, Search, Settings2, UserRound, Download, Trash2, ShieldCheck, Home, Compass, LayoutDashboard, GraduationCap, BriefcaseBusiness, ChevronRight, Globe2, CreditCard, HelpCircle, Bell, Building2, BookOpen, CalendarDays, Sparkles, SlidersHorizontal, ArrowUpRight, Menu } from "lucide-react";
+import { BellRing, Bookmark, CalendarClock, CheckCircle2, CircleAlert, FileText, LoaderCircle, LogOut, RefreshCw, Search, Settings2, UserRound, Download, Trash2, ShieldCheck, Home, Compass, LayoutDashboard, GraduationCap, BriefcaseBusiness, ChevronRight, Globe2, CreditCard, HelpCircle, Bell, Building2, BookOpen, CalendarDays, Sparkles, SlidersHorizontal, ArrowUpRight, Menu, type LucideIcon } from "lucide-react";
 import { studyDestinations, launchLanguages } from "@/config/platform-catalog";
 import { SupportContactPanel } from "@/components/support-contact";
 import { BrandMark } from "@/components/brand-mark";
 
 type Me={id:string;full_name:string;email:string;country_code?:string|null;preferred_language:string};
+type DashboardNavItem={label:string;icon:LucideIcon;tab?: "Overview"|"Explore"|"Recommendations"|"Saved"|"Applications"|"Documents"|"Profile"|"Education"|"Alerts"|"Notifications"|"Calendar"|"Career Services"|"Billing"|"Help"|"Settings";href?:string};
 type Overview={saved_opportunities:number;applications:number;reminders:number;active_alerts:number;upcoming_deadlines:number};
 type Opportunity={id:string;title:string;slug:string;kind:string;provider_name?:string|null;country_code?:string|null;deadline?:string|null;description?:string|null;eligibility_summary?:string|null;official_url:string;verification_status?:string};
 type Saved={saved_at:string;opportunity:Opportunity};
@@ -338,7 +339,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
   if(loading)return <div className="rahgo-user-dashboard-state"><RefreshCw size={18} className="rahgo-feed-spin"/> Loading your workspace…</div>;
   if(!user)return <div className="rahgo-user-dashboard-state"><CircleAlert size={18}/><strong>Sign in required</strong><p>{error||"Your account could not be loaded."}</p><Link href="/login">Go to login</Link></div>;
 
-  const dashboardNavGroups=[
+  const dashboardNavGroups:{heading:string;items:DashboardNavItem[]}[]=[
     {heading:"",items:[{label:"Overview",icon:LayoutDashboard,tab:"Overview" as const}]},
     {heading:"MY ACCOUNT",items:[{label:"My Profile",icon:UserRound,tab:"Profile" as const},{label:"My Education",icon:GraduationCap,tab:"Education" as const},{label:"My Documents",icon:FileText,tab:"Documents" as const}]},
     {heading:"OPPORTUNITIES",items:[{label:"Explore Opportunities",icon:Compass,tab:"Explore" as const},{label:"Recommended for Me",icon:Sparkles,tab:"Recommendations" as const},{label:"Saved Opportunities",icon:Bookmark,tab:"Saved" as const},{label:"Universities",icon:Building2,href:"/study-abroad"}]},
@@ -370,7 +371,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
       <Link href="/dashboard" className="rahgo-workspace-brand"><BrandMark className="rahgo-workspace-brand-mark" /><span>RAHGO<small>STUDENT WORKSPACE</small></span></Link>
       <div className="rahgo-workspace-user"><span className="rahgo-workspace-avatar">{user.full_name.split(" ").map(part=>part[0]).slice(0,2).join("").toUpperCase()}</span><span><strong>{user.full_name}</strong><small>{user.email}</small></span></div>
       <nav className="rahgo-workspace-nav rahgo-workspace-nav-full" aria-label="Student workspace">
-        {dashboardNavGroups.map(group=><div className="rahgo-workspace-nav-group" key={group.heading||"overview"}>{group.heading&&<span className="rahgo-workspace-nav-label">{group.heading}</span>}{group.items.map(item=>{const Icon=item.icon;return "href" in item?<Link key={item.label} href={item.href} onClick={()=>setMobileSidebarOpen(false)}><Icon size={16}/><span>{item.label}</span></Link>:<button key={item.label} type="button" className={activeTab(item.tab)?"active":""} aria-current={activeTab(item.tab)?"page":undefined} onClick={()=>chooseTab(item.tab)}><Icon size={16}/><span>{item.label}</span></button>;})}</div>)}
+        {dashboardNavGroups.map(group=><div className="rahgo-workspace-nav-group" key={group.heading||"overview"}>{group.heading&&<span className="rahgo-workspace-nav-label">{group.heading}</span>}{group.items.map(({label,icon:Icon,tab:target,href})=>href?<Link key={label} href={href} onClick={()=>setMobileSidebarOpen(false)}><Icon size={16}/><span>{label}</span></Link>:<button key={label} type="button" className={activeTab(target!)?"active":""} aria-current={activeTab(target!)?"page":undefined} onClick={()=>chooseTab(target!)}><Icon size={16}/><span>{label}</span></button>)}</div>)}
       </nav>
       <div className="rahgo-workspace-sidebar-bottom"><button type="button" onClick={logout}><LogOut size={15}/> Logout</button></div>
     </aside>
