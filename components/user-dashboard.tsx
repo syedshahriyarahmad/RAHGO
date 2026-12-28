@@ -15,11 +15,12 @@ type DashboardNavItem={label:string;icon:LucideIcon;tab?: "Overview"|"Explore"|"
 type Overview={saved_opportunities:number;applications:number;reminders:number;active_alerts:number;upcoming_deadlines:number};
 type Opportunity={id:string;title:string;slug:string;kind:string;provider_name?:string|null;country_code?:string|null;deadline?:string|null;description?:string|null;eligibility_summary?:string|null;official_url:string;verification_status?:string};
 type Saved={saved_at:string;opportunity:Opportunity};
-type Application={id:string;opportunity_id:string;status:string;personal_deadline?:string|null;applied_at?:string|null;notes?:string|null;opportunity:Opportunity};
+type Application={id:string;opportunity_id:string;status:string;status_source?:"student_reported";personal_deadline?:string|null;applied_at?:string|null;notes?:string|null;opportunity:Opportunity};
 type Alert={id:string;query_payload:Record<string,unknown>;frequency:string;is_active:boolean;created_at:string};
 type Document={id:string;application_id?:string|null;education_record_id?:string|null;filename:string;mime_type:string;size_bytes:number;document_type:string;upload_status:string;scan_status:string;uploaded_at:string;scanned_at?:string|null;download_available:boolean};
 type Notification={id:string;type:string;title:string;body:string;read_at?:string|null;created_at:string};
 type Reminder={id:string;application_id:string;remind_at:string;message:string;sent_at?:string|null};
+type FeatureReadiness={document_storage_configured?:boolean;document_scanning_configured?:boolean;redis_broker_configured?:boolean;background_worker_connected?:boolean;background_scheduler_connected?:boolean;document_uploads_enabled?:boolean;openai_assistant_enabled?:boolean;public_ai_assistant_enabled?:boolean};
 type Profile={user_id:string;nationality_code?:string|null;education_level?:string|null;institution_name?:string|null;graduation_year?:number|null;field_of_study?:string|null;experience_years?:number|null;skills?:string[];languages?:string[];preferred_countries?:string[];discovery_preferences?:Record<string,unknown>};
 type EducationDocument={id:string;filename:string;document_type:string;upload_status:string;scan_status:string;download_available:boolean};
 type ExperienceRecord={id:string;role:string;organization:string;type:string;location:string;start_month:string;start_year:string;end_month:string;end_year:string;currently_working:boolean;description:string};
@@ -36,6 +37,8 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
   const api=(process.env.NEXT_PUBLIC_RAHGO_API_URL||"").replace(/\/$/,"");
   const [user,setUser]=useState<Me|null>(null);
   const [overview,setOverview]=useState<Overview|null>(null);
+  const [featureReadiness,setFeatureReadiness]=useState<FeatureReadiness|null>(null);
+  const documentUploadsEnabled=featureReadiness?.document_uploads_enabled===true;
   const [tab,setTab]=useState<"Overview"|"Explore"|"Recommendations"|"Saved"|"Applications"|"Documents"|"Profile"|"Education"|"Alerts"|"Notifications"|"Calendar"|"Career Services"|"Billing"|"Help"|"Settings">(initialTab);
   const [exploreResults,setExploreResults]=useState<Opportunity[]>([]);
   const [recommendedResults,setRecommendedResults]=useState<Opportunity[]>([]);
@@ -93,8 +96,21 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
   const load=useCallback(async()=>{
     setLoading(true);setError("");
     try{
-      const [me,stats,documentRows,profileRow]=await Promise.all([request("/api/v1/auth/me"),request("/api/v1/dashboard/overview"),request("/api/v1/documents"),request("/api/v1/users/me/profile")]);
-      setUser(me);setOverview({...stats,documents_uploaded:(documentRows.items||[]).length} as Overview & {documents_uploaded:number});setDocuments(documentRows.items||[]);setProfile(profileRow);setName(me.full_name);setCountry(me.country_code||"");setLanguage(me.preferred_language||"en");
+      const [me,stats,documentRows,profileRow,educationRows,health]=await Promise.all([
+        request("/api/v1/auth/me"),request("/api/v1/dashboard/overview"),request("/api/v1/documents"),
+        request("/api/v1/users/me/profile"),request("/api/v1/users/me/education").catch(()=>({items:[]})),
+        request("/api/v1/health").catch(()=>null),
+      ]);
+      setUser(me);setOverview({...stats,documents_uploaded:(documentRows.items||[]).length} as Overview & {documents_uploaded:number});
+      setDocuments(documentRows.items||[]);setProfile(profileRow);setEducationRecords(educationRows.items||[]);
+      setFeatureReadiness(health?.feature_readiness||null);setName(me.full_name);setCountry(me.country_code||"");setLanguage(me.preferred_language||"en");
+      setPhoneNumber(profileRow?.phone_number||"");setSkills(profileRow?.skills||[]);setPreferredCountries(profileRow?.preferred_countries||[]);
+      setNationality(profileRow?.nationality_code||"");
+      const preferences=profileRow?.discovery_preferences||{};
+      setPreferredCategories(Array.isArray(preferences.opportunity_categories)?preferences.opportunity_categories:[]);
+      setPreferredDegrees(Array.isArray(preferences.degree_levels)?preferences.degree_levels:[]);
+      setPreferredFunding(Array.isArray(preferences.funding_types)?preferences.funding_types:[]);
+      setWorkStudyPreferences(Array.isArray(preferences.work_study_preferences)?preferences.work_study_preferences:[]);
     }catch(e){
       const message=e instanceof Error?e.message:"Could not load your account.";
       if(message.toLowerCase().includes("authentication")||message.includes("401"))router.replace("/login");
@@ -184,6 +200,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
     finally{setBusy(false);}
   };
   const uploadAcademicFile=async(file:File,educationRecordId:string,selectedType:string)=>{
+    if(!documentUploadsEnabled){setError("Private document uploads are unavailable until storage, malware scanning, Redis, the background worker and scheduler are all ready.");return;}
     setBusy(true);setError("");setNotice("");
     try{
       const requestData=await request("/api/v1/documents/upload-url",{method:"POST",body:JSON.stringify({
@@ -275,6 +292,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
   };
 
   const uploadDocument=async(event:ChangeEvent<HTMLInputElement>,educationRecordId?:string,selectedType?:string)=>{
+    if(!documentUploadsEnabled){event.target.value="";setError("Private document uploads are unavailable until storage, malware scanning, Redis, the background worker and scheduler are all ready.");return;}
     const file=event.target.files?.[0];
     event.target.value="";
     if(!file)return;
@@ -346,10 +364,9 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
   const activeTab=(value:string)=>tab===value;
   const chooseTab=(value:typeof tab)=>{setTab(value);setMobileSidebarOpen(false);};
   const profileChecks=[
-    Boolean(user.full_name),Boolean(user.email),Boolean(phoneNumber),Boolean(profile?.nationality_code),
-    Boolean(profile?.education_level),Boolean(profile?.field_of_study),
-    Boolean(profile?.skills?.length),Boolean(profile?.preferred_countries?.length),
-    documents.length>0,
+    Boolean(user.full_name),Boolean(user.email),Boolean(phoneNumber),Boolean(country),
+    Boolean(profile?.nationality_code),Boolean(language),Boolean(skills.length),
+    Boolean(preferredCountries.length),Boolean(preferredCategories.length),
   ];
   const profileProgress=Math.round(profileChecks.filter(Boolean).length/profileChecks.length*100);
   const highestEducation=educationRecords.find(record=>record.is_highest)||null;
@@ -387,7 +404,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
           <button onClick={()=>setTab("Saved")}><span className="action-icon violet"><Bookmark size={20}/></span><strong>My saved opportunities</strong><small>Open the opportunities you bookmarked</small><ChevronRight size={17}/></button>
           <button onClick={()=>setTab("Applications")}><span className="action-icon blue"><CalendarClock size={20}/></span><strong>Track applications</strong><small>Update status and manage deadlines</small><ChevronRight size={17}/></button>
           <button onClick={()=>setTab("Documents")}><span className="action-icon teal"><FileText size={20}/></span><strong>Manage documents</strong><small>Review your private files and academic attachments</small><ChevronRight size={17}/></button>
-          <button onClick={()=>setTab("Education")}><span className="action-icon violet"><GraduationCap size={20}/></span><strong>Add education</strong><small>Update your primary qualification</small><ChevronRight size={17}/></button>
+          <button onClick={()=>setTab("Education")}><span className="action-icon violet"><GraduationCap size={20}/></span><strong>Add education</strong><small>Add or manage multiple qualifications</small><ChevronRight size={17}/></button>
         </div>
         <div className="rahgo-workspace-bottom-grid">
           <section className="rahgo-workspace-panel"><div><h2>Quick setup</h2><p>Three useful actions to get started.</p></div><button onClick={()=>setTab("Profile")}><CheckCircle2 size={16}/> Complete your profile <ChevronRight size={15}/></button><button type="button" onClick={()=>{setSelectedOpportunity(null);setTab("Explore");}}><Compass size={16}/> Explore opportunities <ChevronRight size={15}/></button><button onClick={()=>setTab("Alerts")}><BellRing size={16}/> Create an opportunity alert <ChevronRight size={15}/></button></section>
@@ -422,7 +439,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
       </article>)}</div>}
     </section>}
     {tab==="Saved"&&<section className="rahgo-user-data-card"><h2>Saved opportunities</h2>{busy?<p>Loading…</p>:saved.length===0?<p>No saved opportunities yet. Browse published listings and save ones you may apply for.</p>:saved.map(item=><article className="rahgo-user-item" key={item.opportunity.id}><div><strong>{item.opportunity.title}</strong><small>{item.opportunity.kind} · {item.opportunity.country_code||"Country not specified"} · Deadline: {deadline(item.opportunity.deadline)}</small><Link href={"/opportunity/"+item.opportunity.slug}>View opportunity</Link></div><button onClick={()=>void removeSaved(item.opportunity.id)} disabled={busy}>Remove saved</button></article>)}</section>}
-    {tab==="Applications"&&<section className="rahgo-user-data-card"><div className="rahgo-user-section-heading"><CalendarClock size={18}/><div><h2>Application tracker and reminders</h2><p>Track progress and schedule an in-app reminder for each application.</p></div></div>{busy?<p>Loading…</p>:applications.length===0?<p>You have no application records yet. Open a saved listing and add it to your tracker.</p>:applications.map(item=><article className="rahgo-user-item rahgo-application-item" key={item.id}><div><strong>{item.opportunity.title}</strong><small>{item.opportunity.kind} · Personal deadline: {deadline(item.personal_deadline)}</small><Link href={"/opportunity/"+item.opportunity.slug}>Open listing</Link>{item.notes&&<small>{item.notes}</small>}<div className="rahgo-reminder-list">{reminders.filter(reminder=>reminder.application_id===item.id).map(reminder=><div className="rahgo-reminder-row" key={reminder.id}><span><CalendarClock size={12}/>{new Date(reminder.remind_at).toLocaleString()} · {reminder.message}{reminder.sent_at?" · Sent":""}</span>{!reminder.sent_at&&<button type="button" onClick={()=>void deleteReminder(reminder)} disabled={busy}>Remove</button>}</div>)}</div><div className="rahgo-reminder-form"><label>Reminder time<input type="datetime-local" value={reminderInputs[item.id]?.at||""} onChange={e=>setReminderInput(item.id,"at",e.target.value)} disabled={busy}/></label><label>Reminder message<input value={reminderInputs[item.id]?.message||""} onChange={e=>setReminderInput(item.id,"message",e.target.value)} placeholder="e.g. Finish motivation letter" maxLength={240} disabled={busy}/></label><button type="button" onClick={()=>void createReminder(item.id)} disabled={busy}>Schedule reminder</button></div></div><label>Status<select value={item.status} onChange={e=>void changeStatus(item.id,e.target.value)} disabled={busy}>{statuses.map(v=><option key={v} value={v}>{statusLabel(v)}</option>)}</select></label></article>)}</section>}
+    {tab==="Applications"&&<section className="rahgo-user-data-card"><div className="rahgo-user-section-heading"><CalendarClock size={18}/><div><h2>Application tracker and reminders</h2><p>Track your own progress and schedule reminders. Statuses are self-reported by you; RAHGO does not receive live acceptance, rejection or review updates from universities or employers.</p></div></div>{busy?<p>Loading…</p>:applications.length===0?<p>You have no application records yet. Open a saved listing and add it to your tracker.</p>:applications.map(item=><article className="rahgo-user-item rahgo-application-item" key={item.id}><div><strong>{item.opportunity.title}</strong><small>{item.opportunity.kind} · Personal deadline: {deadline(item.personal_deadline)}</small><Link href={"/opportunity/"+item.opportunity.slug}>Open listing</Link>{item.notes&&<small>{item.notes}</small>}<div className="rahgo-reminder-list">{reminders.filter(reminder=>reminder.application_id===item.id).map(reminder=><div className="rahgo-reminder-row" key={reminder.id}><span><CalendarClock size={12}/>{new Date(reminder.remind_at).toLocaleString()} · {reminder.message}{reminder.sent_at?" · Sent":""}</span>{!reminder.sent_at&&<button type="button" onClick={()=>void deleteReminder(reminder)} disabled={busy}>Remove</button>}</div>)}</div><div className="rahgo-reminder-form"><label>Reminder time<input type="datetime-local" value={reminderInputs[item.id]?.at||""} onChange={e=>setReminderInput(item.id,"at",e.target.value)} disabled={busy}/></label><label>Reminder message<input value={reminderInputs[item.id]?.message||""} onChange={e=>setReminderInput(item.id,"message",e.target.value)} placeholder="e.g. Finish motivation letter" maxLength={240} disabled={busy}/></label><button type="button" onClick={()=>void createReminder(item.id)} disabled={busy}>Schedule reminder</button></div></div><label>Your status<select value={item.status} onChange={e=>void changeStatus(item.id,e.target.value)} disabled={busy}>{statuses.map(v=><option key={v} value={v}>{statusLabel(v)}</option>)}</select></label></article>)}</section>}
     {tab==="Education"&&<section className="rahgo-user-data-card rahgo-education-workspace">
       <div className="rahgo-user-section-heading"><GraduationCap size={20}/><div><h2>My Education</h2><p>Manage your academic qualifications and build your education profile for global opportunities.</p></div></div>
       <div className="rahgo-education-summary"><div><span>EDUCATION PROFILE</span><strong>{educationRecords.length} qualification{educationRecords.length===1?"":"s"} added</strong><small>Up to 30 records · Private by default</small></div><div><span>PROFILE COMPLETION</span><strong>{educationProgress}%</strong><div className="rahgo-education-progress"><i style={{width:educationProgress+"%"}}/></div></div></div>
@@ -436,6 +453,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
       </div>}
       {educationSubtab==="Add Education"&&<form className="rahgo-education-form" onSubmit={saveEducation}>
         <div className="rahgo-education-section-head"><div><h3>{editingEducation?"Edit qualification":"Add education"}</h3><p>Each qualification is saved as a separate private record. GPA and percentage are optional.</p></div>{editingEducation&&<button type="button" onClick={()=>{setEditingEducation(null);setEducationSubtab("History");}}>Cancel edit</button>}</div>
+        {!documentUploadsEnabled&&<div className="rahgo-document-readiness" role="status"><strong>Document uploads are temporarily unavailable.</strong><span>New files can be added only after private storage, ClamAV malware scanning, Redis, the background worker and scheduler pass live readiness checks. You can still manage your education records and view existing attachments.</span></div>}
         <div className="rahgo-education-form-grid">
           <label>Education level<select name="education_level" required defaultValue={editingEducation?.education_level||"higher_secondary"}>{educationLevels.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
           <label>Qualification / degree title<input name="degree_title" required maxLength={180} defaultValue={editingEducation?.degree_title||""} placeholder="e.g. FSc Pre-Medical, BS Computer Science"/></label>
@@ -457,7 +475,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
           <label>Percentage (optional)<input name="percentage" type="number" min="0" max="100" step="0.01" defaultValue={editingEducation?.percentage??""}/></label>
           <label>Class / division (optional)<input name="class_division" defaultValue={editingEducation?.class_division||""}/></label>
           <label className="wide">Notes<textarea name="notes" rows={3} defaultValue={editingEducation?.notes||""}/></label>
-          <label>Academic document (optional)<input name="academic_document" type="file" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/png,image/jpeg"/></label>
+          <label>Academic document (optional)<input name="academic_document" type="file" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/png,image/jpeg" disabled={!documentUploadsEnabled||busy}/></label>
           <label>Document category<select name="academic_document_type" defaultValue="academic_certificate"><option value="academic_certificate">Certificate</option><option value="academic_transcript">Transcript / marksheet</option><option value="enrollment_letter">Enrollment letter</option><option value="academic_other">Other supporting document</option></select></label>
           <div className="rahgo-education-checks"><label><input type="checkbox" name="currently_studying" defaultChecked={editingEducation?.currently_studying||false}/> Currently studying</label><label><input type="checkbox" name="is_highest" defaultChecked={editingEducation?.is_highest||educationRecords.length===0}/> Mark as highest qualification</label><label><input type="checkbox" name="is_public" defaultChecked={editingEducation?.is_public||false}/> Allow public-profile display (private by default)</label></div>
         </div>
@@ -510,7 +528,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
     </section>}
 
     {tab==="Recommendations"&&<section className="rahgo-user-data-card rahgo-dashboard-explore">
-      <div className="rahgo-user-section-heading"><Sparkles size={19}/><div><h2>Recommended for me</h2><p>Relevant, currently published opportunities are loaded from the same live catalogue as Explore. Matching uses your saved country, skills and study field.</p></div></div>
+      <div className="rahgo-user-section-heading"><Sparkles size={19}/><div><h2>Recommended for me</h2><p>These are preference-based matches from the published catalogue, ranked using your saved country, skills and study field. They are not AI-generated decisions or provider-confirmed eligibility results.</p></div></div>
       {busy?<p>Finding published opportunities…</p>:recommendedMatches.length===0?<div className="rahgo-dashboard-empty"><p>No open verified opportunities are available to recommend right now.</p><button type="button" onClick={()=>setTab("Explore")}>Search all opportunities</button></div>:<div className="rahgo-dashboard-opportunity-list">{recommendedMatches.slice(0,30).map(opportunity=><article className="rahgo-dashboard-opportunity-card" key={opportunity.id}><div><span className="rahgo-dashboard-kind">{statusLabel(opportunity.kind)}</span><h3>{opportunity.title}</h3><p>{opportunity.provider_name||"Provider not specified"} · {opportunity.country_code||"Location not specified"}</p><small>Deadline: {deadline(opportunity.deadline)}</small></div><button type="button" onClick={()=>{setSelectedOpportunity(opportunity);setTab("Explore");}}>View in Explore <ChevronRight size={14}/></button></article>)}</div>}
     </section>}
 
@@ -544,10 +562,10 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
     {tab==="Documents"&&<section className="rahgo-user-data-card">
       <div className="rahgo-user-section-heading"><FileText size={18}/><div><h2>Private documents</h2><p>Only your signed-in account can access these files. Downloads stay locked until malware scanning reports clean.</p></div></div>
       <div className="rahgo-user-document-upload">
-        <p className="rahgo-document-upload-status">Upload a private CV, resume, certificate or supporting document. Files remain private and downloads are enabled only after the security scan completes.</p>
-        <label>Document type<select value={documentType} onChange={e=>setDocumentType(e.target.value)} disabled={busy}><option value="cv">CV</option><option value="resume">Resume</option><option value="cover_letter">Cover letter</option><option value="motivation_letter">Motivation letter</option><option value="academic">Academic document</option><option value="certificate">Certificate</option><option value="other">Other</option></select></label>
-        <label className="rahgo-user-document-file">Choose a document<input type="file" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/png,image/jpeg" onChange={uploadDocument}/></label>
-        <small>PDF, DOCX, TXT, PNG and JPG files are accepted. If the service is not ready, RAHGO will show the actual API error; a file will not be marked uploaded unless storage confirms it.</small>
+        <p className="rahgo-document-upload-status">{documentUploadsEnabled?"Secure private uploads are enabled. Files remain private and downloads are available only after malware scanning reports clean.":"Existing documents remain private and can be managed below. New uploads are disabled until private storage, ClamAV malware scanning, Redis, the background worker and scheduler all pass live readiness checks."}</p>
+        <label>Document type<select value={documentType} onChange={e=>setDocumentType(e.target.value)} disabled={busy||!documentUploadsEnabled}><option value="cv">CV</option><option value="resume">Resume</option><option value="cover_letter">Cover letter</option><option value="motivation_letter">Motivation letter</option><option value="academic">Academic document</option><option value="certificate">Certificate</option><option value="other">Other</option></select></label>
+        <label className="rahgo-user-document-file">Choose a document<input type="file" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/png,image/jpeg" onChange={uploadDocument} disabled={busy||!documentUploadsEnabled}/></label>
+        <small>When uploads are enabled, PDF, DOCX, TXT, PNG and JPEG files up to 20 MB are accepted after server-side content validation and malware scanning.</small>
       </div>
       {busy&&<p>Processing your request…</p>}
       {documents.length===0?<p>No documents uploaded.</p>:documents.map(document=><article className="rahgo-user-item" key={document.id}>
