@@ -240,6 +240,8 @@ def update_application(application_id: UUID,payload: ApplicationUpdate,user: Use
     record=db.scalar(select(Application).where(Application.id==application_id,Application.user_id==user.id))
     if record is None:raise HTTPException(status_code=404,detail="Application record not found.")
     updates=payload.model_dump(exclude_unset=True)
+    if "status" in updates and updates["status"] is None:
+        raise HTTPException(status_code=422,detail="Application status cannot be empty.")
     previous_status=record.status
     if "status" in updates and updates["status"]=="applied" and record.applied_at is None:record.applied_at=datetime.now(timezone.utc)
     for key,value in updates.items():setattr(record,key,value)
