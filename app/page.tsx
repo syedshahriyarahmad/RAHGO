@@ -5,13 +5,17 @@ import { NewsletterSignup } from "@/components/newsletter-signup";
 import { useState } from "react";
 import {
   ArrowRight, ArrowUpRight, Search, Laptop,
-  Trophy, Medal, CalendarDays, HandCoins, BookOpen, Globe2, ShieldCheck,
+  Trophy, Medal, CalendarDays, HandCoins, BookOpen, GraduationCap, Globe2, ShieldCheck,
   Users, Zap, Bell, Microscope, CheckCircle2, UserRoundPlus
 } from "lucide-react";
 import { SiteFooter, SiteHeader } from "@/components/site-shell";
 import { HeroArtwork } from "@/components/hero-artwork";
+import { OpportunityFeed } from "@/components/opportunity-feed";
 
 const categories = [
+  { name: "Scholarships", href: "/scholarships", icon: BookOpen, tone: "blue" },
+  { name: "Jobs", href: "/jobs", icon: Laptop, tone: "cyan" },
+  { name: "Universities", href: "/universities", icon: GraduationCap, tone: "blue" },
   { name: "Internships", href: "/internships", icon: Laptop, tone: "cyan" },
   { name: "Fellowships", href: "/fellowships", icon: Medal, tone: "pink" },
   { name: "Competitions", href: "/competitions", icon: Trophy, tone: "gold" },
@@ -82,6 +86,11 @@ export default function HomePage() {
               </Link>)}
             </div>
           </div>
+        </section>
+
+        <section className="container rahgo-home-live-opportunities">
+          <div className="rahgo-home-live-heading"><div><span>REAL, REVIEWED LISTINGS</span><h2>Explore current opportunities</h2><p>Browse public listings before creating an account. Sign in only when you want to save or track an opportunity.</p></div><Link href="/explore">Browse all opportunities <ArrowRight size={15}/></Link></div>
+          <OpportunityFeed endpoint="/api/v1/opportunities?page=1&page_size=4&open_now=true" label="published opportunities" />
         </section>
 
         <section className="container rahgo-reference-trust" aria-label="RAHGO platform features">

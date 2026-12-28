@@ -56,3 +56,30 @@ async def student_assistant(
     _record_attempt(db, "ai_assistant", ip_hash, subject_hash, True)
     db.commit()
     return {"answer": answer, "stored_by_rahgo": False}
+
+
+@router.post("/public-assistant")
+async def public_assistant(payload: AssistantRequest, request: Request, db: Session = Depends(get_db)):
+    """Public help chat; disabled by default and rate-limited by client IP."""
+    import os
+    if os.getenv("RAHGO_PUBLIC_AI_ENABLED", "false").lower() != "true" or not openai_enabled():
+        raise HTTPException(status_code=503, detail="The public RAHGO assistant is not enabled yet.")
+    try:
+        ip_hash, subject_hash = _check_rate_limit(
+            db, "public_ai_assistant", request.client.host if request.client else "unknown", None
+        )
+    except AuthError as error:
+        raise HTTPException(status_code=error.status_code, detail=str(error)) from error
+    try:
+        answer = await generate_assistant_reply(payload.message)
+    except OpenAINotConfigured as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except OpenAIRequestError as error:
+        _record_attempt(db, "public_ai_assistant", ip_hash, subject_hash, False)
+        db.commit()
+        raise HTTPException(status_code=502, detail=str(error)) from error
+    _record_attempt(db, "public_ai_assistant", ip_hash, subject_hash, True)
+    db.commit()
+    return {"answer": answer, "stored_by_rahgo": False}

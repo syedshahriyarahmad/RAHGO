@@ -93,6 +93,7 @@ class UserProfileUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=180)
     country_code: str | None = Field(default=None, min_length=2, max_length=2)
     preferred_language: str | None = Field(default=None, min_length=2, max_length=10)
+    phone_number: str | None = Field(default=None, max_length=16)
     nationality_code: str | None = Field(default=None, min_length=2, max_length=2)
     education_level: str | None = Field(default=None, max_length=90)
     institution_name: str | None = Field(default=None, max_length=240)
@@ -103,6 +104,16 @@ class UserProfileUpdate(BaseModel):
     languages: list[str] | None = None
     preferred_countries: list[str] | None = None
     discovery_preferences: dict[str, Any] | None = None
+
+    @field_validator("phone_number")
+    @classmethod
+    def validate_phone_number(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        cleaned = "".join(value.split())
+        if not cleaned.startswith("+") or not cleaned[1:].isdigit() or not 8 <= len(cleaned[1:]) <= 15:
+            raise ValueError("Enter a valid international mobile number, including the + country code.")
+        return cleaned
 
     @field_validator("full_name")
     @classmethod
