@@ -14,6 +14,7 @@ class EducationRecordCreate(BaseModel):
     degree_title: str = Field(min_length=1,max_length=180)
     field_of_study: str | None = Field(default=None,max_length=180)
     specialization: str | None = Field(default=None,max_length=180)
+    subjects: list[str] = Field(default_factory=list, max_length=30)
     institution_name: str = Field(min_length=1,max_length=240)
     country_code: str | None = Field(default=None,min_length=2,max_length=2)
     city: str | None = Field(default=None,max_length=140)
@@ -33,11 +34,25 @@ class EducationRecordCreate(BaseModel):
     is_public: bool = False
     is_highest: bool = False
 
+    @field_validator("subjects")
+    @classmethod
+    def normalize_subjects(cls, value: list[str]) -> list[str]:
+        cleaned: list[str] = []
+        seen: set[str] = set()
+        for item in value:
+            subject = " ".join(item.split())[:100]
+            key = subject.casefold()
+            if subject and key not in seen:
+                seen.add(key)
+                cleaned.append(subject)
+        return cleaned
+
 class EducationRecordUpdate(BaseModel):
     education_level: EducationLevel | None = None
     degree_title: str | None = Field(default=None,min_length=1,max_length=180)
     field_of_study: str | None = Field(default=None,max_length=180)
     specialization: str | None = Field(default=None,max_length=180)
+    subjects: list[str] | None = Field(default=None, max_length=30)
     institution_name: str | None = Field(default=None,min_length=1,max_length=240)
     country_code: str | None = Field(default=None,min_length=2,max_length=2)
     city: str | None = Field(default=None,max_length=140)
@@ -56,6 +71,21 @@ class EducationRecordUpdate(BaseModel):
     notes: str | None = Field(default=None,max_length=3000)
     is_public: bool | None = None
     is_highest: bool | None = None
+
+    @field_validator("subjects")
+    @classmethod
+    def normalize_subjects(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        cleaned: list[str] = []
+        seen: set[str] = set()
+        for item in value:
+            subject = " ".join(item.split())[:100]
+            key = subject.casefold()
+            if subject and key not in seen:
+                seen.add(key)
+                cleaned.append(subject)
+        return cleaned
 
 ApplicationStatus = Literal["interested","planning_to_apply","preparing_documents","applied","under_review","interview","accepted","rejected","withdrawn"]
 
