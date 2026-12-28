@@ -434,3 +434,23 @@ def test_account_export_is_authenticated_owner_scoped_and_excludes_credentials()
         assert other_export.json()["saved_opportunities"] == []
     finally:
         teardown_client(client, session)
+
+
+def test_search_alerts_can_be_paused_and_are_owner_scoped():
+    client, session, user, other, published, draft = build_client()
+    try:
+        created = client.post("/api/v1/users/me/alerts", json={
+            "query_payload": {"q": "cybersecurity", "kind": "internship"},
+            "frequency": "weekly",
+        })
+        assert created.status_code == 201
+        alert_id = created.json()["id"]
+        paused = client.patch(f"/api/v1/users/me/alerts/{alert_id}", json={"is_active": False})
+        assert paused.status_code == 200
+        assert paused.json()["is_active"] is False
+
+        app.dependency_overrides[get_current_user] = lambda: other
+        hidden = client.patch(f"/api/v1/users/me/alerts/{alert_id}", json={"is_active": True})
+        assert hidden.status_code == 404
+    finally:
+        teardown_client(client, session)
