@@ -12,7 +12,7 @@ from .auth_api import get_current_user
 from .database import get_db
 from .models import Application, ApplicationDocument, ApplicationReminder, AuditLog, Country, EducationRecord, Opportunity, SavedOpportunity, SearchAlert, User, UserProfile
 from .schemas import PublicOpportunity
-from .user_schemas import EducationRecordCreate, EducationRecordUpdate, ApplicationCreate, ApplicationReminderCreate, ApplicationResponse, ApplicationUpdate, SearchAlertCreate, UserProfileResponse, UserProfileUpdate, WorkspaceOverview
+from .user_schemas import EducationRecordCreate, EducationRecordUpdate, ApplicationCreate, ApplicationReminderCreate, ApplicationResponse, ApplicationUpdate, SearchAlertCreate, SearchAlertUpdate, UserProfileResponse, UserProfileUpdate, WorkspaceOverview
 
 router = APIRouter(prefix="/api/v1", tags=["user-workspace"])
 
@@ -330,6 +330,15 @@ def create_alert(payload: SearchAlertCreate,user: User=Depends(get_current_user)
     alert=SearchAlert(user_id=user.id,query_payload=payload.query_payload,frequency=payload.frequency,is_active=True)
     db.add(alert);db.commit();db.refresh(alert)
     return {"id":alert.id,"query_payload":alert.query_payload,"frequency":alert.frequency,"is_active":alert.is_active}
+
+@router.patch("/users/me/alerts/{alert_id}")
+def update_alert(alert_id: UUID,payload: SearchAlertUpdate,user: User=Depends(get_current_user),db: Session=Depends(get_db)):
+    alert=db.scalar(select(SearchAlert).where(SearchAlert.id==alert_id,SearchAlert.user_id==user.id))
+    if alert is None:raise HTTPException(status_code=404,detail="Search alert not found.")
+    alert.is_active=payload.is_active
+    db.commit();db.refresh(alert)
+    return {"id":str(alert.id),"is_active":alert.is_active,"frequency":alert.frequency,"query_payload":alert.query_payload}
+
 
 @router.delete("/users/me/alerts/{alert_id}")
 def delete_alert(alert_id: UUID,user: User=Depends(get_current_user),db: Session=Depends(get_db)):
