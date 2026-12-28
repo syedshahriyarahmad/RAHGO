@@ -56,7 +56,18 @@ def document_pipeline_readiness() -> dict[str, bool]:
         except Exception:
             worker_connected = False
 
-    background_ready = redis_reachable and worker_connected
+    scheduler_connected = False
+    if redis_reachable:
+        try:
+            heartbeat_client = redis.Redis.from_url(
+                redis_url, socket_connect_timeout=1.5, socket_timeout=1.5
+            )
+            scheduler_connected = bool(heartbeat_client.exists("rahgo:beat:heartbeat"))
+            heartbeat_client.close()
+        except Exception:
+            scheduler_connected = False
+
+    background_ready = redis_reachable and worker_connected and scheduler_connected
     uploads_enabled = (
         os.getenv("RAHGO_DOCUMENT_UPLOADS_ENABLED", "false").lower() == "true"
         and storage_configured
@@ -68,6 +79,7 @@ def document_pipeline_readiness() -> dict[str, bool]:
         "document_scanning_configured": scanner_reachable,
         "redis_broker_configured": redis_reachable,
         "background_worker_connected": worker_connected,
+        "background_scheduler_connected": scheduler_connected,
         "background_processing_configured": background_ready,
         "document_uploads_enabled": uploads_enabled,
     }
