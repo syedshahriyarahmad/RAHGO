@@ -2599,3 +2599,26 @@ html[data-rahgo-reduced-motion="true"] *,html[data-rahgo-reduced-motion="true"] 
 .rahgo-assistant-status.unavailable{background:#fee2e2;color:#991b1b}
 .rahgo-assistant-status.checking{background:#fef3c7;color:#92400e}
 .rahgo-assistant-compose input:disabled{cursor:not-allowed;background:#f1f5f9;color:#64748b}
+
+
+/* Student document controls reflect live backend readiness, not configured env vars. */
+.rahgo-document-readiness {
+  display: grid;
+  gap: 5px;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid #f1d7a8;
+  border-radius: 10px;
+  background: #fffaf0;
+  color: #77551f;
+  font-size: 9px;
+  line-height: 1.6;
+}
+.rahgo-document-readiness strong { color: #694916; font-size: 10px; }
+.rahgo-document-readiness span { color: #876b3e; }
+.rahgo-user-document-upload input:disabled,
+.rahgo-user-document-upload select:disabled,
+.rahgo-education-form input:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
