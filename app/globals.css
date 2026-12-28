@@ -2622,3 +2622,76 @@ html[data-rahgo-reduced-motion="true"] *,html[data-rahgo-reduced-motion="true"] 
   cursor: not-allowed;
   opacity: .55;
 }
+
+
+/* Student workspace controls for search ordering and application preparation. */
+.rahgo-explore-sort,
+.rahgo-application-edit-form label {
+  display: grid;
+  gap: 6px;
+  color: var(--rahgo-ink, #243247);
+  font-size: 12px;
+  font-weight: 600;
+}
+.rahgo-explore-sort select,
+.rahgo-application-edit-form input,
+.rahgo-application-edit-form textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--rahgo-border, #dbe3ed);
+  border-radius: 9px;
+  padding: 9px 11px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+.rahgo-application-edit-form {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--rahgo-border, #dbe3ed);
+  border-radius: 11px;
+  background: var(--rahgo-panel, #f8fafc);
+}
+.rahgo-application-edit-form button,
+.rahgo-explore-pagination button {
+  justify-self: start;
+  border: 1px solid var(--rahgo-border, #dbe3ed);
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: #fff;
+  color: var(--rahgo-ink, #243247);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.rahgo-explore-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 18px;
+  color: var(--rahgo-muted, #66758a);
+  font-size: 12px;
+}
+.rahgo-explore-pagination button:disabled {
+  cursor: not-allowed;
+  opacity: .45;
+}
+.rahgo-career-goals-field {
+  display: grid;
+  gap: 7px;
+  margin: 12px 0;
+  color: var(--rahgo-ink, #243247);
+  font-size: 12px;
+  font-weight: 600;
+}
+.rahgo-career-goals-field textarea {
+  width: 100%;
+  border: 1px solid var(--rahgo-border, #dbe3ed);
+  border-radius: 9px;
+  padding: 10px 12px;
+  font: inherit;
+  resize: vertical;
+}
