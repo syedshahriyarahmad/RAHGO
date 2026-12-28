@@ -2748,3 +2748,35 @@ html[data-rahgo-reduced-motion="true"] *,html[data-rahgo-reduced-motion="true"] 
   padding-left: 20px;
   font-size: 12px;
 }
+
+
+.rahgo-application-status-control {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 180px;
+}
+.rahgo-application-status-control > button {
+  justify-self: start;
+  border: 1px solid var(--rahgo-border, #dbe3ed);
+  border-radius: 8px;
+  padding: 7px 10px;
+  background: #fff;
+  color: var(--rahgo-ink, #243247);
+  font-size: 11px;
+  cursor: pointer;
+}
+.rahgo-application-history {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 18px;
+}
+.rahgo-application-history li {
+  padding-left: 2px;
+  font-size: 11px;
+}
+.rahgo-application-history li small {
+  display: block;
+  color: var(--rahgo-muted, #66758a);
+}
