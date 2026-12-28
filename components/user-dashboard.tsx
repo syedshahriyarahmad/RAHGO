@@ -365,6 +365,21 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
     finally{setBusy(false);}
   };
 
+  const exportAccountData=async()=>{
+    setBusy(true);setError("");setNotice("");
+    try{
+      const response=await fetchWithNetworkDiagnostics(api+"/api/v1/users/me/export",{credentials:"include",headers:{"Accept":"application/json"}});
+      if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(typeof data.detail==="string"?data.detail:"Account export failed with HTTP "+response.status+".");}
+      const blob=await response.blob();
+      const url=window.URL.createObjectURL(blob);
+      const anchor=document.createElement("a");
+      anchor.href=url;anchor.download="rahgo-account-export-"+new Date().toISOString().slice(0,10)+".json";
+      document.body.appendChild(anchor);anchor.click();anchor.remove();window.URL.revokeObjectURL(url);
+      setNotice("Your account data export has been prepared. Private file contents are not included; document metadata is included.");
+    }catch(e){setError(e instanceof Error?e.message:"Could not export account data.");}
+    finally{setBusy(false);}
+  };
+
   const logout=async()=>{
     try{await request("/api/v1/auth/logout",{method:"POST"});}catch{}
     router.replace("/login");
@@ -553,7 +568,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
         <label><span><strong>Reduce animations</strong><small>Use fewer motion effects for a calmer experience.</small></span><input type="checkbox" checked={sitePreferences.reduceMotion} onChange={e=>updateSitePreference("reduceMotion",e.target.checked)}/></label>
       </div>
       <p className="rahgo-settings-note">These website preferences are stored in this browser only. They do not change your personal profile or email delivery settings.</p>
-      <div className="rahgo-settings-actions"><button type="button" onClick={()=>{const defaults={emailUpdates:true,deadlineReminders:true,weeklyDigest:false,reduceMotion:false};setSitePreferences(defaults);try{window.localStorage.setItem("rahgo-site-preferences",JSON.stringify(defaults));}catch{};document.documentElement.dataset.rahgoReducedMotion="false";}}>Reset website settings</button></div>
+      <div className="rahgo-settings-actions"><button type="button" onClick={()=>{const defaults={emailUpdates:true,deadlineReminders:true,weeklyDigest:false,reduceMotion:false};setSitePreferences(defaults);try{window.localStorage.setItem("rahgo-site-preferences",JSON.stringify(defaults));}catch{};document.documentElement.dataset.rahgoReducedMotion="false";}}>Reset website settings</button></div><div className="rahgo-settings-group"><h3>Privacy and account data</h3><p>Download a copy of your account profile, education history, saved opportunities, application records, reminders, alerts and document metadata.</p><button type="button" onClick={()=>void exportAccountData()} disabled={busy}>Download my account data (JSON)</button><p className="rahgo-settings-note">Private file contents are not included in this export. Account deletion is not yet self-service; contact RAHGO support so identity, ownership and retention checks can be completed before any deletion.</p></div>
     </section>}
 
     {tab==="Recommendations"&&<section className="rahgo-user-data-card rahgo-dashboard-explore">
