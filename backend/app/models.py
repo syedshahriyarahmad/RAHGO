@@ -448,6 +448,7 @@ class UserProfile(TimestampMixin, Base):
     languages: Mapped[list[str] | None] = mapped_column(JSON)
     preferred_countries: Mapped[list[str] | None] = mapped_column(JSON)
     discovery_preferences: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    phone_number: Mapped[str | None] = mapped_column(String(16))
 
 
 class EducationRecord(TimestampMixin, Base):
