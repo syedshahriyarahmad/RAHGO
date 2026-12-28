@@ -5,7 +5,7 @@ import { fetchWithNetworkDiagnostics } from "@/lib/rahgo-network";
 import { useCallback, useEffect, useState, type FormEvent, type ChangeEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BellRing, Bookmark, CalendarClock, CheckCircle2, CircleAlert, FileText, LoaderCircle, LogOut, RefreshCw, Search, Settings2, UserRound, Download, Trash2, ShieldCheck, Home, Compass, LayoutDashboard, GraduationCap, BriefcaseBusiness, ChevronRight, Globe2, CreditCard, HelpCircle, Bell, Building2, BookOpen, CalendarDays, Sparkles, SlidersHorizontal, ArrowUpRight } from "lucide-react";
+import { BellRing, Bookmark, CalendarClock, CheckCircle2, CircleAlert, FileText, LoaderCircle, LogOut, RefreshCw, Search, Settings2, UserRound, Download, Trash2, ShieldCheck, Home, Compass, LayoutDashboard, GraduationCap, BriefcaseBusiness, ChevronRight, Globe2, CreditCard, HelpCircle, Bell, Building2, BookOpen, CalendarDays, Sparkles, SlidersHorizontal, ArrowUpRight, Menu } from "lucide-react";
 import { studyDestinations, launchLanguages } from "@/config/platform-catalog";
 import { SupportContactPanel } from "@/components/support-contact";
 import { BrandMark } from "@/components/brand-mark";
@@ -76,6 +76,13 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
   const [accountMenuOpen,setAccountMenuOpen]=useState(false);
+  const [sidebarCollapsed,setSidebarCollapsed]=useState(false);
+  const [mobileSidebarOpen,setMobileSidebarOpen]=useState(false);
+  const [nationality,setNationality]=useState("");
+  const [preferredCategories,setPreferredCategories]=useState<string[]>([]);
+  const [preferredDegrees,setPreferredDegrees]=useState<string[]>([]);
+  const [preferredFunding,setPreferredFunding]=useState<string[]>([]);
+  const [workStudyPreferences,setWorkStudyPreferences]=useState<string[]>([]);
 
   const request=useCallback(async(path:string,options:RequestInit={})=>{
     if(!api)throw new Error("RAHGO API is not configured.");
@@ -113,8 +120,13 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
         setProfile(v);
         if(v){
           setExperience(v.experience_years===null||v.experience_years===undefined?"":String(v.experience_years));
-          setSkills(v.skills||[]);setPreferredCountries(v.preferred_countries||[]);
-          const savedExperience=v.discovery_preferences?.experience_records;
+          setSkills(v.skills||[]);setPreferredCountries(v.preferred_countries||[]);setNationality(v.nationality_code||"");
+          const preferences=v.discovery_preferences||{};
+          setPreferredCategories(Array.isArray(preferences.opportunity_categories)?preferences.opportunity_categories as string[]:[]);
+          setPreferredDegrees(Array.isArray(preferences.degree_levels)?preferences.degree_levels as string[]:[]);
+          setPreferredFunding(Array.isArray(preferences.funding_types)?preferences.funding_types as string[]:[]);
+          setWorkStudyPreferences(Array.isArray(preferences.work_study_preferences)?preferences.work_study_preferences as string[]:[]);
+          const savedExperience=preferences.experience_records;
           setExperienceRecords(Array.isArray(savedExperience)?savedExperience:[]);
         }
       }
@@ -242,11 +254,11 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
   const saveProfile=async(event:FormEvent<HTMLFormElement>)=>{
     event.preventDefault();setBusy(true);setError("");setNotice("");
     const payload={
-      country_code:country||null,preferred_language:language,nationality_code:profile?.nationality_code||null,
+      country_code:country||null,preferred_language:language,nationality_code:nationality||null,
       experience_years:experience?Number(experience):null,
       skills:Array.from(new Set(skills.map(v=>v.trim()).filter(Boolean))),
       preferred_countries:preferredCountries,
-      discovery_preferences:{...(profile?.discovery_preferences||{}),experience_records:experienceRecords},
+      discovery_preferences:{...(profile?.discovery_preferences||{}),experience_records:experienceRecords,opportunity_categories:preferredCategories,degree_levels:preferredDegrees,funding_types:preferredFunding,work_study_preferences:workStudyPreferences},
     };
     try{await request("/api/v1/users/me/profile",{method:"PATCH",body:JSON.stringify(payload)});setNotice("Profile saved.");await loadTab("Profile");}
     catch(e){setError(e instanceof Error?e.message:"Could not save profile.");}
@@ -335,6 +347,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
     {heading:"SUPPORT & SETTINGS",items:[{label:"Help & Support",icon:HelpCircle,tab:"Help" as const},{label:"Settings",icon:SlidersHorizontal,tab:"Settings" as const}]},
   ];
   const activeTab=(value:string)=>tab===value;
+  const chooseTab=(value:typeof tab)=>{setTab(value);setMobileSidebarOpen(false);};
   const profileChecks=[
     Boolean(user.full_name),Boolean(profile?.nationality_code),
     Boolean(profile?.education_level),Boolean(profile?.field_of_study),
@@ -351,17 +364,18 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
   const updateSitePreference=(key:keyof typeof sitePreferences,value:boolean)=>setSitePreferences(current=>{const next={...current,[key]:value};try{window.localStorage.setItem("rahgo-site-preferences",JSON.stringify(next));}catch{};document.documentElement.dataset.rahgoReducedMotion=String(next.reduceMotion);return next;});
 
 
-  return <div className="rahgo-workspace">
+  return <div className={`rahgo-workspace${sidebarCollapsed?" is-sidebar-collapsed":""}${mobileSidebarOpen?" is-sidebar-open":""}`}>
+    {mobileSidebarOpen&&<button type="button" className="rahgo-workspace-sidebar-backdrop" aria-label="Close navigation menu" onClick={()=>setMobileSidebarOpen(false)}/>}
     <aside className="rahgo-workspace-sidebar">
       <Link href="/dashboard" className="rahgo-workspace-brand"><BrandMark className="rahgo-workspace-brand-mark" /><span>RAHGO<small>STUDENT WORKSPACE</small></span></Link>
       <div className="rahgo-workspace-user"><span className="rahgo-workspace-avatar">{user.full_name.split(" ").map(part=>part[0]).slice(0,2).join("").toUpperCase()}</span><span><strong>{user.full_name}</strong><small>{user.email}</small></span></div>
       <nav className="rahgo-workspace-nav rahgo-workspace-nav-full" aria-label="Student workspace">
-        {dashboardNavGroups.map(group=><div className="rahgo-workspace-nav-group" key={group.heading||"overview"}>{group.heading&&<span className="rahgo-workspace-nav-label">{group.heading}</span>}{group.items.map(({label,icon:Icon,tab:target,href})=>href?<Link key={label} href={href}><Icon size={16}/><span>{label}</span></Link>:<button key={label} type="button" className={activeTab(target!)?"active":""} aria-current={activeTab(target!)?"page":undefined} onClick={()=>setTab(target!)}><Icon size={16}/><span>{label}</span></button>)}</div>)}
+        {dashboardNavGroups.map(group=><div className="rahgo-workspace-nav-group" key={group.heading||"overview"}>{group.heading&&<span className="rahgo-workspace-nav-label">{group.heading}</span>}{group.items.map(item=>{const Icon=item.icon;return "href" in item?<Link key={item.label} href={item.href} onClick={()=>setMobileSidebarOpen(false)}><Icon size={16}/><span>{item.label}</span></Link>:<button key={item.label} type="button" className={activeTab(item.tab)?"active":""} aria-current={activeTab(item.tab)?"page":undefined} onClick={()=>chooseTab(item.tab)}><Icon size={16}/><span>{item.label}</span></button>;})}</div>)}
       </nav>
       <div className="rahgo-workspace-sidebar-bottom"><button type="button" onClick={logout}><LogOut size={15}/> Logout</button></div>
     </aside>
     <main className="rahgo-workspace-main">
-      <header className="rahgo-workspace-topbar"><div><span>RAHGO · STUDENT WORKSPACE</span><h1>{tab==="Overview"?"Welcome back, "+user.full_name.split(" ")[0]:tab}</h1><p>Your next opportunity starts here. Discover, prepare and keep everything organised.</p></div><div className="rahgo-workspace-top-actions"><button type="button" onClick={()=>setTab("Explore")}><Search size={15}/> Explore opportunities</button><button type="button" aria-label="Notifications" onClick={()=>setTab("Notifications")}><Bell size={16}/></button><label className="rahgo-workspace-language"><Globe2 size={14}/><select aria-label="Preferred language" value={language} onChange={async e=>{setLanguage(e.target.value);try{await request("/api/v1/users/me/profile",{method:"PATCH",body:JSON.stringify({preferred_language:e.target.value})});setNotice("Language preference saved.");}catch(err){setError(err instanceof Error?err.message:"Could not save language.");}}}>{launchLanguages.map(l=><option key={l.code} value={l.code}>{l.name}</option>)}</select></label><div className="rahgo-workspace-account"><button type="button" onClick={()=>setAccountMenuOpen(v=>!v)}><span className="rahgo-workspace-avatar small">{user.full_name.split(" ").map(part=>part[0]).slice(0,2).join("").toUpperCase()}</span>{user.full_name.split(" ")[0]}<ChevronRight size={13}/></button>{accountMenuOpen&&<div><button onClick={()=>{setTab("Profile");setAccountMenuOpen(false)}}>My profile</button><button onClick={()=>{setTab("Settings");setAccountMenuOpen(false)}}>Settings</button><button onClick={logout}>Logout</button></div>}</div></div></header>
+      <header className="rahgo-workspace-topbar"><div className="rahgo-workspace-topbar-heading"><button type="button" className="rahgo-workspace-sidebar-toggle" aria-label={mobileSidebarOpen?"Close navigation":sidebarCollapsed?"Expand sidebar":"Collapse sidebar"} aria-expanded={mobileSidebarOpen||!sidebarCollapsed} onClick={()=>{if(window.matchMedia("(max-width: 900px)").matches)setMobileSidebarOpen(v=>!v);else setSidebarCollapsed(v=>!v);}}><Menu size={17}/></button><div><span>RAHGO · STUDENT WORKSPACE</span><h1>{tab==="Overview"?"Welcome back, "+user.full_name.split(" ")[0]:tab}</h1><p>Your next opportunity starts here. Discover, prepare and keep everything organised.</p></div></div><div className="rahgo-workspace-top-actions"><button type="button" onClick={()=>chooseTab("Explore")}><Search size={15}/> Explore opportunities</button><button type="button" aria-label="Notifications" onClick={()=>chooseTab("Notifications")}><Bell size={16}/></button><label className="rahgo-workspace-language"><Globe2 size={14}/><select aria-label="Preferred language" value={language} onChange={async e=>{setLanguage(e.target.value);try{await request("/api/v1/users/me/profile",{method:"PATCH",body:JSON.stringify({preferred_language:e.target.value})});setNotice("Language preference saved.");}catch(err){setError(err instanceof Error?err.message:"Could not save language.");}}}>{launchLanguages.map(l=><option key={l.code} value={l.code}>{l.name}</option>)}</select></label><div className="rahgo-workspace-account"><button type="button" onClick={()=>setAccountMenuOpen(v=>!v)}><span className="rahgo-workspace-avatar small">{user.full_name.split(" ").map(part=>part[0]).slice(0,2).join("").toUpperCase()}</span>{user.full_name.split(" ")[0]}<ChevronRight size={13}/></button>{accountMenuOpen&&<div><button onClick={()=>{setTab("Profile");setAccountMenuOpen(false)}}>My profile</button><button onClick={()=>{setTab("Settings");setAccountMenuOpen(false)}}>Settings</button><button onClick={logout}>Logout</button></div>}</div></div></header>
       {error&&<div className="rahgo-user-alert error"><CircleAlert size={15}/>{error}</div>}
       {notice&&<div className="rahgo-user-alert success"><CheckCircle2 size={15}/>{notice}</div>}
       {tab==="Overview"&&overview&&<section className="rahgo-workspace-overview">
@@ -465,6 +479,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
           <label>Full name<input value={name} onChange={e=>setName(e.target.value)} disabled/></label>
           <label>Email<input value={user.email} disabled/></label>
           <label>Country of residence<select value={country} onChange={e=>setCountry(e.target.value)}><option value="">Select country</option>{studyDestinations.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
+          <label>Nationality (optional)<select value={nationality} onChange={e=>setNationality(e.target.value)}><option value="">Select nationality</option>{studyDestinations.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
           <label>Preferred language<select value={language} onChange={e=>setLanguage(e.target.value)}>{launchLanguages.map(l=><option key={l.code} value={l.code}>{l.name}</option>)}</select></label>
         </div></div>
         <div className="rahgo-profile-section"><div><h3>Experience</h3><p>Add work, internship, volunteering or freelance experience. These records are private to your account.</p></div>
@@ -484,10 +499,16 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
           </div>
         </div>
         <div className="rahgo-profile-section"><div><h3>Skills</h3><p>Add skills individually so they can be used for search and matching.</p></div>
-          <div className="rahgo-skill-editor"><div className="rahgo-skill-chips">{skills.map(skill=><span key={skill}>{skill}<button type="button" aria-label={"Remove "+skill} onClick={()=>setSkills(rows=>rows.filter(item=>item!==skill))}>×</button></span>)}</div><div className="rahgo-skill-add"><input value={skillDraft} onChange={e=>setSkillDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();const next=skillDraft.trim();if(next&&!skills.some(item=>item.toLowerCase()===next.toLowerCase()))setSkills(rows=>[...rows,next]);setSkillDraft("");}}} placeholder="Type a skill and press Enter"/><button type="button" onClick={()=>{const next=skillDraft.trim();if(next&&!skills.some(item=>item.toLowerCase()===next.toLowerCase()))setSkills(rows=>[...rows,next]);setSkillDraft("");}}>Add skill</button></div></div>
+          <div className="rahgo-skill-editor"><div className="rahgo-skill-chips">{skills.map(skill=><span key={skill}>{skill}<button type="button" aria-label={"Remove "+skill} onClick={()=>setSkills(rows=>rows.filter(item=>item!==skill))}>×</button></span>)}</div><div className="rahgo-skill-add"><input value={skillDraft} onChange={e=>setSkillDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();const next=skillDraft.trim();if(next&&!skills.some(item=>item.toLowerCase()===next.toLowerCase()))setSkills(rows=>[...rows,next]);setSkillDraft("");}}} placeholder="Type a skill and press Enter"/><button type="button" onClick={()=>{const next=skillDraft.trim();if(next&&!skills.some(item=>item.toLowerCase()===next.toLowerCase()))setSkills(rows=>[...rows,next]);setSkillDraft("");}}>Add skill</button></div><div className="rahgo-suggested-skills"><span>Suggestions</span>{["Communication","Leadership","Problem solving","Research","Python","Data analysis","Cybersecurity","Project management"].filter(item=>!skills.some(skill=>skill.toLowerCase()===item.toLowerCase())).map(item=><button type="button" key={item} onClick={()=>setSkills(rows=>[...rows,item])}>+ {item}</button>)}</div></div>
         </div>
         <div className="rahgo-profile-section"><div><h3>Opportunity preferences</h3><p>Choose countries where you would like to study or work. You can change these any time.</p></div>
           <div className="rahgo-country-picker"><input type="search" value={countrySearch} onChange={e=>setCountrySearch(e.target.value)} placeholder="Search countries…"/><div className="rahgo-country-selected">{preferredCountries.map(code=>{const found=studyDestinations.find(c=>c.code===code);return found?<span key={code}>{found.name}<button type="button" aria-label={"Remove "+found.name} onClick={()=>setPreferredCountries(rows=>rows.filter(v=>v!==code))}>×</button></span>:null;})}</div><div className="rahgo-country-results">{studyDestinations.filter(c=>c.name.toLowerCase().includes(countrySearch.toLowerCase())&&!preferredCountries.includes(c.code)).slice(0,8).map(c=><button type="button" key={c.code} onClick={()=>{setPreferredCountries(rows=>[...rows,c.code]);setCountrySearch("");}}>{c.name}<span>+</span></button>)}</div></div>
+          <div className="rahgo-preference-groups">
+            <fieldset><legend>Opportunity categories</legend><div>{[["scholarship","Scholarships"],["job","Jobs"],["internship","Internships"],["fellowship","Fellowships"],["grant","Grants"],["research","Research"],["course","Courses"],["competition","Competitions"]].map(([value,label])=><label key={value}><input type="checkbox" checked={preferredCategories.includes(value)} onChange={e=>setPreferredCategories(rows=>e.target.checked?[...rows,value]:rows.filter(v=>v!==value))}/>{label}</label>)}</div></fieldset>
+            <fieldset><legend>Degree levels</legend><div>{[["undergraduate","Undergraduate"],["masters","Master's"],["doctoral","Doctoral / PhD"],["postdoctoral","Postdoctoral"],["diploma","Diploma / Certificate"]].map(([value,label])=><label key={value}><input type="checkbox" checked={preferredDegrees.includes(value)} onChange={e=>setPreferredDegrees(rows=>e.target.checked?[...rows,value]:rows.filter(v=>v!==value))}/>{label}</label>)}</div></fieldset>
+            <fieldset><legend>Funding types</legend><div>{[["fully_funded","Fully funded"],["partially_funded","Partially funded"],["tuition_waiver","Tuition waiver"],["stipend","Stipend"],["self_funded","Self-funded"]].map(([value,label])=><label key={value}><input type="checkbox" checked={preferredFunding.includes(value)} onChange={e=>setPreferredFunding(rows=>e.target.checked?[...rows,value]:rows.filter(v=>v!==value))}/>{label}</label>)}</div></fieldset>
+            <fieldset><legend>Work and study preferences</legend><div>{[["study","Study"],["work","Work"],["remote","Remote"],["hybrid","Hybrid"],["onsite","On-site"]].map(([value,label])=><label key={value}><input type="checkbox" checked={workStudyPreferences.includes(value)} onChange={e=>setWorkStudyPreferences(rows=>e.target.checked?[...rows,value]:rows.filter(v=>v!==value))}/>{label}</label>)}</div></fieldset>
+          </div>
         </div>
         <div className="rahgo-profile-save"><span>Changes are saved to your private student profile.</span><button type="submit" disabled={busy}>{busy?<LoaderCircle size={15} className="rahgo-feed-spin"/>:"Save profile"}</button></div>
       </form></section>}
