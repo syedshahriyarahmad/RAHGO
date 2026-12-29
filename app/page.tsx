@@ -89,7 +89,7 @@ export default function HomePage() {
         </section>
 
         <section className="container rahgo-home-live-opportunities">
-          <div className="rahgo-home-live-heading"><div><span>REAL, REVIEWED LISTINGS</span><h2>Explore current opportunities</h2><p>Browse public listings before creating an account. Sign in only when you want to save or track an opportunity.</p></div><Link href="/explore">Browse all opportunities <ArrowRight size={15}/></Link></div>
+          <div className="rahgo-home-live-heading"><div><span>REAL, REVIEWED LISTINGS</span><h2>Explore current opportunities</h2><p>Preview verified opportunities, providers and key dates. Create a free account to open full eligibility and application details.</p></div><Link href="/explore">Browse all opportunities <ArrowRight size={15}/></Link></div>
           <OpportunityFeed endpoint="/api/v1/opportunities?page=1&page_size=4&open_now=true" label="published opportunities" />
         </section>
 
