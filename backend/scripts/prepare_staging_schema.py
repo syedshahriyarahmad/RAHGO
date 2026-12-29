@@ -118,6 +118,9 @@ def _apply_empty_database_bootstrap(connection, script_directory: ScriptDirector
     if roles != {"anon", "authenticated", "postgres"}:
         raise RuntimeError("The staging database is missing one or more required Supabase database roles.")
 
+    # Keep unqualified SQLAlchemy metadata objects in the intended public schema.
+    connection.execute(text("SET LOCAL search_path TO public"))
+
     # Supabase defaults must not grant API roles access to tables created later.
     connection.execute(
         text(
