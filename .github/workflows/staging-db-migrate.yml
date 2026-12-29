@@ -1,0 +1,58 @@
+name: RAHGO staging database migration
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Type exactly MIGRATE RAHGO STAGING SCHEMA to authorize staging-only migration
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rahgo-staging-database-schema-migration
+  cancel-in-progress: false
+
+jobs:
+  migrate-staging:
+    if: ${{ inputs.confirmation == 'MIGRATE RAHGO STAGING SCHEMA' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      PYTHONPATH: .
+      DATABASE_URL: ${{ secrets.RAHGO_STAGING_DATABASE_URL }}
+    steps:
+      - name: Checkout selected repository branch
+        uses: actions/checkout@v4
+
+      - name: Require the dedicated staging database secret
+        shell: bash
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Missing RAHGO_STAGING_DATABASE_URL. Add the dedicated staging connection string in repository Settings > Secrets and variables > Actions. Never use the production RAHGO_DATABASE_URL here."
+            exit 1
+          fi
+          case "$DATABASE_URL" in
+            *olngbyceikhctzswiysd*) echo "Staging project reference confirmed." ;;
+            *) echo "::error::DATABASE_URL does not identify the dedicated RAHGO staging project."; exit 1 ;;
+          esac
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+
+      - name: Apply forward-only Alembic migrations to staging
+        run: alembic upgrade head
+
+      - name: Verify staging application schema
+        run: python scripts/verify_schema.py
