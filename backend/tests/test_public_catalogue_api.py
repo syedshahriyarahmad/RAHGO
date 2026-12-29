@@ -59,6 +59,13 @@ def test_full_opportunity_detail_endpoint_requires_an_active_session():
     assert response.json()["detail"] == "Authentication required."
 
 
+def test_admission_programme_details_require_an_active_session():
+    response = TestClient(app).get("/api/v1/programmes")
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Authentication required."
+
+
 def test_public_catalogue_query_requires_official_and_source_urls():
     where, params = _catalogue_public_query(SearchFilters(q="research", kind="internship", country="DE", city="Berlin"))
 
