@@ -342,13 +342,32 @@ export function UniversityDirectoryFeed({ endpoint="/api/v1/universities" }: { e
 
 export function ProgrammeFeed({ endpoint="/api/v1/programmes" }: { endpoint?: string }) {
   const [items,setItems]=useState<Programme[]|null>(null);
+  const [authState,setAuthState]=useState<"checking"|"guest"|"authenticated"|"error">("checking");
   const [state,setState]=useState<"loading"|"missing"|"ready"|"error">("loading");
 
   useEffect(()=>{
+    const url=apiUrl("/api/v1/auth/me");
+    if(!url){setAuthState("error");return;}
+    const controller=new AbortController();
+    fetchWithNetworkDiagnostics(url,{credentials:"include",headers:{Accept:"application/json"},signal:controller.signal,cache:"no-store"})
+      .then(response=>{
+        if(response.status===401||response.status===403){setAuthState("guest");return;}
+        if(!response.ok){setAuthState("error");return;}
+        setAuthState("authenticated");
+      })
+      .catch((error: unknown)=>{
+        if(error instanceof Error&&error.name==="AbortError")return;
+        setAuthState("error");
+      });
+    return ()=>controller.abort();
+  },[]);
+
+  useEffect(()=>{
+    if(authState!=="authenticated")return;
     const url=apiUrl(endpoint);
     if(!url){setState("missing");return;}
     const controller=new AbortController();
-    fetchWithNetworkDiagnostics(url,{signal:controller.signal,cache:"no-store"})
+    fetchWithNetworkDiagnostics(url,{credentials:"include",signal:controller.signal,cache:"no-store"})
       .then(async response=>{
         if(!response.ok) throw new Error("Programme service unavailable.");
         return response.json();
@@ -362,8 +381,24 @@ export function ProgrammeFeed({ endpoint="/api/v1/programmes" }: { endpoint?: st
         setState("error");
       });
     return ()=>controller.abort();
-  },[endpoint]);
+  },[endpoint,authState]);
 
+  if(authState==="checking") return <div className="rahgo-feed-message"><RefreshCw size={17} className="rahgo-feed-spin"/> Checking your RAHGO account…</div>;
+  if(authState==="guest") return (
+    <section className="rahgo-detail-account-gate">
+      <span className="rahgo-detail-account-icon"><ShieldCheck size={24}/></span>
+      <div>
+        <p className="rahgo-detail-account-kicker">MEMBER ACCESS</p>
+        <h2>Create a free account to view admission details</h2>
+        <p>Preview university and programme names on RAHGO. A verified free account is required to view tuition, application fees, entry requirements, deadlines and official application links.</p>
+        <div className="rahgo-detail-account-actions">
+          <Link href={"/register?next="+encodeURIComponent("/university-admissions")}>Create free account <ArrowUpRight size={15}/></Link>
+          <Link href={"/login?next="+encodeURIComponent("/university-admissions")}>Already have an account? Log in</Link>
+        </div>
+      </div>
+    </section>
+  );
+  if(authState==="error") return <div className="rahgo-feed-message error"><CircleAlert size={18}/><div><strong>We could not verify your account.</strong><p>Please check your connection and try again. Admission details remain protected until your session is verified.</p><Link href="/login">Sign in</Link></div></div>;
   if(state==="loading") return <div className="rahgo-feed-message"><RefreshCw size={17} className="rahgo-feed-spin"/> Loading study programmes…</div>;
   if(state==="missing") return <div className="rahgo-feed-message"><CircleAlert size={18}/><div><strong>Admissions database is not connected.</strong><p>Programme records will appear when official university admission data is stored and reviewed. No fabricated tuition fees, application fees or entry requirements are displayed.</p></div></div>;
   if(state==="error") return <div className="rahgo-feed-message error"><CircleAlert size={18}/> Admission programmes could not be loaded.</div>;
