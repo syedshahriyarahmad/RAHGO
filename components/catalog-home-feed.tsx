@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, CalendarDays, GraduationCap, RefreshCw, Search } from "lucide-react";
 
-type CategoryCount = { slug: string; name: string; discovered_count: number; opportunity_count: number; pending_review_count: number };
+type CategoryCount = { slug: string; name: string; opportunity_count: number };
 type Opportunity = {
   id: string; slug: string; title: string; kind: string; provider_name: string | null;
   country_code: string | null; location_text: string | null; deadline: string | null;
@@ -35,7 +35,7 @@ export function CatalogHomeFeed() {
   useEffect(() => {
     const controller = new AbortController();
     Promise.all([
-      readTable<CategoryCount>("catalog_public_counts", "select=slug,name,discovered_count,opportunity_count,pending_review_count&order=name.asc", controller.signal),
+      readTable<CategoryCount>("catalog_public_counts", "select=slug,name,opportunity_count&order=name.asc", controller.signal),
       readTable<Opportunity>("catalog_public_discovery", "select=id,slug,title,kind,provider_name,country_code,location_text,deadline,deadline_timezone,verification_status&order=deadline.asc.nullslast&limit=4", controller.signal)
     ]).then(([categoryRows, opportunityRows]) => {
       setCategories(categoryRows); setItems(opportunityRows); setStatus("ready");
