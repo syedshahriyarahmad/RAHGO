@@ -119,7 +119,7 @@ async function fetchSupabaseCatalog(params: URLSearchParams, signal: AbortSignal
   }
 
   const query = new URLSearchParams({
-    select: "id,slug,title,kind,provider_name,country_code,location_text,description,eligibility_summary,benefits,deadline,deadline_timezone,official_url,source_url,verification_status,publication_status,last_checked_at",
+    select: "id,slug,title,kind,provider_name,country_code,location_text,description,deadline,deadline_timezone,official_url,source_url,verification_status,publication_status,last_checked_at",
     order: "deadline.asc.nullslast"
   });
   const safeFilter = (value: string) => value.replace(/[(),.*\\%_"]/g, " ").replace(/\s+/g, " ").trim();
@@ -498,14 +498,7 @@ export function OpportunityDetailFeed({ slug }: { slug: string }) {
         if(error instanceof Error&&error.name==="AbortError")return;
         if(!(error instanceof Error)||!error.message.includes("HTTP 404")){setState("error");return;}
       }
-      try{
-        const value=await fetchSupabaseCatalogBySlug(slug,controller.signal);
-        if(value){setItem(value);setState("ready");}
-        else setState("not-found");
-      }catch(error){
-        if(error instanceof Error&&error.name==="AbortError")return;
-        setState("error");
-      }
+      setState("not-found");
     };
     void load();
     return ()=>controller.abort();
