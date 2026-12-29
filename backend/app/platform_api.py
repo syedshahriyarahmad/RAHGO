@@ -4,6 +4,7 @@ Public content is limited to explicitly published/reviewed records. Newsletter
 subscription uses double opt-in and a separate unsubscribe capability. Billing
 catalogue is informational until a payment provider is configured.
 """
+from __future__ import annotations
 import re
 import secrets
 from datetime import datetime, timezone
