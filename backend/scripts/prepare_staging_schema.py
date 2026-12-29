@@ -243,10 +243,9 @@ def _apply_empty_database_bootstrap(connection, script_directory: ScriptDirector
             """
             GRANT SELECT (
                 id, slug, title, kind, provider_name, country_code, location_text,
-                description, eligibility_summary, benefits, deadline, deadline_timezone,
-                official_url, original_source_url, discovered_at, last_checked_at,
-                verification_status, publication_status, archived_at, source_id,
-                required_documents, application_url, last_verified_at
+                deadline, deadline_timezone, official_url, original_source_url,
+                discovered_at, last_checked_at, verification_status,
+                publication_status, archived_at, source_id
             ) ON TABLE public.opportunities TO anon, authenticated
             """
         )
