@@ -12,7 +12,7 @@ import { BrandMark } from "@/components/brand-mark";
 import { UniversityDirectoryFeed } from "@/components/opportunity-feed";
 
 type Me={id:string;full_name:string;email:string;country_code?:string|null;preferred_language:string};
-type DashboardNavItem={label:string;icon:LucideIcon;tab?: "Overview"|"Explore"|"Recommendations"|"Saved"|"Applications"|"Documents"|"Profile"|"Education"|"Universities"|"Alerts|"Notifications"|"Calendar"|"Career Services"|"Billing"|"Help"|"Settings";href?:string};
+type DashboardNavItem={label:string;icon:LucideIcon;tab?: "Overview"|"Explore"|"Recommendations"|"Saved"|"Applications"|"Documents"|"Profile"|"Education"|"Universities"|"Alerts"|"Notifications"|"Calendar"|"Career Services"|"Billing"|"Help"|"Settings";href?:string};
 type Overview={saved_opportunities:number;applications:number;reminders:number;active_alerts:number;upcoming_deadlines:number};
 type Opportunity={id:string;title:string;slug:string;kind:string;provider_name?:string|null;country_code?:string|null;deadline?:string|null;description?:string|null;eligibility_summary?:string|null;required_documents?:string[]|null;official_url:string;application_url?:string|null;original_source_url?:string|null;last_checked_at?:string|null;last_verified_at?:string|null;verification_status?:string};
 type Saved={saved_at:string;opportunity:Opportunity};
