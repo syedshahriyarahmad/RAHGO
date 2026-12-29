@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import os
 import sys
+from urllib.parse import unquote, urlsplit
 
 from alembic import command
 from alembic.config import Config
@@ -234,8 +235,11 @@ def main() -> int:
     if not raw_database_url:
         print("ERROR: DATABASE_URL is not configured.")
         return 2
-    if STAGING_PROJECT_REF not in raw_database_url:
-        print("ERROR: DATABASE_URL does not identify the dedicated RAHGO staging project.")
+    parsed_url = urlsplit(raw_database_url)
+    database_host = (parsed_url.hostname or "").lower()
+    database_user = unquote(parsed_url.username or "").lower()
+    if STAGING_PROJECT_REF not in database_host and STAGING_PROJECT_REF not in database_user:
+        print("ERROR: DATABASE_URL hostname or username does not identify the dedicated RAHGO staging project.")
         return 2
 
     config = Config("alembic.ini")
@@ -258,8 +262,11 @@ def main() -> int:
                         text("SELECT version_num FROM public.alembic_version")
                     ).scalars().all()
                 )
-            supported_baselines = {"0009_public_listing_requirements", heads[0]}
-            if not current_revisions or not current_revisions.issubset(supported_baselines):
+            supported_baselines = (
+                {"0009_public_listing_requirements"},
+                {heads[0]},
+            )
+            if current_revisions not in supported_baselines:
                 print(
                     "ERROR: staging has an unsupported or incomplete Alembic state; "
                     "automatic recovery is intentionally disabled."
