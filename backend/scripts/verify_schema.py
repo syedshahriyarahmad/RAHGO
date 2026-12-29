@@ -61,24 +61,28 @@ def _check_column_grants(connection, table_name: str, allowed_columns: set[str])
             :role_name,
             :qualified_table,
             :column_name,
-            'SELECT'
+            :privilege_name
         )
         """
     )
     for role_name in ("anon", "authenticated"):
         for column in table.columns:
-            has_select = connection.execute(
-                privilege_query,
-                {
-                    "role_name": role_name,
-                    "qualified_table": f"public.{table_name}",
-                    "column_name": column.name,
-                },
-            ).scalar_one()
-            should_have_select = column.name in allowed_columns
-            if bool(has_select) != should_have_select:
-                state = "missing" if should_have_select else "unexpected"
-                problems.append(f"{role_name}: {state} SELECT privilege on {table_name}.{column.name}")
+            for privilege_name in ("SELECT", "INSERT", "UPDATE", "REFERENCES"):
+                has_privilege = connection.execute(
+                    privilege_query,
+                    {
+                        "role_name": role_name,
+                        "qualified_table": f"public.{table_name}",
+                        "column_name": column.name,
+                        "privilege_name": privilege_name,
+                    },
+                ).scalar_one()
+                should_have_privilege = privilege_name == "SELECT" and column.name in allowed_columns
+                if bool(has_privilege) != should_have_privilege:
+                    state = "missing" if should_have_privilege else "unexpected"
+                    problems.append(
+                        f"{role_name}: {state} {privilege_name} privilege on {table_name}.{column.name}"
+                    )
     return problems
 
 
@@ -139,6 +143,12 @@ def main() -> int:
                            OR has_table_privilege('authenticated', format('%I.%I', 'public', CAST(:table_name AS text)), 'INSERT')
                            OR has_table_privilege('authenticated', format('%I.%I', 'public', CAST(:table_name AS text)), 'UPDATE')
                            OR has_table_privilege('authenticated', format('%I.%I', 'public', CAST(:table_name AS text)), 'DELETE')
+                           OR has_table_privilege('anon', format('%I.%I', 'public', CAST(:table_name AS text)), 'TRUNCATE')
+                           OR has_table_privilege('authenticated', format('%I.%I', 'public', CAST(:table_name AS text)), 'TRUNCATE')
+                           OR has_table_privilege('anon', format('%I.%I', 'public', CAST(:table_name AS text)), 'REFERENCES')
+                           OR has_table_privilege('authenticated', format('%I.%I', 'public', CAST(:table_name AS text)), 'REFERENCES')
+                           OR has_table_privilege('anon', format('%I.%I', 'public', CAST(:table_name AS text)), 'TRIGGER')
+                           OR has_table_privilege('authenticated', format('%I.%I', 'public', CAST(:table_name AS text)), 'TRIGGER')
                            AS exposed_to_api_roles
                 FROM pg_class AS c
                 JOIN pg_namespace AS n ON n.oid = c.relnamespace
