@@ -444,22 +444,57 @@ export function ProgrammeFeed({ endpoint="/api/v1/programmes" }: { endpoint?: st
 export function UniversityDetailFeed({ slug }: { slug: string }) {
   const [university,setUniversity]=useState<University|null>(null);
   const [programmes,setProgrammes]=useState<Programme[]>([]);
+  const [authState,setAuthState]=useState<"checking"|"guest"|"authenticated"|"error">("checking");
   const [state,setState]=useState<"loading"|"missing"|"ready"|"error">("loading");
+
   useEffect(()=>{
+    const base=(process.env.NEXT_PUBLIC_RAHGO_API_URL||"").replace(/\/$/,"");
+    if(!base){setAuthState("error");return;}
+    const controller=new AbortController();
+    fetchWithNetworkDiagnostics(base+"/api/v1/auth/me",{credentials:"include",headers:{Accept:"application/json"},signal:controller.signal,cache:"no-store"})
+      .then(response=>{
+        if(response.status===401||response.status===403){setAuthState("guest");return;}
+        if(!response.ok){setAuthState("error");return;}
+        setAuthState("authenticated");
+      })
+      .catch(error=>{if(error instanceof Error&&error.name!=="AbortError")setAuthState("error");});
+    return ()=>controller.abort();
+  },[]);
+
+  useEffect(()=>{
+    if(authState!=="authenticated")return;
     const base=(process.env.NEXT_PUBLIC_RAHGO_API_URL||"").replace(/\/$/,"");
     if(!base){setState("missing");return;}
     const controller=new AbortController();
-    fetchWithNetworkDiagnostics(base+"/api/v1/universities/"+encodeURIComponent(slug),{signal:controller.signal,cache:"no-store"})
+    fetchWithNetworkDiagnostics(base+"/api/v1/universities/"+encodeURIComponent(slug),{credentials:"include",signal:controller.signal,cache:"no-store"})
       .then(async r=>{if(!r.ok)throw new Error("University record was not found.");return r.json();})
       .then(async value=>{
         setUniversity(value);
-        const programmeResponse=await fetchWithNetworkDiagnostics(base+"/api/v1/programmes?university_id="+encodeURIComponent(value.id),{signal:controller.signal,cache:"no-store"});
+        const programmeResponse=await fetchWithNetworkDiagnostics(base+"/api/v1/programmes?university_id="+encodeURIComponent(value.id),{credentials:"include",signal:controller.signal,cache:"no-store"});
         if(programmeResponse.ok){const result=await programmeResponse.json();setProgrammes(result.items||[]);}
+        else throw new Error("Admission programme details are unavailable.");
         setState("ready");
       })
-      .catch(e=>{if(e.name!=="AbortError")setState("error");});
+      .catch(error=>{if(error instanceof Error&&error.name!=="AbortError")setState("error");});
     return ()=>controller.abort();
-  },[slug]);
+  },[slug,authState]);
+
+  if(authState==="checking")return <div className="rahgo-feed-message"><RefreshCw size={17} className="rahgo-feed-spin"/> Checking your RAHGO account…</div>;
+  if(authState==="guest")return (
+    <section className="rahgo-detail-account-gate">
+      <span className="rahgo-detail-account-icon"><ShieldCheck size={24}/></span>
+      <div>
+        <p className="rahgo-detail-account-kicker">MEMBER ACCESS</p>
+        <h2>Create a free account to view university and admission details</h2>
+        <p>University profiles, programme fees, entry requirements, deadlines and admission links are available after you create and verify a free RAHGO account.</p>
+        <div className="rahgo-detail-account-actions">
+          <Link href={"/register?next="+encodeURIComponent("/universities/"+slug)}>Create free account <ArrowUpRight size={15}/></Link>
+          <Link href={"/login?next="+encodeURIComponent("/universities/"+slug)}>Already have an account? Log in</Link>
+        </div>
+      </div>
+    </section>
+  );
+  if(authState==="error")return <div className="rahgo-feed-message error"><CircleAlert size={18}/><div><strong>We could not verify your account.</strong><p>Please check your connection and try again. University and admission details remain protected until your session is verified.</p><Link href="/login">Sign in</Link></div></div>;
   if(state==="loading")return <div className="rahgo-feed-message"><RefreshCw size={17} className="rahgo-feed-spin"/> Loading university profile…</div>;
   if(state==="missing")return <div className="rahgo-feed-message"><CircleAlert size={18}/><div><strong>University database is not connected.</strong><p>Profiles, programmes and admission links will appear after official university records have been added and reviewed.</p></div></div>;
   if(state==="error"||!university)return <div className="rahgo-feed-message error"><CircleAlert size={18}/><div><strong>University profile unavailable.</strong><p>No verified university record was found for this address.</p></div></div>;
@@ -469,6 +504,7 @@ export function UniversityDetailFeed({ slug }: { slug: string }) {
     {!programmes.length?<p className="rahgo-feed-no-programmes">No published programme records are linked to this university yet.</p>:programmes.map(programme=><article className="rahgo-live-card" key={programme.id}><div className="rahgo-live-card-icon"><GraduationCap size={20}/></div><div className="rahgo-live-card-body"><div className="rahgo-live-card-meta"><span>{programme.degree_level}</span></div><h3>{programme.name}</h3><div className="rahgo-live-facts">{programme.field_of_study&&<span>{programme.field_of_study}</span>}{programme.annual_tuition&&<span>Annual tuition: {programme.annual_tuition} {programme.tuition_currency||""}</span>}{programme.application_fee&&<span>Application fee: {programme.application_fee} {programme.application_fee_currency||""}</span>}{programme.deadline&&<span><CalendarDays size={13}/>Deadline: {prettyDate(programme.deadline)}</span>}</div>{programme.official_application_url&&<div className="rahgo-live-card-links"><a href={programme.official_application_url} target="_blank" rel="noopener noreferrer">Official application <ExternalLink size={13}/></a></div>}</div></article>)}
   </div>;
 }
+
 
 
 export function OpportunityDetailFeed({ slug }: { slug: string }) {
