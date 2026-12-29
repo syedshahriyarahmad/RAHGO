@@ -40,9 +40,9 @@ SELECT
     o.provider_name::text AS provider_name,
     o.country_code::char(2) AS country_code,
     o.location_text,
-    o.description,
-    o.eligibility_summary,
-    o.benefits::jsonb AS benefits,
+    NULL::text AS description,
+    NULL::text AS eligibility_summary,
+    NULL::jsonb AS benefits,
     o.deadline,
     o.deadline_timezone::text AS deadline_timezone,
     o.official_url,
@@ -51,9 +51,9 @@ SELECT
     o.last_checked_at,
     o.verification_status::text AS verification_status,
     o.publication_status::text AS publication_status,
-    o.required_documents::jsonb AS required_documents,
-    o.application_url,
-    o.last_verified_at
+    NULL::jsonb AS required_documents,
+    NULL::text AS application_url,
+    NULL::timestamptz AS last_verified_at
 FROM public.opportunities AS o
 WHERE o.publication_status = 'published'
   AND o.verification_status = 'verified'
@@ -254,6 +254,20 @@ def _apply_empty_database_bootstrap(connection, script_directory: ScriptDirector
 
     connection.execute(text(PUBLIC_DISCOVERY_VIEW))
     connection.execute(
+        text(
+            """
+            REVOKE SELECT (
+                description,
+                eligibility_summary,
+                benefits,
+                required_documents,
+                application_url,
+                last_verified_at
+            ) ON TABLE public.opportunities FROM anon, authenticated
+            """
+        )
+    )
+    connection.execute(
         text("GRANT SELECT ON TABLE public.catalog_public_discovery TO anon, authenticated")
     )
     connection.execute(text(PUBLIC_COUNTS_VIEW))
@@ -309,6 +323,7 @@ def main() -> int:
                 {"0009_public_listing_requirements"},
                 {"0010_catalog_grants"},
                 {"0011_active_catalogue"},
+                {"0012_admin_counts"},
                 {heads[0]},
             )
             if current_revisions not in supported_baselines:
