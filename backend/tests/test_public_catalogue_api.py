@@ -4,13 +4,14 @@ from uuid import uuid4
 
 import pytest
 from fastapi import HTTPException
+from fastapi.testclient import TestClient
 
 from app.api import _catalogue_public_query, _public_catalogue_opportunity
 from app.main import app
 from app.schemas import SearchFilters
 
 
-def test_public_opportunity_is_mapped_from_verified_catalogue_fields_only():
+def test_public_opportunity_preview_does_not_expose_full_details():
     identifier = uuid4()
     opportunity = _public_catalogue_opportunity({
         "id": identifier,
@@ -37,16 +38,25 @@ def test_public_opportunity_is_mapped_from_verified_catalogue_fields_only():
     assert opportunity.id == identifier
     assert opportunity.kind == "internship"
     assert opportunity.location_text == "Berlin, Germany"
-    assert opportunity.eligibility_summary == "Open to international applicants."
-    assert opportunity.benefits == ["Monthly stipend"]
+    assert opportunity.description == "A source-backed opportunity."
+    assert opportunity.eligibility_summary is None
+    assert opportunity.benefits is None
     assert opportunity.application_fee_status == "unknown"
     assert opportunity.compensation_status == "unknown"
     assert opportunity.official_url == "https://provider.example/apply"
     assert opportunity.original_source_url == "https://provider.example/opportunity"
-    assert opportunity.required_documents == ["CV", "Transcript"]
-    assert opportunity.application_url == "https://provider.example/apply-now"
-    assert opportunity.last_verified_at is not None
+    assert opportunity.required_documents is None
+    assert opportunity.application_url is None
+    assert opportunity.last_verified_at is None
     assert opportunity.verification_status == "verified"
+
+
+
+def test_full_opportunity_detail_endpoint_requires_an_active_session():
+    response = TestClient(app).get("/api/v1/opportunities/verified-internship")
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Authentication required."
 
 
 def test_public_catalogue_query_requires_official_and_source_urls():
