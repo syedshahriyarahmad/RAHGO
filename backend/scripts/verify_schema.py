@@ -24,9 +24,6 @@ PUBLIC_COLUMN_GRANTS = {
         "provider_name",
         "country_code",
         "location_text",
-        "description",
-        "eligibility_summary",
-        "benefits",
         "deadline",
         "deadline_timezone",
         "official_url",
@@ -37,9 +34,6 @@ PUBLIC_COLUMN_GRANTS = {
         "publication_status",
         "archived_at",
         "source_id",
-        "required_documents",
-        "application_url",
-        "last_verified_at",
     },
 }
 
@@ -216,6 +210,24 @@ def main() -> int:
                 print(
                     "ERROR: admin pending-review aggregate does not match the canonical opportunities table."
                 )
+                return 1
+
+            public_detail_leaks = connection.execute(
+                text(
+                    """
+                    SELECT COUNT(*)
+                    FROM public.catalog_public_discovery
+                    WHERE description IS NOT NULL
+                       OR eligibility_summary IS NOT NULL
+                       OR benefits IS NOT NULL
+                       OR required_documents IS NOT NULL
+                       OR application_url IS NOT NULL
+                       OR last_verified_at IS NOT NULL
+                    """
+                )
+            ).scalar_one()
+            if public_detail_leaks:
+                print("ERROR: the public catalogue exposes full opportunity detail fields.")
                 return 1
 
             # Exercise both public and signed-in API roles against both live
