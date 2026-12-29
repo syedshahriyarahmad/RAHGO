@@ -4,8 +4,8 @@ A brand-new staging database cannot replay the historical migration chain:
 the metadata bootstrap in 0001 reflects the current models, while later
 historical migrations also expect legacy catalogue tables and pre-existing
 columns. For an empty database this script creates the current model schema,
-applies the reviewed public read policy/view, and stamps the current Alembic
-head atomically. Once bootstrapped, later executions use normal Alembic
+applies the reviewed public read policies and live catalogue views, and stamps
+the current Alembic head atomically. Once bootstrapped, later executions use normal Alembic
 upgrades.
 
 This script is staging-only and never copies production data.
@@ -58,6 +58,7 @@ FROM public.opportunities AS o
 WHERE o.publication_status = 'published'
   AND o.verification_status = 'verified'
   AND o.archived_at IS NULL
+  AND (o.deadline IS NULL OR o.deadline >= now())
   AND EXISTS (
       SELECT 1
       FROM public.sources AS s
@@ -65,6 +66,46 @@ WHERE o.publication_status = 'published'
         AND s.approval_status = 'approved'
         AND s.permission_status = 'approved'
   )
+"""
+
+
+
+PUBLIC_COUNTS_VIEW = """
+CREATE VIEW public.catalog_public_counts
+WITH (security_invoker = true)
+AS
+WITH categories(slug, name, opportunity_kind) AS (
+    VALUES
+      ('scholarships', 'Scholarships', 'scholarship'),
+      ('internships', 'Internships', 'internship'),
+      ('jobs', 'Jobs', 'job'),
+      ('admissions', 'Admissions', 'admission'),
+      ('fellowships', 'Fellowships', 'fellowship'),
+      ('grants', 'Grants', 'grant'),
+      ('research', 'Research', 'research'),
+      ('courses', 'Courses', 'course'),
+      ('competitions', 'Competitions', 'competition'),
+      ('conferences', 'Conferences', 'conference')
+)
+SELECT
+    c.slug,
+    c.name,
+    count(o.id) AS discovered_count,
+    count(o.id) FILTER (
+        WHERE o.publication_status = 'published'
+          AND o.verification_status = 'verified'
+          AND o.archived_at IS NULL
+          AND (o.deadline IS NULL OR o.deadline >= now())
+    ) AS opportunity_count,
+    0::bigint AS pending_review_count
+FROM categories AS c
+LEFT JOIN public.opportunities AS o
+  ON o.kind = c.opportunity_kind
+ AND o.publication_status = 'published'
+ AND o.verification_status = 'verified'
+ AND o.archived_at IS NULL
+ AND (o.deadline IS NULL OR o.deadline >= now())
+GROUP BY c.slug, c.name
 """
 
 
@@ -217,6 +258,10 @@ def _apply_empty_database_bootstrap(connection, script_directory: ScriptDirector
     connection.execute(
         text("GRANT SELECT ON TABLE public.catalog_public_discovery TO anon, authenticated")
     )
+    connection.execute(text(PUBLIC_COUNTS_VIEW))
+    connection.execute(
+        text("GRANT SELECT ON TABLE public.catalog_public_counts TO anon, authenticated")
+    )
 
     # The schema creation, security boundary, public view, and Alembic baseline
     # are committed together; a failed bootstrap leaves the database unchanged.
@@ -264,6 +309,7 @@ def main() -> int:
                 )
             supported_baselines = (
                 {"0009_public_listing_requirements"},
+                {"0010_catalog_grants"},
                 {heads[0]},
             )
             if current_revisions not in supported_baselines:
