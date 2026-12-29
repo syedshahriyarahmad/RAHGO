@@ -230,7 +230,7 @@ def list_universities(q: str | None = Query(default=None,max_length=180), countr
     return UniversityPage(items=[PublicUniversity.model_validate(row) for row in rows],page=page,page_size=page_size,total=total)
 
 @router.get("/universities/{slug}", response_model=PublicUniversity)
-def get_university(slug: str, db: Session = Depends(get_db)):
+def get_university(slug: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     row = db.scalar(select(University).where(University.slug==slug, University.publication_status=="published", University.verified_status=="verified"))
     if row is None: raise HTTPException(status_code=404,detail="University not found.")
     return PublicUniversity.model_validate(row)
