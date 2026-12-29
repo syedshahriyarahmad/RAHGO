@@ -179,3 +179,14 @@ def test_admin_campaign_only_queues_for_confirmed_active_subscribers(monkeypatch
         assert blocked.status_code==403
     finally:
         teardown(client,db)
+
+
+def test_openapi_schema_resolves_platform_request_models():
+    client = TestClient(app, base_url="https://rahgo.test")
+    try:
+        response = client.get("/openapi.json")
+        assert response.status_code == 200, response.text
+        schema = response.json()
+        assert "WebsitePageUpsert" in schema.get("components", {}).get("schemas", {})
+    finally:
+        client.close()
