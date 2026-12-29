@@ -171,23 +171,6 @@ async function fetchSupabaseCatalog(params: URLSearchParams, signal: AbortSignal
   };
 }
 
-async function fetchSupabaseCatalogBySlug(slug: string, signal: AbortSignal): Promise<Opportunity | null> {
-  const { base, key } = supabaseCatalogConfig();
-  if (!base || !key) throw new Error("The public opportunity catalog is not configured.");
-  const query = new URLSearchParams({
-    select: "id,slug,title,kind,provider_name,country_code,location_text,description,eligibility_summary,benefits,deadline,deadline_timezone,official_url,source_url,verification_status,publication_status,last_checked_at",
-    slug: "eq." + slug,
-    limit: "1"
-  });
-  const response = await fetchWithNetworkDiagnostics(base + "/rest/v1/catalog_public_discovery?" + query.toString(), {
-    headers: { apikey: key, Authorization: "Bearer " + key, Accept: "application/json" },
-    cache: "no-store", signal
-  });
-  if (!response.ok) throw new Error("The public opportunity catalog returned HTTP " + response.status + ".");
-  const rows = await response.json() as CatalogOpportunity[];
-  return rows[0] ? mapCatalogOpportunity(rows[0]) : null;
-}
-
 function prettyDate(value?: string | null, zone?: string | null) {
   if (!value) return "No deadline published";
   const date = new Date(value);
