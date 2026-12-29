@@ -19,6 +19,7 @@ jobs:
   migrate-staging:
     if: ${{ inputs.confirmation == 'MIGRATE RAHGO STAGING SCHEMA' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: backend
@@ -51,8 +52,8 @@ jobs:
       - name: Install backend dependencies
         run: python -m pip install --upgrade pip && pip install -r requirements.txt
 
-      - name: Apply forward-only Alembic migrations to staging
-        run: alembic upgrade head
+      - name: Initialise empty staging schema or apply pending staging migrations
+        run: python scripts/prepare_staging_schema.py
 
-      - name: Verify staging application schema
+      - name: Verify staging application schema and access controls
         run: python scripts/verify_schema.py
