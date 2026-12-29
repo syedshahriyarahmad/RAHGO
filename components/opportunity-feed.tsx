@@ -457,21 +457,46 @@ export function UniversityDetailFeed({ slug }: { slug: string }) {
 
 export function OpportunityDetailFeed({ slug }: { slug: string }) {
   const [item,setItem]=useState<Opportunity|null>(null);
+  const [authState,setAuthState]=useState<"checking"|"guest"|"authenticated"|"error">("checking");
   const [state,setState]=useState<"loading"|"missing"|"ready"|"not-found"|"error">("loading");
+  const base=(process.env.NEXT_PUBLIC_RAHGO_API_URL||"").replace(/\/$/,"");
+
+  // Full opportunity details are account-only. Check the HttpOnly browser
+  // session with the API before requesting the private detail response.
   useEffect(()=>{
-    const base=(process.env.NEXT_PUBLIC_RAHGO_API_URL||"").replace(/\/$/,"");
+    const controller=new AbortController();
+    if(!base){setAuthState("guest");return ()=>controller.abort();}
+
+    fetchWithNetworkDiagnostics(base+"/api/v1/auth/me",{
+      credentials:"include",
+      headers:{Accept:"application/json"},
+      signal:controller.signal,
+      cache:"no-store"
+    }).then(response=>{
+      if(response.status===401||response.status===403){setAuthState("guest");return;}
+      if(!response.ok){setAuthState("error");return;}
+      setAuthState("authenticated");
+    }).catch(error=>{
+      if(error instanceof Error&&error.name==="AbortError")return;
+      setAuthState("error");
+    });
+    return ()=>controller.abort();
+  },[base]);
+
+  useEffect(()=>{
+    if(authState!=="authenticated")return;
     const controller=new AbortController();
     const load=async()=>{
-      if(base){
-        try{
-          const response=await fetchWithNetworkDiagnostics(base+"/api/v1/opportunities/"+encodeURIComponent(slug),{signal:controller.signal,cache:"no-store"});
-          if(response.ok){const value=await response.json();setItem(value);setState("ready");return;}
-          if(response.status===404){
-            // The FastAPI database may not contain this record yet; try the public catalog below.
-          }
-        }catch(error){
-          if(error instanceof Error&&error.name==="AbortError")return;
-        }
+      setState("loading");
+      try{
+        const response=await fetchWithNetworkDiagnostics(base+"/api/v1/opportunities/"+encodeURIComponent(slug),{
+          credentials:"include",signal:controller.signal,cache:"no-store"
+        });
+        if(response.ok){const value=await response.json();setItem(value);setState("ready");return;}
+        if(response.status!==404)throw new Error("The opportunity service returned HTTP "+response.status+".");
+      }catch(error){
+        if(error instanceof Error&&error.name==="AbortError")return;
+        if(!(error instanceof Error)||!error.message.includes("HTTP 404")){setState("error");return;}
       }
       try{
         const value=await fetchSupabaseCatalogBySlug(slug,controller.signal);
@@ -484,8 +509,24 @@ export function OpportunityDetailFeed({ slug }: { slug: string }) {
     };
     void load();
     return ()=>controller.abort();
-  },[slug]);
+  },[slug,base,authState]);
 
+  if(authState==="checking")return <div className="rahgo-feed-message"><RefreshCw size={17} className="rahgo-feed-spin"/> Checking your RAHGO account…</div>;
+  if(authState==="guest")return (
+    <section className="rahgo-detail-account-gate">
+      <span className="rahgo-detail-account-icon"><ShieldCheck size={24}/></span>
+      <div>
+        <p className="rahgo-detail-account-kicker">MEMBER ACCESS</p>
+        <h2>Create a free account to view full details</h2>
+        <p>Browse opportunity previews without signing in. A free RAHGO account is required to open complete eligibility criteria, required documents, verification information and application details.</p>
+        <div className="rahgo-detail-account-actions">
+          <Link href={"/register?next="+encodeURIComponent("/opportunity/"+slug)}>Create free account <ArrowUpRight size={15}/></Link>
+          <Link href={"/login?next="+encodeURIComponent("/opportunity/"+slug)}>Already have an account? Log in</Link>
+        </div>
+      </div>
+    </section>
+  );
+  if(authState==="error")return <div className="rahgo-feed-message error"><CircleAlert size={18}/><div><strong>We could not verify your account.</strong><p>Please check your connection and try again. Opportunity details remain protected until your session is verified.</p><Link href="/login">Sign in</Link></div></div>;
   if(state==="loading")return <div className="rahgo-feed-message"><RefreshCw size={17} className="rahgo-feed-spin"/> Loading published opportunity…</div>;
   if(state==="missing")return <div className="rahgo-feed-message"><CircleAlert size={18}/><div><strong>Opportunity database is not connected.</strong><p>Detail records will appear after the FastAPI service and PostgreSQL database are deployed.</p></div></div>;
   if(state==="not-found")return <div className="rahgo-feed-message"><CircleAlert size={18}/><div><strong>This opportunity is not publicly available.</strong><p>It may be pending review, unpublished, expired or not found. RAHGO does not reveal private review records.</p></div></div>;
