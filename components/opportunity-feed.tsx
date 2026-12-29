@@ -309,8 +309,6 @@ export function OpportunityFeed({ endpoint, label = "opportunities" }: { endpoin
             <OpportunityActions item={item}/>
             <div className="rahgo-live-card-links">
               <Link href={"/opportunity/" + item.slug}>View details <ArrowUpRight size={14}/></Link>
-              <a href={item.original_source_url} target="_blank" rel="noopener noreferrer">Original source <ExternalLink size={13}/></a>
-              {item.application_url && <a href={item.application_url} target="_blank" rel="noopener noreferrer">Apply at provider <ExternalLink size={13}/></a>}
             </div>
           </div>
         </article>
