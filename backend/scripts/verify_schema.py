@@ -204,6 +204,20 @@ def main() -> int:
                 )
                 return 1
 
+            # The trusted database role must receive accurate aggregate
+            # review totals, while API roles remain restricted by opportunity RLS.
+            pending_count_from_view = connection.execute(
+                text("SELECT COALESCE(SUM(pending_review_count), 0) FROM public.catalog_public_counts")
+            ).scalar_one()
+            pending_count_in_table = connection.execute(
+                text("SELECT COUNT(*) FROM public.opportunities WHERE publication_status = 'pending_review'")
+            ).scalar_one()
+            if pending_count_from_view != pending_count_in_table:
+                print(
+                    "ERROR: admin pending-review aggregate does not match the canonical opportunities table."
+                )
+                return 1
+
             # Exercise both public and signed-in API roles against both live
             # views, not just the database owner. Pending review records remain
             # hidden by the underlying opportunity RLS policy.
