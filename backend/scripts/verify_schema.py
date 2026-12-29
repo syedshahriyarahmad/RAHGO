@@ -188,26 +188,38 @@ def main() -> int:
                     JOIN pg_namespace AS n ON n.oid = c.relnamespace
                     WHERE n.nspname = 'public'
                       AND c.relkind = 'v'
-                      AND c.relname = 'catalog_public_discovery'
+                      AND c.relname IN ('catalog_public_discovery', 'catalog_public_counts')
                     """
                 )
-            ).mappings().one_or_none()
-            if view_security is None or not view_security["security_invoker"]:
-                print("ERROR: public.catalog_public_discovery must exist with security_invoker=true.")
+            ).mappings().all()
+            secured_views = {
+                row["relname"] for row in view_security if row["security_invoker"]
+            }
+            required_views = {"catalog_public_discovery", "catalog_public_counts"}
+            if secured_views != required_views:
+                missing_views = sorted(required_views - secured_views)
+                print(
+                    "ERROR: public catalogue views must exist with security_invoker=true: "
+                    + ", ".join(missing_views)
+                )
                 return 1
 
-            # Exercise the public and signed-in Supabase API roles, not just the
-            # database owner. This catches missing view grants and RLS dependencies.
+            # Exercise both public and signed-in API roles against both live
+            # views, not just the database owner. Pending review records remain
+            # hidden by the underlying opportunity RLS policy.
             for role_name in ("anon", "authenticated"):
                 try:
                     connection.execute(text(f"SET LOCAL ROLE {role_name}"))
                     connection.execute(
                         text("SELECT COUNT(*) FROM public.catalog_public_discovery")
                     ).scalar_one()
+                    connection.execute(
+                        text("SELECT COUNT(*) FROM public.catalog_public_counts")
+                    ).scalar_one()
                     connection.execute(text("RESET ROLE"))
                 except Exception as exc:
                     print(
-                        f"ERROR: {role_name} role cannot read the restricted public catalogue view: "
+                        f"ERROR: {role_name} role cannot read the restricted public catalogue views: "
                         f"{type(exc).__name__}."
                     )
                     return 1
