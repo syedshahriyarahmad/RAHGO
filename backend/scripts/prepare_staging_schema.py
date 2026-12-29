@@ -97,14 +97,12 @@ SELECT
           AND o.archived_at IS NULL
           AND (o.deadline IS NULL OR o.deadline >= now())
     ) AS opportunity_count,
-    0::bigint AS pending_review_count
+    count(o.id) FILTER (
+        WHERE o.publication_status = 'pending_review'
+    ) AS pending_review_count
 FROM categories AS c
 LEFT JOIN public.opportunities AS o
   ON o.kind = c.opportunity_kind
- AND o.publication_status = 'published'
- AND o.verification_status = 'verified'
- AND o.archived_at IS NULL
- AND (o.deadline IS NULL OR o.deadline >= now())
 GROUP BY c.slug, c.name
 """
 
@@ -310,6 +308,7 @@ def main() -> int:
             supported_baselines = (
                 {"0009_public_listing_requirements"},
                 {"0010_catalog_grants"},
+                {"0011_active_catalogue"},
                 {heads[0]},
             )
             if current_revisions not in supported_baselines:
