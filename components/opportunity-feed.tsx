@@ -4,7 +4,7 @@ import { fetchWithNetworkDiagnostics } from "@/lib/rahgo-network";
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpRight, Bookmark, Building2, CalendarDays, CircleAlert, ExternalLink, GraduationCap, MapPin, RefreshCw, Search } from "lucide-react";
+import { ArrowUpRight, Bookmark, Building2, CalendarDays, CircleAlert, ExternalLink, GraduationCap, MapPin, RefreshCw, Search, ShieldCheck } from "lucide-react";
 
 type Opportunity = {
   id: string;
