@@ -42,7 +42,7 @@ export function UserDashboard({initialTab="Overview"}:{initialTab?:"Overview"|"P
   const [featureReadiness,setFeatureReadiness]=useState<FeatureReadiness|null>(null);
   const documentUploadsEnabled=featureReadiness?.document_uploads_enabled===true;
   const reminderDeliveryReady=featureReadiness?.redis_broker_configured===true&&featureReadiness?.background_worker_connected===true&&featureReadiness?.background_scheduler_connected===true;
-  const [tab,setTab]=useState<"Overview"|"Explore"|"Recommendations"|"Saved"|"Applications"|"Documents"|"Profile"|"Education"|"Alerts"|"Notifications"|"Calendar"|"Career Services"|"Billing"|"Help"|"Settings">(initialTab);
+  const [tab,setTab]=useState<"Overview"|"Explore"|"Recommendations"|"Saved"|"Applications"|"Documents"|"Profile"|"Education"|"Universities"|"Alerts"|"Notifications"|"Calendar"|"Career Services"|"Billing"|"Help"|"Settings">(initialTab);
   const [exploreResults,setExploreResults]=useState<Opportunity[]>([]);
   const [recommendedResults,setRecommendedResults]=useState<Opportunity[]>([]);
   const [sitePreferences,setSitePreferences]=useState({emailUpdates:true,deadlineReminders:true,weeklyDigest:false,reduceMotion:false});
