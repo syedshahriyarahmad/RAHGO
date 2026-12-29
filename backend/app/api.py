@@ -91,7 +91,7 @@ def _catalogue_public_query(filters: SearchFilters) -> tuple[str, dict[str, Any]
     params: dict[str, Any] = {}
     if filters.q:
         clauses.append(
-            "(lower(title) LIKE lower(:q) OR lower(provider_name) LIKE lower(:q) OR lower(description) LIKE lower(:q))"
+            "(lower(title) LIKE lower(:q) OR lower(provider_name) LIKE lower(:q))"
         )
         params["q"] = "%" + filters.q.strip() + "%"
     if filters.kind:
