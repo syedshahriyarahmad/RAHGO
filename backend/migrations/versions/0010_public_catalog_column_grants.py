@@ -1,11 +1,13 @@
 """Grant the new public-discovery columns through the security-invoker view.
 
-Revision ID: 0010_public_catalog_column_grants
+Revision ID: 0010_catalog_grants
 Revises: 0009_public_listing_requirements
 """
 from alembic import op
 
-revision = "0010_public_catalog_column_grants"
+# Keep revision identifiers at or below the 32-character Alembic version
+# column limit used by the existing production database.
+revision = "0010_catalog_grants"
 down_revision = "0009_public_listing_requirements"
 branch_labels = None
 depends_on = None
