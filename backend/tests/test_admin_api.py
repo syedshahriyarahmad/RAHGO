@@ -114,15 +114,15 @@ def test_admin_mfa_enrollment_is_confirmed_before_login_requirement():
         })
         assert login.status_code == 200, login.json()
 
-        enrollment = client.post("/api/v1/admin/auth/mfa/enroll")
+        enrollment = client.post("/api/v1/admin/auth/mfa/enroll", headers={"Origin": "https://rahgo.test"})
         assert enrollment.status_code == 200
         secret = enrollment.json()["secret"]
         code = pyotp.TOTP(secret).now()
-        confirmed = client.post("/api/v1/admin/auth/mfa/confirm", json={"code": code})
+        confirmed = client.post("/api/v1/admin/auth/mfa/confirm", json={"code": code}, headers={"Origin": "https://rahgo.test"})
         assert confirmed.status_code == 200
         assert confirmed.json()["mfa_enabled"] is True
 
-        logout = client.post("/api/v1/admin/auth/logout")
+        logout = client.post("/api/v1/admin/auth/logout", headers={"Origin": "https://rahgo.test"})
         assert logout.status_code == 200
         missing_code = client.post("/api/v1/admin/auth/login", json={
             "email": user.email, "password": "StrongAdminPassword2026",
