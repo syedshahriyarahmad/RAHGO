@@ -3,6 +3,8 @@ name: RAHGO Playwright E2E
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  workflow_dispatch:
   workflow_dispatch:
     inputs:
       preview_url:
