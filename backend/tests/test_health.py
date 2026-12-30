@@ -25,30 +25,10 @@ def test_health_reports_missing_database_as_degraded(monkeypatch):
     body = response.json()
     assert body["application"] == "RAHGO API"
     assert body["status"] == "degraded"
-    assert body["tinyfish_configured"] is False
-    assert body["database_configured"] is False
-    assert body["database_connected"] is False
-    assert body["schema_ready"] is False
-    assert body["admin_auth_configured"] is False
-    assert body["ai_execution_enabled"] is False
-    assert body["openai_api_configured"] is False
-    assert body["openai_assistant_enabled"] is False
-    assert body["public_ai_assistant_enabled"] is False
-    assert body["feature_readiness"] == {
-        "email_delivery_configured": False,
-        "document_storage_configured": False,
-        "document_scanning_configured": False,
-        "redis_broker_configured": False,
-        "background_worker_connected": False,
-        "background_scheduler_connected": False,
-        "background_processing_configured": False,
-        "document_uploads_enabled": False,
-        "search_index_configured": False,
-        "openai_api_configured": False,
-        "openai_assistant_enabled": False,
-        "public_ai_assistant_enabled": False,
-    }
-    assert "DATABASE_URL" in body["reason"]
+    assert set(body) == {"application", "status"}
+    assert "database_configured" not in body
+    assert "feature_readiness" not in body
+    assert "reason" not in body
 
 
 def test_health_reports_ready_database_and_complete_schema(monkeypatch):
@@ -84,12 +64,7 @@ def test_health_reports_ready_database_and_complete_schema(monkeypatch):
 
     assert response.status_code == 200
     assert body["status"] == "healthy"
-    assert body["database_configured"] is True
-    assert body["database_connected"] is True
-    assert body["schema_ready"] is True
-    assert body["missing_table_count"] == 0
-    assert body["admin_security_configured"] is True
-    assert body["admin_totp_encryption_key_valid"] is True
+    assert set(body) == {"application", "status"}
 
 
 def test_health_reports_missing_application_tables_as_degraded(monkeypatch):
@@ -125,10 +100,7 @@ def test_health_reports_missing_application_tables_as_degraded(monkeypatch):
 
     assert response.status_code == 200
     assert body["status"] == "degraded"
-    assert body["database_connected"] is True
-    assert body["schema_ready"] is False
-    assert body["missing_table_count"] > 0
-    assert "schema is incomplete" in body["reason"]
+    assert set(body) == {"application", "status"}
 
 
 def test_admin_bootstrap_header_is_allowed_by_cors():
@@ -176,11 +148,7 @@ def test_health_rejects_invalid_totp_encryption_key(monkeypatch):
 
     body = TestClient(app).get("/api/v1/health").json()
 
-    assert body["database_connected"] is True
-    assert body["schema_ready"] is True
-    assert body["admin_security_configured"] is False
-    assert body["admin_totp_encryption_key_valid"] is False
-    assert "Fernet key" in body["reason"]
+    assert body == {"application": "RAHGO API", "status": "degraded"}
 
 
 def test_openapi_schema_is_generated_and_includes_student_assistant():
