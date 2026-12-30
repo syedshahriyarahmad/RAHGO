@@ -77,10 +77,10 @@ def test_bootstrapped_admin_must_enable_mfa_before_privileged_operations(monkeyp
         assert login.status_code==200
         blocked=client.get("/api/v1/admin/overview")
         assert blocked.status_code==403
-        enrollment=client.post("/api/v1/admin/auth/mfa/enroll")
+        enrollment=client.post("/api/v1/admin/auth/mfa/enroll",headers={"Origin":"https://rahgo.test"})
         assert enrollment.status_code==200
         secret=enrollment.json()["secret"]
-        confirmation=client.post("/api/v1/admin/auth/mfa/confirm",json={"code":pyotp.TOTP(secret).now()})
+        confirmation=client.post("/api/v1/admin/auth/mfa/confirm",json={"code":pyotp.TOTP(secret).now()},headers={"Origin":"https://rahgo.test"})
         assert confirmation.status_code==200
         assert confirmation.json()["mfa_enabled"] is True
         overview=client.get("/api/v1/admin/overview")

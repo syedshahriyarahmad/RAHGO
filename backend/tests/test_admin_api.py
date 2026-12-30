@@ -3,17 +3,19 @@ from __future__ import annotations
 from argon2 import PasswordHasher, Type
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
+from fastapi import HTTPException
+import pytest
 from datetime import datetime, timezone
 from app.admin_auth_api import HASHER
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
-from app.admin_auth_api import current_admin
+from app.admin_auth_api import current_admin, _check_rate, _digest
 from app.database import get_db
 from app.main import app
 from app.models import (
-    AdminPermission, AdminRole, AdminRolePermission, AdminSession,
+    AdminAuthAttempt, AdminPermission, AdminRole, AdminRolePermission, AdminSession,
     AdminUser, AdminUserRole, Base, User,
 )
 
@@ -114,15 +116,15 @@ def test_admin_mfa_enrollment_is_confirmed_before_login_requirement():
         })
         assert login.status_code == 200, login.json()
 
-        enrollment = client.post("/api/v1/admin/auth/mfa/enroll")
+        enrollment = client.post("/api/v1/admin/auth/mfa/enroll", headers={"Origin": "https://rahgo.test"})
         assert enrollment.status_code == 200
         secret = enrollment.json()["secret"]
         code = pyotp.TOTP(secret).now()
-        confirmed = client.post("/api/v1/admin/auth/mfa/confirm", json={"code": code})
+        confirmed = client.post("/api/v1/admin/auth/mfa/confirm", json={"code": code}, headers={"Origin": "https://rahgo.test"})
         assert confirmed.status_code == 200
         assert confirmed.json()["mfa_enabled"] is True
 
-        logout = client.post("/api/v1/admin/auth/logout")
+        logout = client.post("/api/v1/admin/auth/logout", headers={"Origin": "https://rahgo.test"})
         assert logout.status_code == 200
         missing_code = client.post("/api/v1/admin/auth/login", json={
             "email": user.email, "password": "StrongAdminPassword2026",
@@ -134,6 +136,42 @@ def test_admin_mfa_enrollment_is_confirmed_before_login_requirement():
             "totp_code": pyotp.TOTP(secret).now(),
         })
         assert valid_code.status_code == 200
+    finally:
+        teardown(client, db)
+        mp.undo()
+
+
+
+def test_admin_login_rate_limit_counts_only_failed_attempts_for_same_ip_email_pair(monkeypatch):
+    from pytest import MonkeyPatch
+    mp = MonkeyPatch()
+    client, db, user, admin = build_client(mp)
+    try:
+        ip_hash = _digest("203.0.113.90")
+        other_ip_hash = _digest("198.51.100.90")
+        email_hash = _digest(user.email)
+
+        db.add_all([
+            AdminAuthAttempt(ip_hash=ip_hash, email_hash=email_hash, succeeded=True)
+            for _ in range(5)
+        ])
+        db.add_all([
+            AdminAuthAttempt(ip_hash=other_ip_hash, email_hash=email_hash, succeeded=False)
+            for _ in range(5)
+        ])
+        db.commit()
+
+        # Successes and failures from a different IP cannot lock this account.
+        _check_rate(db, "203.0.113.90", user.email)
+
+        db.add_all([
+            AdminAuthAttempt(ip_hash=ip_hash, email_hash=email_hash, succeeded=False)
+            for _ in range(5)
+        ])
+        db.commit()
+        with pytest.raises(HTTPException) as blocked:
+            _check_rate(db, "203.0.113.90", user.email)
+        assert blocked.value.status_code == 429
     finally:
         teardown(client, db)
         mp.undo()

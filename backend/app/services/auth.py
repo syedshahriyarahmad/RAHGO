@@ -93,24 +93,42 @@ def _check_rate_limit(db: Session, action: str, ip: str, email: str | None) -> t
     subject_hash = _rate_key(normalize_email(email), secret) if email else None
     cutoff = now_utc() - RATE_WINDOW
 
-    ip_count = db.scalar(
-        select(func.count()).select_from(AuthAttempt).where(
-            AuthAttempt.action == action,
-            AuthAttempt.ip_hash == ip_hash,
-            AuthAttempt.created_at >= cutoff,
-        )
-    ) or 0
-    subject_count = 0
-    if subject_hash:
-        subject_count = db.scalar(
+    # Successful sign-ins must never consume the failure budget. For login,
+    # scope the threshold to the exact IP/email pair so one remote attacker
+    # cannot lock the victim's email account from unrelated addresses.
+    if action == "login":
+        failed_count = db.scalar(
             select(func.count()).select_from(AuthAttempt).where(
                 AuthAttempt.action == action,
+                AuthAttempt.ip_hash == ip_hash,
                 AuthAttempt.subject_hash == subject_hash,
+                AuthAttempt.succeeded.is_(False),
                 AuthAttempt.created_at >= cutoff,
             )
         ) or 0
-    if ip_count >= RATE_LIMIT or subject_count >= RATE_LIMIT:
-        raise AuthError("Too many attempts. Please try again later.", 429)
+        if failed_count >= RATE_LIMIT:
+            raise AuthError("Too many failed sign-in attempts from this network. Please try again later.", 429)
+    else:
+        ip_count = db.scalar(
+            select(func.count()).select_from(AuthAttempt).where(
+                AuthAttempt.action == action,
+                AuthAttempt.ip_hash == ip_hash,
+                AuthAttempt.succeeded.is_(False),
+                AuthAttempt.created_at >= cutoff,
+            )
+        ) or 0
+        subject_count = 0
+        if subject_hash:
+            subject_count = db.scalar(
+                select(func.count()).select_from(AuthAttempt).where(
+                    AuthAttempt.action == action,
+                    AuthAttempt.subject_hash == subject_hash,
+                    AuthAttempt.succeeded.is_(False),
+                    AuthAttempt.created_at >= cutoff,
+                )
+            ) or 0
+        if ip_count >= RATE_LIMIT or subject_count >= RATE_LIMIT:
+            raise AuthError("Too many failed attempts. Please try again later.", 429)
     return ip_hash, subject_hash
 
 

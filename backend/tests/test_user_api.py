@@ -102,11 +102,20 @@ def test_application_tracker_requires_published_record_and_scopes_owner():
         assert created.status_code == 201
         application_id = created.json()["id"]
         assert created.json()["status"] == "planning_to_apply"
+        assert created.json()["status_source"] == "student_reported"
+        ready = client.patch(f"/api/v1/applications/{application_id}", json={"status": "ready_to_apply"})
+        assert ready.status_code == 200
+        assert ready.json()["status"] == "ready_to_apply"
+        history = client.get(f"/api/v1/applications/{application_id}/history")
+        assert history.status_code == 200
+        assert [event["to_status"] for event in history.json()["items"]] == ["planning_to_apply", "ready_to_apply"]
 
         # A different signed-in account cannot read or update this application.
         app.dependency_overrides[get_current_user] = lambda: other
         hidden = client.patch(f"/api/v1/applications/{application_id}", json={"status": "accepted"})
         assert hidden.status_code == 404
+        hidden_history = client.get(f"/api/v1/applications/{application_id}/history")
+        assert hidden_history.status_code == 404
         listed = client.get("/api/v1/applications")
         assert listed.status_code == 200
         assert listed.json() == []
@@ -134,9 +143,11 @@ def test_profile_and_dashboard_are_account_scoped():
             "education_level": "Bachelor",
             "field_of_study": "Computer Science",
             "skills": ["Python", "Security"],
+            "discovery_preferences": {"career_goals": "Work in cybersecurity research."},
         })
         assert updated.status_code == 200
         assert updated.json()["user_id"] == str(user.id)
+        assert updated.json()["discovery_preferences"]["career_goals"] == "Work in cybersecurity research."
 
         saved = client.post(f"/api/v1/users/me/saved/{published.id}")
         assert saved.status_code == 201
@@ -400,5 +411,46 @@ def test_education_attachment_rejects_non_academic_document_types():
         session.add(cv); session.commit()
         response = client.post(f"/api/v1/users/me/education/{record.json()['id']}/documents/{cv.id}")
         assert response.status_code == 422
+    finally:
+        teardown_client(client, session)
+
+
+def test_account_export_is_authenticated_owner_scoped_and_excludes_credentials():
+    client, session, user, other, published, draft = build_client()
+    try:
+        client.post(f"/api/v1/users/me/saved/{published.id}")
+        response = client.get("/api/v1/users/me/export")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["account"]["id"] == str(user.id)
+        assert data["saved_opportunities"][0]["opportunity"]["slug"] == "verified-opportunity"
+        assert "password_hash" not in data["account"]
+        assert "documents" in data and "education" in data
+
+        app.dependency_overrides[get_current_user] = lambda: other
+        other_export = client.get("/api/v1/users/me/export")
+        assert other_export.status_code == 200
+        assert other_export.json()["account"]["id"] == str(other.id)
+        assert other_export.json()["saved_opportunities"] == []
+    finally:
+        teardown_client(client, session)
+
+
+def test_search_alerts_can_be_paused_and_are_owner_scoped():
+    client, session, user, other, published, draft = build_client()
+    try:
+        created = client.post("/api/v1/users/me/alerts", json={
+            "query_payload": {"q": "cybersecurity", "kind": "internship"},
+            "frequency": "weekly",
+        })
+        assert created.status_code == 201
+        alert_id = created.json()["id"]
+        paused = client.patch(f"/api/v1/users/me/alerts/{alert_id}", json={"is_active": False})
+        assert paused.status_code == 200
+        assert paused.json()["is_active"] is False
+
+        app.dependency_overrides[get_current_user] = lambda: other
+        hidden = client.patch(f"/api/v1/users/me/alerts/{alert_id}", json={"is_active": True})
+        assert hidden.status_code == 404
     finally:
         teardown_client(client, session)

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID
@@ -6,8 +7,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import String, and_, cast, func, or_, select, text
 from sqlalchemy.orm import Session
 from .database import get_db
+from .auth_api import get_current_user
 from .integrations.search_index import MeiliSearchAdapter, SearchIndexError, SearchIndexNotConfigured, hydrate_public_results
-from .models import Country, Opportunity, StudyProgramme, University
+from .models import Country, Opportunity, Source, StudyProgramme, University, User
 from .schemas import CountryPage, OpportunityPage, ProgrammePage, PublicCountry, PublicOpportunity, PublicProgramme, PublicUniversity, SearchFilters, UniversityPage
 
 router = APIRouter(prefix="/api/v1", tags=["public-data"])
@@ -47,7 +49,7 @@ def _meili_page(db: Session, filters: SearchFilters, page: int, page_size: int):
         return None
     records = hydrate_public_results(db, result["ids"])
     return OpportunityPage(
-        items=[PublicOpportunity.model_validate(row) for row in records],
+        items=[_public_catalogue_opportunity(row) for row in records],
         page=page,
         page_size=page_size,
         total=result["total"],
@@ -90,7 +92,7 @@ def _catalogue_public_query(filters: SearchFilters) -> tuple[str, dict[str, Any]
     params: dict[str, Any] = {}
     if filters.q:
         clauses.append(
-            "(lower(title) LIKE lower(:q) OR lower(provider_name) LIKE lower(:q) OR lower(description) LIKE lower(:q) OR lower(eligibility_summary) LIKE lower(:q))"
+            "(lower(title) LIKE lower(:q) OR lower(provider_name) LIKE lower(:q))"
         )
         params["q"] = "%" + filters.q.strip() + "%"
     if filters.kind:
@@ -117,12 +119,18 @@ def _catalogue_public_query(filters: SearchFilters) -> tuple[str, dict[str, Any]
 
 
 def _public_catalogue_opportunity(row: Any) -> PublicOpportunity:
-    data = row._mapping if hasattr(row, "_mapping") else row
-    benefits = data.get("benefits")
-    if isinstance(benefits, list):
-        benefits = [str(item) for item in benefits if isinstance(item, (str, int, float))]
-    else:
-        benefits = None
+    """Return only safe preview fields from a public opportunity listing."""
+    names = (
+        "id", "title", "slug", "kind", "provider_name", "country_code",
+        "location_text", "description", "deadline", "deadline_timezone",
+        "official_url", "original_source_url", "source_url",
+        "last_checked_at", "verification_status",
+    )
+    data = row._mapping if hasattr(row, "_mapping") else row if isinstance(row, Mapping) else {
+        name: getattr(row, name, None) for name in names
+    }
+    description = data.get("description")
+    source_url = data.get("source_url") or data.get("original_source_url")
     return PublicOpportunity.model_validate({
         "id": data["id"],
         "title": data["title"],
@@ -131,15 +139,13 @@ def _public_catalogue_opportunity(row: Any) -> PublicOpportunity:
         "provider_name": data.get("provider_name"),
         "country_code": str(data["country_code"]).strip() if data.get("country_code") else None,
         "location_text": data.get("location_text"),
-        "description": data.get("description"),
-        "eligibility_summary": data.get("eligibility_summary"),
-        "benefits": benefits,
+        "description": description[:240] if isinstance(description, str) else None,
         "deadline": data.get("deadline"),
         "deadline_timezone": data.get("deadline_timezone"),
         "application_fee_status": "unknown",
         "compensation_status": "unknown",
         "official_url": data["official_url"],
-        "original_source_url": data["source_url"],
+        "original_source_url": source_url,
         "last_checked_at": data.get("last_checked_at"),
         "verification_status": data["verification_status"],
     })
@@ -154,7 +160,7 @@ def _page_opportunities(db: Session, filters: SearchFilters, page: int, page_siz
     rows = db.execute(
         text(
             "SELECT id, slug, title, kind, provider_name, country_code, location_text, description, eligibility_summary, benefits, "
-            "deadline, deadline_timezone, official_url, source_url, last_checked_at, verification_status "
+            "deadline, deadline_timezone, official_url, source_url, last_checked_at, verification_status, required_documents, application_url, last_verified_at "
             "FROM catalog_public_discovery WHERE " + where_sql +
             " ORDER BY deadline ASC NULLS LAST, discovered_at DESC "
             "OFFSET :offset LIMIT :limit"
@@ -184,20 +190,34 @@ def list_opportunities(
     return _page_opportunities(db, filters, page, page_size)
 
 @router.get("/opportunities/{slug}", response_model=PublicOpportunity)
-def get_opportunity(slug: str, db: Session = Depends(get_db)):
-    row = db.execute(
-        text(
-            "SELECT id, slug, title, kind, provider_name, country_code, location_text, description, eligibility_summary, benefits, "
-            "deadline, deadline_timezone, official_url, source_url, last_checked_at, verification_status "
-            "FROM catalog_public_discovery "
-            "WHERE slug = :slug AND official_url IS NOT NULL AND trim(official_url) <> '' "
-            "AND source_url IS NOT NULL AND trim(source_url) <> ''"
-        ),
-        {"slug": slug},
-    ).mappings().first()
+def get_opportunity(
+    slug: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    # Full eligibility and application data are available only to an active,
+    # verified account. Public discovery remains limited to preview fields.
+    now = datetime.now(timezone.utc)
+    row = db.scalar(
+        select(Opportunity)
+        .join(Source, Source.id == Opportunity.source_id)
+        .where(
+            Opportunity.slug == slug,
+            Opportunity.publication_status == "published",
+            Opportunity.verification_status == "verified",
+            Opportunity.archived_at.is_(None),
+            or_(Opportunity.deadline.is_(None), Opportunity.deadline >= now),
+            Opportunity.official_url.is_not(None),
+            func.trim(Opportunity.official_url) != "",
+            Opportunity.original_source_url.is_not(None),
+            func.trim(Opportunity.original_source_url) != "",
+            Source.approval_status == "approved",
+            Source.permission_status == "approved",
+        )
+    )
     if row is None:
         raise HTTPException(status_code=404, detail="Verified public opportunity not found.")
-    return _public_catalogue_opportunity(row)
+    return PublicOpportunity.model_validate(row)
 
 @router.get("/universities", response_model=UniversityPage)
 def list_universities(q: str | None = Query(default=None,max_length=180), country: str | None = Query(default=None,min_length=2,max_length=2), city: str | None = None, university_type: str | None = None, page: int = Query(default=1,ge=1), page_size: int = Query(default=20,ge=1,le=100), db: Session = Depends(get_db)):
@@ -211,13 +231,13 @@ def list_universities(q: str | None = Query(default=None,max_length=180), countr
     return UniversityPage(items=[PublicUniversity.model_validate(row) for row in rows],page=page,page_size=page_size,total=total)
 
 @router.get("/universities/{slug}", response_model=PublicUniversity)
-def get_university(slug: str, db: Session = Depends(get_db)):
+def get_university(slug: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     row = db.scalar(select(University).where(University.slug==slug, University.publication_status=="published", University.verified_status=="verified"))
     if row is None: raise HTTPException(status_code=404,detail="University not found.")
     return PublicUniversity.model_validate(row)
 
 @router.get("/programmes", response_model=ProgrammePage)
-def list_programmes(q: str | None = Query(default=None,max_length=180), university_id: UUID | None = None, country: str | None = Query(default=None,min_length=2,max_length=2), degree_level: str | None = None, field: str | None = None, free_application: bool | None = None, paid_application: bool | None = None, tuition_free: bool | None = None, no_ielts: bool | None = None, no_entrance_exam: bool | None = None, english_taught: bool | None = None, low_tuition_max: str | None = None, low_tuition_currency: str | None = None, page: int = Query(default=1,ge=1), page_size: int = Query(default=20,ge=1,le=100), db: Session = Depends(get_db)):
+def list_programmes(q: str | None = Query(default=None,max_length=180), university_id: UUID | None = None, country: str | None = Query(default=None,min_length=2,max_length=2), degree_level: str | None = None, field: str | None = None, free_application: bool | None = None, paid_application: bool | None = None, tuition_free: bool | None = None, no_ielts: bool | None = None, no_entrance_exam: bool | None = None, english_taught: bool | None = None, low_tuition_max: str | None = None, low_tuition_currency: str | None = None, page: int = Query(default=1,ge=1), page_size: int = Query(default=20,ge=1,le=100), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     query = select(StudyProgramme).join(University,StudyProgramme.university_id==University.id).where(StudyProgramme.status=="published", University.publication_status=="published", University.verified_status=="verified")
     if q: query = query.where(StudyProgramme.name.ilike(f"%{q.strip()}%"))
     if university_id: query = query.where(StudyProgramme.university_id==university_id)

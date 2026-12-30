@@ -4,15 +4,13 @@ import { fetchWithNetworkDiagnostics } from "@/lib/rahgo-network";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, CalendarDays, ExternalLink, GraduationCap, RefreshCw, Search } from "lucide-react";
+import { ArrowUpRight, CalendarDays, GraduationCap, RefreshCw, Search } from "lucide-react";
 
-type CategoryCount = { slug: string; name: string; discovered_count: number; opportunity_count: number; pending_review_count: number };
+type CategoryCount = { slug: string; name: string; opportunity_count: number };
 type Opportunity = {
-  id: string; slug: string; title: string; kind: string; provider_name: string;
-  country_code: string | null; location_text: string | null; description: string;
-  eligibility_summary: string | null; benefits: string[]; deadline: string | null;
-  deadline_timezone: string | null; official_url: string; source_url: string;
-  verification_status: string;
+  id: string; slug: string; title: string; kind: string; provider_name: string | null;
+  country_code: string | null; location_text: string | null; deadline: string | null;
+  deadline_timezone: string | null; verification_status: string;
 };
 
 const base = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "") || "";
@@ -37,8 +35,8 @@ export function CatalogHomeFeed() {
   useEffect(() => {
     const controller = new AbortController();
     Promise.all([
-      readTable<CategoryCount>("catalog_public_counts", "select=slug,name,discovered_count,opportunity_count,pending_review_count&order=name.asc", controller.signal),
-      readTable<Opportunity>("catalog_opportunities", "select=id,slug,title,kind,provider_name,country_code,location_text,description,eligibility_summary,benefits,deadline,deadline_timezone,official_url,source_url,verification_status&publication_status=eq.approved&order=deadline.asc.nullslast&limit=4", controller.signal)
+      readTable<CategoryCount>("catalog_public_counts", "select=slug,name,opportunity_count&order=name.asc", controller.signal),
+      readTable<Opportunity>("catalog_public_discovery", "select=id,slug,title,kind,provider_name,country_code,location_text,deadline,deadline_timezone,verification_status&order=deadline.asc.nullslast&limit=4", controller.signal)
     ]).then(([categoryRows, opportunityRows]) => {
       setCategories(categoryRows); setItems(opportunityRows); setStatus("ready");
     }).catch((reason: unknown) => {
@@ -57,20 +55,19 @@ export function CatalogHomeFeed() {
     <div className="rahgo-category-grid">
       {categories.map(category => <Link key={category.slug} href={"/" + category.slug} className="rahgo-category-card">
         <span className="rahgo-category-icon blue"><GraduationCap size={21}/></span>
-        <span className="rahgo-category-name">{category.name}<small>{Number(category.discovered_count).toLocaleString()} found · {Number(category.opportunity_count).toLocaleString()} published</small><small>{Number(category.pending_review_count).toLocaleString()} awaiting review</small></span>
+        <span className="rahgo-category-name">{category.name}<small>{Number(category.opportunity_count).toLocaleString()} verified opportunities available</small></span>
         <ArrowUpRight size={16} className="rahgo-category-arrow"/>
       </Link>)}
     </div>
     <div className="rahgo-feed-toolbar"><strong>Latest approved opportunities</strong><span>{items.length} shown</span></div>
-    {!items.length ? <div className="rahgo-feed-message"><Search size={18}/><div><strong>No opportunities have been approved for public display yet.</strong><p>{categories.reduce((sum, category) => sum + Number(category.pending_review_count), 0).toLocaleString()} source-backed candidates are currently awaiting review. They remain private until an administrator verifies and approves them. RAHGO does not publish unreviewed listings.</p></div></div> :
+    {!items.length ? <div className="rahgo-feed-message"><Search size={18}/><div><strong>No opportunities have been approved for public display yet.</strong><p>New listings appear here only after an administrator verifies and approves them. RAHGO does not publish unreviewed opportunities.</p></div></div> :
       items.map(item => <article className="rahgo-live-card" key={item.id}>
         <div className="rahgo-live-card-icon"><GraduationCap size={20}/></div>
         <div className="rahgo-live-card-body">
           <div className="rahgo-live-card-meta"><span>{item.kind}</span>{item.verification_status === "verified" && <span className="rahgo-live-verified">Evidence checked</span>}</div>
-          <h3>{item.title}</h3><div className="rahgo-live-provider">Provider: {item.provider_name}</div>
+          <h3>{item.title}</h3><div className="rahgo-live-provider">Provider: {item.provider_name || "Official provider"}</div>
           <div className="rahgo-live-facts">{item.country_code && <span>{item.country_code}</span>}{item.location_text && <span>{item.location_text}</span>}{item.deadline && <span><CalendarDays size={13}/>Deadline: {new Intl.DateTimeFormat("en",{dateStyle:"medium",timeStyle:"short",...(item.deadline_timezone?{timeZone:item.deadline_timezone}:{})}).format(new Date(item.deadline))}</span>}</div>
-          <p>{item.description}</p>
-          <div className="rahgo-live-card-links"><a href={item.source_url} target="_blank" rel="noopener noreferrer">Original source <ExternalLink size={13}/></a><a href={item.official_url} target="_blank" rel="noopener noreferrer">Official page <ExternalLink size={13}/></a></div>
+          <div className="rahgo-live-card-links"><Link href={"/opportunity/"+item.slug}>View details <ArrowUpRight size={13}/></Link></div>
         </div>
       </article>)
     }

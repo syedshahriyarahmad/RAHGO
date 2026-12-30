@@ -4,7 +4,7 @@ import { fetchWithNetworkDiagnostics } from "@/lib/rahgo-network";
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpRight, Bookmark, Building2, CalendarDays, CircleAlert, ExternalLink, GraduationCap, MapPin, RefreshCw, Search } from "lucide-react";
+import { ArrowUpRight, Bookmark, Building2, CalendarDays, CircleAlert, ExternalLink, GraduationCap, MapPin, RefreshCw, Search, ShieldCheck } from "lucide-react";
 
 type Opportunity = {
   id: string;
@@ -119,7 +119,7 @@ async function fetchSupabaseCatalog(params: URLSearchParams, signal: AbortSignal
   }
 
   const query = new URLSearchParams({
-    select: "id,slug,title,kind,provider_name,country_code,location_text,description,eligibility_summary,benefits,deadline,deadline_timezone,official_url,source_url,verification_status,publication_status,last_checked_at",
+    select: "id,slug,title,kind,provider_name,country_code,location_text,description,deadline,deadline_timezone,official_url,source_url,verification_status,publication_status,last_checked_at",
     order: "deadline.asc.nullslast"
   });
   const safeFilter = (value: string) => value.replace(/[(),.*\\%_"]/g, " ").replace(/\s+/g, " ").trim();
@@ -169,23 +169,6 @@ async function fetchSupabaseCatalog(params: URLSearchParams, signal: AbortSignal
     page,
     page_size: pageSize
   };
-}
-
-async function fetchSupabaseCatalogBySlug(slug: string, signal: AbortSignal): Promise<Opportunity | null> {
-  const { base, key } = supabaseCatalogConfig();
-  if (!base || !key) throw new Error("The public opportunity catalog is not configured.");
-  const query = new URLSearchParams({
-    select: "id,slug,title,kind,provider_name,country_code,location_text,description,eligibility_summary,benefits,deadline,deadline_timezone,official_url,source_url,verification_status,publication_status,last_checked_at",
-    slug: "eq." + slug,
-    limit: "1"
-  });
-  const response = await fetchWithNetworkDiagnostics(base + "/rest/v1/catalog_public_discovery?" + query.toString(), {
-    headers: { apikey: key, Authorization: "Bearer " + key, Accept: "application/json" },
-    cache: "no-store", signal
-  });
-  if (!response.ok) throw new Error("The public opportunity catalog returned HTTP " + response.status + ".");
-  const rows = await response.json() as CatalogOpportunity[];
-  return rows[0] ? mapCatalogOpportunity(rows[0]) : null;
 }
 
 function prettyDate(value?: string | null, zone?: string | null) {
@@ -326,8 +309,6 @@ export function OpportunityFeed({ endpoint, label = "opportunities" }: { endpoin
             <OpportunityActions item={item}/>
             <div className="rahgo-live-card-links">
               <Link href={"/opportunity/" + item.slug}>View details <ArrowUpRight size={14}/></Link>
-              <a href={item.original_source_url} target="_blank" rel="noopener noreferrer">Original source <ExternalLink size={13}/></a>
-              {item.application_url && <a href={item.application_url} target="_blank" rel="noopener noreferrer">Apply at provider <ExternalLink size={13}/></a>}
             </div>
           </div>
         </article>
@@ -361,13 +342,32 @@ export function UniversityDirectoryFeed({ endpoint="/api/v1/universities" }: { e
 
 export function ProgrammeFeed({ endpoint="/api/v1/programmes" }: { endpoint?: string }) {
   const [items,setItems]=useState<Programme[]|null>(null);
+  const [authState,setAuthState]=useState<"checking"|"guest"|"authenticated"|"error">("checking");
   const [state,setState]=useState<"loading"|"missing"|"ready"|"error">("loading");
 
   useEffect(()=>{
+    const url=apiUrl("/api/v1/auth/me");
+    if(!url){setAuthState("error");return;}
+    const controller=new AbortController();
+    fetchWithNetworkDiagnostics(url,{credentials:"include",headers:{Accept:"application/json"},signal:controller.signal,cache:"no-store"})
+      .then(response=>{
+        if(response.status===401||response.status===403){setAuthState("guest");return;}
+        if(!response.ok){setAuthState("error");return;}
+        setAuthState("authenticated");
+      })
+      .catch((error: unknown)=>{
+        if(error instanceof Error&&error.name==="AbortError")return;
+        setAuthState("error");
+      });
+    return ()=>controller.abort();
+  },[]);
+
+  useEffect(()=>{
+    if(authState!=="authenticated")return;
     const url=apiUrl(endpoint);
     if(!url){setState("missing");return;}
     const controller=new AbortController();
-    fetchWithNetworkDiagnostics(url,{signal:controller.signal,cache:"no-store"})
+    fetchWithNetworkDiagnostics(url,{credentials:"include",signal:controller.signal,cache:"no-store"})
       .then(async response=>{
         if(!response.ok) throw new Error("Programme service unavailable.");
         return response.json();
@@ -381,8 +381,24 @@ export function ProgrammeFeed({ endpoint="/api/v1/programmes" }: { endpoint?: st
         setState("error");
       });
     return ()=>controller.abort();
-  },[endpoint]);
+  },[endpoint,authState]);
 
+  if(authState==="checking") return <div className="rahgo-feed-message"><RefreshCw size={17} className="rahgo-feed-spin"/> Checking your RAHGO account…</div>;
+  if(authState==="guest") return (
+    <section className="rahgo-detail-account-gate">
+      <span className="rahgo-detail-account-icon"><ShieldCheck size={24}/></span>
+      <div>
+        <p className="rahgo-detail-account-kicker">MEMBER ACCESS</p>
+        <h2>Create a free account to view admission details</h2>
+        <p>Preview university and programme names on RAHGO. A verified free account is required to view tuition, application fees, entry requirements, deadlines and official application links.</p>
+        <div className="rahgo-detail-account-actions">
+          <Link href={"/register?next="+encodeURIComponent("/university-admissions")}>Create free account <ArrowUpRight size={15}/></Link>
+          <Link href={"/login?next="+encodeURIComponent("/university-admissions")}>Already have an account? Log in</Link>
+        </div>
+      </div>
+    </section>
+  );
+  if(authState==="error") return <div className="rahgo-feed-message error"><CircleAlert size={18}/><div><strong>We could not verify your account.</strong><p>Please check your connection and try again. Admission details remain protected until your session is verified.</p><Link href="/login">Sign in</Link></div></div>;
   if(state==="loading") return <div className="rahgo-feed-message"><RefreshCw size={17} className="rahgo-feed-spin"/> Loading study programmes…</div>;
   if(state==="missing") return <div className="rahgo-feed-message"><CircleAlert size={18}/><div><strong>Admissions database is not connected.</strong><p>Programme records will appear when official university admission data is stored and reviewed. No fabricated tuition fees, application fees or entry requirements are displayed.</p></div></div>;
   if(state==="error") return <div className="rahgo-feed-message error"><CircleAlert size={18}/> Admission programmes could not be loaded.</div>;
@@ -428,22 +444,57 @@ export function ProgrammeFeed({ endpoint="/api/v1/programmes" }: { endpoint?: st
 export function UniversityDetailFeed({ slug }: { slug: string }) {
   const [university,setUniversity]=useState<University|null>(null);
   const [programmes,setProgrammes]=useState<Programme[]>([]);
+  const [authState,setAuthState]=useState<"checking"|"guest"|"authenticated"|"error">("checking");
   const [state,setState]=useState<"loading"|"missing"|"ready"|"error">("loading");
+
   useEffect(()=>{
+    const base=(process.env.NEXT_PUBLIC_RAHGO_API_URL||"").replace(/\/$/,"");
+    if(!base){setAuthState("error");return;}
+    const controller=new AbortController();
+    fetchWithNetworkDiagnostics(base+"/api/v1/auth/me",{credentials:"include",headers:{Accept:"application/json"},signal:controller.signal,cache:"no-store"})
+      .then(response=>{
+        if(response.status===401||response.status===403){setAuthState("guest");return;}
+        if(!response.ok){setAuthState("error");return;}
+        setAuthState("authenticated");
+      })
+      .catch(error=>{if(error instanceof Error&&error.name!=="AbortError")setAuthState("error");});
+    return ()=>controller.abort();
+  },[]);
+
+  useEffect(()=>{
+    if(authState!=="authenticated")return;
     const base=(process.env.NEXT_PUBLIC_RAHGO_API_URL||"").replace(/\/$/,"");
     if(!base){setState("missing");return;}
     const controller=new AbortController();
-    fetchWithNetworkDiagnostics(base+"/api/v1/universities/"+encodeURIComponent(slug),{signal:controller.signal,cache:"no-store"})
+    fetchWithNetworkDiagnostics(base+"/api/v1/universities/"+encodeURIComponent(slug),{credentials:"include",signal:controller.signal,cache:"no-store"})
       .then(async r=>{if(!r.ok)throw new Error("University record was not found.");return r.json();})
       .then(async value=>{
         setUniversity(value);
-        const programmeResponse=await fetchWithNetworkDiagnostics(base+"/api/v1/programmes?university_id="+encodeURIComponent(value.id),{signal:controller.signal,cache:"no-store"});
+        const programmeResponse=await fetchWithNetworkDiagnostics(base+"/api/v1/programmes?university_id="+encodeURIComponent(value.id),{credentials:"include",signal:controller.signal,cache:"no-store"});
         if(programmeResponse.ok){const result=await programmeResponse.json();setProgrammes(result.items||[]);}
+        else throw new Error("Admission programme details are unavailable.");
         setState("ready");
       })
-      .catch(e=>{if(e.name!=="AbortError")setState("error");});
+      .catch(error=>{if(error instanceof Error&&error.name!=="AbortError")setState("error");});
     return ()=>controller.abort();
-  },[slug]);
+  },[slug,authState]);
+
+  if(authState==="checking")return <div className="rahgo-feed-message"><RefreshCw size={17} className="rahgo-feed-spin"/> Checking your RAHGO account…</div>;
+  if(authState==="guest")return (
+    <section className="rahgo-detail-account-gate">
+      <span className="rahgo-detail-account-icon"><ShieldCheck size={24}/></span>
+      <div>
+        <p className="rahgo-detail-account-kicker">MEMBER ACCESS</p>
+        <h2>Create a free account to view university and admission details</h2>
+        <p>University profiles, programme fees, entry requirements, deadlines and admission links are available after you create and verify a free RAHGO account.</p>
+        <div className="rahgo-detail-account-actions">
+          <Link href={"/register?next="+encodeURIComponent("/universities/"+slug)}>Create free account <ArrowUpRight size={15}/></Link>
+          <Link href={"/login?next="+encodeURIComponent("/universities/"+slug)}>Already have an account? Log in</Link>
+        </div>
+      </div>
+    </section>
+  );
+  if(authState==="error")return <div className="rahgo-feed-message error"><CircleAlert size={18}/><div><strong>We could not verify your account.</strong><p>Please check your connection and try again. University and admission details remain protected until your session is verified.</p><Link href="/login">Sign in</Link></div></div>;
   if(state==="loading")return <div className="rahgo-feed-message"><RefreshCw size={17} className="rahgo-feed-spin"/> Loading university profile…</div>;
   if(state==="missing")return <div className="rahgo-feed-message"><CircleAlert size={18}/><div><strong>University database is not connected.</strong><p>Profiles, programmes and admission links will appear after official university records have been added and reviewed.</p></div></div>;
   if(state==="error"||!university)return <div className="rahgo-feed-message error"><CircleAlert size={18}/><div><strong>University profile unavailable.</strong><p>No verified university record was found for this address.</p></div></div>;
@@ -455,37 +506,72 @@ export function UniversityDetailFeed({ slug }: { slug: string }) {
 }
 
 
+
 export function OpportunityDetailFeed({ slug }: { slug: string }) {
   const [item,setItem]=useState<Opportunity|null>(null);
+  const [authState,setAuthState]=useState<"checking"|"guest"|"authenticated"|"error">("checking");
   const [state,setState]=useState<"loading"|"missing"|"ready"|"not-found"|"error">("loading");
+  const base=(process.env.NEXT_PUBLIC_RAHGO_API_URL||"").replace(/\/$/,"");
+
+  // Full opportunity details are account-only. Check the HttpOnly browser
+  // session with the API before requesting the private detail response.
   useEffect(()=>{
-    const base=(process.env.NEXT_PUBLIC_RAHGO_API_URL||"").replace(/\/$/,"");
+    const controller=new AbortController();
+    if(!base){setAuthState("guest");return ()=>controller.abort();}
+
+    fetchWithNetworkDiagnostics(base+"/api/v1/auth/me",{
+      credentials:"include",
+      headers:{Accept:"application/json"},
+      signal:controller.signal,
+      cache:"no-store"
+    }).then(response=>{
+      if(response.status===401||response.status===403){setAuthState("guest");return;}
+      if(!response.ok){setAuthState("error");return;}
+      setAuthState("authenticated");
+    }).catch(error=>{
+      if(error instanceof Error&&error.name==="AbortError")return;
+      setAuthState("error");
+    });
+    return ()=>controller.abort();
+  },[base]);
+
+  useEffect(()=>{
+    if(authState!=="authenticated")return;
     const controller=new AbortController();
     const load=async()=>{
-      if(base){
-        try{
-          const response=await fetchWithNetworkDiagnostics(base+"/api/v1/opportunities/"+encodeURIComponent(slug),{signal:controller.signal,cache:"no-store"});
-          if(response.ok){const value=await response.json();setItem(value);setState("ready");return;}
-          if(response.status===404){
-            // The FastAPI database may not contain this record yet; try the public catalog below.
-          }
-        }catch(error){
-          if(error instanceof Error&&error.name==="AbortError")return;
-        }
-      }
+      setState("loading");
       try{
-        const value=await fetchSupabaseCatalogBySlug(slug,controller.signal);
-        if(value){setItem(value);setState("ready");}
-        else setState("not-found");
+        const response=await fetchWithNetworkDiagnostics(base+"/api/v1/opportunities/"+encodeURIComponent(slug),{
+          credentials:"include",signal:controller.signal,cache:"no-store"
+        });
+        if(response.ok){const value=await response.json();setItem(value);setState("ready");return;}
+        if(response.status!==404)throw new Error("The opportunity service returned HTTP "+response.status+".");
       }catch(error){
         if(error instanceof Error&&error.name==="AbortError")return;
-        setState("error");
+        if(!(error instanceof Error)||!error.message.includes("HTTP 404")){setState("error");return;}
       }
+      setState("not-found");
     };
     void load();
     return ()=>controller.abort();
-  },[slug]);
+  },[slug,base,authState]);
 
+  if(authState==="checking")return <div className="rahgo-feed-message"><RefreshCw size={17} className="rahgo-feed-spin"/> Checking your RAHGO account…</div>;
+  if(authState==="guest")return (
+    <section className="rahgo-detail-account-gate">
+      <span className="rahgo-detail-account-icon"><ShieldCheck size={24}/></span>
+      <div>
+        <p className="rahgo-detail-account-kicker">MEMBER ACCESS</p>
+        <h2>Create a free account to view full details</h2>
+        <p>Browse opportunity previews without signing in. A free RAHGO account is required to open complete eligibility criteria, required documents, verification information and application details.</p>
+        <div className="rahgo-detail-account-actions">
+          <Link href={"/register?next="+encodeURIComponent("/opportunity/"+slug)}>Create free account <ArrowUpRight size={15}/></Link>
+          <Link href={"/login?next="+encodeURIComponent("/opportunity/"+slug)}>Already have an account? Log in</Link>
+        </div>
+      </div>
+    </section>
+  );
+  if(authState==="error")return <div className="rahgo-feed-message error"><CircleAlert size={18}/><div><strong>We could not verify your account.</strong><p>Please check your connection and try again. Opportunity details remain protected until your session is verified.</p><Link href="/login">Sign in</Link></div></div>;
   if(state==="loading")return <div className="rahgo-feed-message"><RefreshCw size={17} className="rahgo-feed-spin"/> Loading published opportunity…</div>;
   if(state==="missing")return <div className="rahgo-feed-message"><CircleAlert size={18}/><div><strong>Opportunity database is not connected.</strong><p>Detail records will appear after the FastAPI service and PostgreSQL database are deployed.</p></div></div>;
   if(state==="not-found")return <div className="rahgo-feed-message"><CircleAlert size={18}/><div><strong>This opportunity is not publicly available.</strong><p>It may be pending review, unpublished, expired or not found. RAHGO does not reveal private review records.</p></div></div>;

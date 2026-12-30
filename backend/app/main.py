@@ -22,7 +22,6 @@ from .device_api import router as device_router
 from .platform_api import router as platform_router
 from .database import get_engine
 from .models import Base
-from .integrations.document_readiness import document_pipeline_readiness
 
 app = FastAPI(
     title="RAHGO API",
@@ -50,6 +49,40 @@ app.add_middleware(
 )
 
 @app.middleware("http")
+async def enforce_browser_request_origin(request: Request, call_next):
+    """Reject cross-origin state changes before route handlers run.
+
+    Native clients without cookies may use bearer authentication without an
+    Origin header. Browser cookie-authenticated mutations must carry an
+    explicitly allowed Origin; CORS alone is not a CSRF defence.
+    """
+    if request.method.upper() not in {"GET", "HEAD", "OPTIONS", "TRACE"}:
+        origin = request.headers.get("origin")
+        allowed = {
+            value.strip().rstrip("/")
+            for value in os.getenv(
+                "RAHGO_CORS_ORIGINS",
+                "https://rahgo.vercel.app,https://rahgo-syedshahriyarahmad.vercel.app",
+            ).split(",")
+            if value.strip()
+        }
+        public_url = os.getenv("RAHGO_PUBLIC_APP_URL", "").strip().rstrip("/")
+        if public_url:
+            allowed.add(public_url)
+        has_browser_session = bool(
+            request.cookies.get("rahgo_session")
+            or request.cookies.get("rahgo_admin_session")
+        )
+        if origin and origin.rstrip("/") not in allowed:
+            from fastapi.responses import JSONResponse
+            return JSONResponse({"detail": "Request origin is not allowed."}, status_code=403)
+        if not origin and has_browser_session:
+            from fastapi.responses import JSONResponse
+            return JSONResponse({"detail": "Origin header is required for browser session requests."}, status_code=403)
+    return await call_next(request)
+
+
+@app.middleware("http")
 async def add_security_response_headers(request: Request, call_next):
     """Add baseline browser security headers to every API response."""
     response = await call_next(request)
@@ -75,23 +108,23 @@ app.include_router(platform_router)
 
 
 @app.get("/api/v1/health", tags=["health"])
-def health() -> dict[str, object]:
+def health() -> dict[str, str]:
+    """Return a deliberately minimal public liveness/readiness status."""
     database_configured = bool(os.getenv("DATABASE_URL", "").strip())
     database_connected = False
-    missing_tables = sorted(Base.metadata.tables.keys())
-    connection_error = False
+    schema_ready = False
 
     if database_configured:
         try:
             with get_engine().connect() as connection:
                 connection.execute(text("SELECT 1"))
                 existing_tables = set(inspect(connection).get_table_names())
-                missing_tables = sorted(set(Base.metadata.tables.keys()) - existing_tables)
+                schema_ready = set(Base.metadata.tables.keys()).issubset(existing_tables)
                 database_connected = True
         except Exception:
-            connection_error = True
+            database_connected = False
+            schema_ready = False
 
-    schema_ready = database_connected and not missing_tables
     admin_jwt_secret_valid = len(os.getenv("RAHGO_ADMIN_JWT_SECRET", "").strip()) >= 32
     rate_limit_secret_valid = len(os.getenv("RAHGO_RATE_LIMIT_SECRET", "").strip()) >= 32
     try:
@@ -99,73 +132,12 @@ def health() -> dict[str, object]:
         totp_encryption_key_valid = True
     except (TypeError, ValueError):
         totp_encryption_key_valid = False
+
     admin_security_configured = (
         admin_jwt_secret_valid and rate_limit_secret_valid and totp_encryption_key_valid
     )
-    bootstrap_configured = len(os.getenv("RAHGO_ADMIN_BOOTSTRAP_TOKEN", "").strip()) >= 32
-
-    email_delivery_configured = bool(
-        os.getenv("SMTP_HOST", "").strip()
-        and os.getenv("SMTP_FROM", "").strip()
-        and os.getenv("SMTP_USERNAME", "").strip()
-        and os.getenv("SMTP_PASSWORD", "")
-        and os.getenv("RAHGO_PUBLIC_APP_URL", "").strip().startswith("https://")
-    )
-    document_readiness = document_pipeline_readiness()
-    search_index_configured = bool(
-        os.getenv("MEILI_HOST", "").strip() and os.getenv("MEILI_MASTER_KEY", "").strip()
-    )
-    openai_api_configured = bool(os.getenv("OPENAI_API_KEY", "").strip())
-    openai_assistant_enabled = (
-        openai_api_configured and os.getenv("RAHGO_AI_EXECUTION_ENABLED", "false").lower() == "true"
-    )
-    public_ai_assistant_enabled = (
-        openai_assistant_enabled
-        and os.getenv("RAHGO_PUBLIC_AI_ENABLED", "false").lower() == "true"
-    )
-
-    if not database_configured:
-        reason = "DATABASE_URL is not configured."
-    elif connection_error:
-        reason = "PostgreSQL could not be reached. Check the server-only DATABASE_URL and database availability."
-    elif missing_tables:
-        reason = f"Database is connected, but the application schema is incomplete ({len(missing_tables)} tables missing). Run the reviewed Alembic migrations."
-    elif not admin_security_configured:
-        reason = "Database and schema are ready, but an administrator security secret is missing, too short, or the TOTP encryption key is not a valid Fernet key."
-    else:
-        reason = "Database connection, application schema, and administrator security configuration are ready."
-
+    ready = database_connected and schema_ready and admin_security_configured
     return {
         "application": "RAHGO API",
-        "status": "healthy" if schema_ready and admin_security_configured else "degraded",
-        "database_configured": database_configured,
-        "database_connected": database_connected,
-        "schema_ready": schema_ready,
-        "missing_table_count": len(missing_tables),
-        "missing_tables": missing_tables[:20],
-        "admin_security_configured": admin_security_configured,
-        "admin_auth_configured": admin_security_configured,
-        "admin_totp_encryption_key_valid": totp_encryption_key_valid,
-        "admin_bootstrap_configured": bootstrap_configured,
-        "feature_readiness": {
-            "email_delivery_configured": email_delivery_configured,
-            "document_storage_configured": document_readiness["document_storage_configured"],
-            "document_scanning_configured": document_readiness["document_scanning_configured"],
-            "redis_broker_configured": document_readiness["redis_broker_configured"],
-            "background_worker_connected": document_readiness["background_worker_connected"],
-            "background_scheduler_connected": document_readiness["background_scheduler_connected"],
-            "background_processing_configured": document_readiness["background_processing_configured"],
-            "document_uploads_enabled": document_readiness["document_uploads_enabled"],
-            "search_index_configured": search_index_configured,
-            "openai_api_configured": openai_api_configured,
-            "openai_assistant_enabled": openai_assistant_enabled,
-            "public_ai_assistant_enabled": public_ai_assistant_enabled,
-        },
-        "openai_api_configured": openai_api_configured,
-        "openai_assistant_enabled": openai_assistant_enabled,
-        "public_ai_assistant_enabled": public_ai_assistant_enabled,
-        "tinyfish_configured": bool(os.getenv("TINYFISH_API_KEY")),
-        "ai_execution_enabled": os.getenv("RAHGO_AI_EXECUTION_ENABLED", "false").lower() == "true",
-        "public_opportunities_api": True,
-        "reason": reason,
+        "status": "healthy" if ready else "degraded",
     }

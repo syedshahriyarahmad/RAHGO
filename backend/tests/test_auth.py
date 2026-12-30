@@ -2,6 +2,8 @@ import re
 from urllib.parse import parse_qs, urlparse
 
 import pytest
+from datetime import datetime, timezone
+from argon2 import PasswordHasher, Type
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
@@ -121,3 +123,77 @@ def test_password_reset_revokes_existing_sessions(session, monkeypatch):
     assert current_user_from_session(session, session_token) is None
     _, new_session = login_user(session, email="user@example.test", password="NewStrongPassword2026", ip_address="203.0.113.5")
     assert new_session
+
+
+
+def _active_user(session, email="login-rate@example.test"):
+    user = User(
+        full_name="Rate Limit User",
+        email=email,
+        password_hash=PasswordHasher(type=Type.ID).hash("CorrectHorse2026"),
+        account_status="active",
+        email_verified_at=datetime.now(timezone.utc),
+    )
+    session.add(user)
+    session.commit()
+    return user
+
+
+def test_successful_logins_do_not_consume_the_failed_login_budget(session):
+    _active_user(session)
+
+    for _ in range(6):
+        user, token = login_user(
+            session,
+            email="login-rate@example.test",
+            password="CorrectHorse2026",
+            ip_address="203.0.113.60",
+        )
+        assert user.email == "login-rate@example.test"
+        assert token
+
+
+def test_failed_login_attempts_from_another_ip_do_not_lock_the_account(session):
+    _active_user(session)
+
+    for _ in range(5):
+        with pytest.raises(AuthError) as error:
+            login_user(
+                session,
+                email="login-rate@example.test",
+                password="WrongPassword2026",
+                ip_address="198.51.100.44",
+            )
+        assert error.value.status_code == 401
+
+    user, token = login_user(
+        session,
+        email="login-rate@example.test",
+        password="CorrectHorse2026",
+        ip_address="203.0.113.61",
+    )
+    assert user.email == "login-rate@example.test"
+    assert token
+
+
+def test_repeated_failed_logins_from_same_ip_and_email_are_throttled(session):
+    _active_user(session)
+
+    for _ in range(5):
+        with pytest.raises(AuthError) as error:
+            login_user(
+                session,
+                email="login-rate@example.test",
+                password="WrongPassword2026",
+                ip_address="203.0.113.62",
+            )
+        assert error.value.status_code == 401
+
+    with pytest.raises(AuthError) as blocked:
+        login_user(
+            session,
+            email="login-rate@example.test",
+            password="CorrectHorse2026",
+            ip_address="203.0.113.62",
+        )
+    assert blocked.value.status_code == 429

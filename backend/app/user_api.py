@@ -4,14 +4,15 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.encoders import jsonable_encoder
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .auth_api import get_current_user
 from .database import get_db
-from .models import Application, ApplicationDocument, ApplicationReminder, Country, EducationRecord, Opportunity, SavedOpportunity, SearchAlert, User, UserProfile
+from .models import Application, ApplicationDocument, ApplicationReminder, AuditLog, Country, EducationRecord, Opportunity, SavedOpportunity, SearchAlert, User, UserProfile
 from .schemas import PublicOpportunity
-from .user_schemas import EducationRecordCreate, EducationRecordUpdate, ApplicationCreate, ApplicationReminderCreate, ApplicationResponse, ApplicationUpdate, SearchAlertCreate, UserProfileResponse, UserProfileUpdate, WorkspaceOverview
+from .user_schemas import EducationRecordCreate, EducationRecordUpdate, ApplicationCreate, ApplicationReminderCreate, ApplicationResponse, ApplicationUpdate, SearchAlertCreate, SearchAlertUpdate, UserProfileResponse, UserProfileUpdate, WorkspaceOverview
 
 router = APIRouter(prefix="/api/v1", tags=["user-workspace"])
 
@@ -215,7 +216,7 @@ def remove_saved_opportunity(opportunity_id: UUID,user: User=Depends(get_current
     return {"saved":False}
 
 def _application_response(record: Application,opportunity: Opportunity)->ApplicationResponse:
-    return ApplicationResponse(id=record.id,opportunity_id=record.opportunity_id,status=record.status,personal_deadline=record.personal_deadline,applied_at=record.applied_at,notes=record.notes,created_at=record.created_at,updated_at=record.updated_at,opportunity=PublicOpportunity.model_validate(opportunity).model_dump(mode="json"))
+    return ApplicationResponse(id=record.id,opportunity_id=record.opportunity_id,status=record.status,status_source="student_reported",personal_deadline=record.personal_deadline,applied_at=record.applied_at,notes=record.notes,created_at=record.created_at,updated_at=record.updated_at,opportunity=PublicOpportunity.model_validate(opportunity).model_dump(mode="json"))
 
 @router.get("/applications",response_model=list[ApplicationResponse])
 def list_applications(user: User=Depends(get_current_user),db: Session=Depends(get_db)):
@@ -229,7 +230,9 @@ def create_application(payload: ApplicationCreate,user: User=Depends(get_current
     if existing:raise HTTPException(status_code=409,detail="An application tracker record already exists for this opportunity.")
     applied_at=datetime.now(timezone.utc) if payload.status=="applied" else None
     record=Application(user_id=user.id,opportunity_id=opportunity.id,status=payload.status,personal_deadline=payload.personal_deadline,applied_at=applied_at,notes=payload.notes)
-    db.add(record);db.commit();db.refresh(record)
+    db.add(record);db.flush()
+    db.add(AuditLog(actor_type="user",actor_id=user.id,action="application.status_changed",resource_type="application",resource_id=record.id,metadata_json={"from_status":None,"to_status":record.status}))
+    db.commit();db.refresh(record)
     return _application_response(record,opportunity)
 
 @router.patch("/applications/{application_id}",response_model=ApplicationResponse)
@@ -237,8 +240,13 @@ def update_application(application_id: UUID,payload: ApplicationUpdate,user: Use
     record=db.scalar(select(Application).where(Application.id==application_id,Application.user_id==user.id))
     if record is None:raise HTTPException(status_code=404,detail="Application record not found.")
     updates=payload.model_dump(exclude_unset=True)
+    if "status" in updates and updates["status"] is None:
+        raise HTTPException(status_code=422,detail="Application status cannot be empty.")
+    previous_status=record.status
     if "status" in updates and updates["status"]=="applied" and record.applied_at is None:record.applied_at=datetime.now(timezone.utc)
     for key,value in updates.items():setattr(record,key,value)
+    if "status" in updates and updates["status"] != previous_status:
+        db.add(AuditLog(actor_type="user",actor_id=user.id,action="application.status_changed",resource_type="application",resource_id=record.id,metadata_json={"from_status":previous_status,"to_status":updates["status"]}))
     db.commit();db.refresh(record)
     opportunity=_published_opportunity(db,record.opportunity_id)
     return _application_response(record,opportunity)
@@ -323,6 +331,15 @@ def create_alert(payload: SearchAlertCreate,user: User=Depends(get_current_user)
     db.add(alert);db.commit();db.refresh(alert)
     return {"id":alert.id,"query_payload":alert.query_payload,"frequency":alert.frequency,"is_active":alert.is_active}
 
+@router.patch("/users/me/alerts/{alert_id}")
+def update_alert(alert_id: UUID,payload: SearchAlertUpdate,user: User=Depends(get_current_user),db: Session=Depends(get_db)):
+    alert=db.scalar(select(SearchAlert).where(SearchAlert.id==alert_id,SearchAlert.user_id==user.id))
+    if alert is None:raise HTTPException(status_code=404,detail="Search alert not found.")
+    alert.is_active=payload.is_active
+    db.commit();db.refresh(alert)
+    return {"id":str(alert.id),"is_active":alert.is_active,"frequency":alert.frequency,"query_payload":alert.query_payload}
+
+
 @router.delete("/users/me/alerts/{alert_id}")
 def delete_alert(alert_id: UUID,user: User=Depends(get_current_user),db: Session=Depends(get_db)):
     alert=db.scalar(select(SearchAlert).where(SearchAlert.id==alert_id,SearchAlert.user_id==user.id))
@@ -339,3 +356,111 @@ def dashboard_overview(user: User=Depends(get_current_user),db: Session=Depends(
     now=datetime.now(timezone.utc)
     upcoming=db.scalar(select(func.count()).select_from(Application).join(Opportunity,Application.opportunity_id==Opportunity.id).where(Application.user_id==user.id,Opportunity.deadline.is_not(None),Opportunity.deadline>=now,Opportunity.deadline<=now+timedelta(days=30))) or 0
     return WorkspaceOverview(saved_opportunities=saved,applications=applications,reminders=reminders,active_alerts=alerts,upcoming_deadlines=upcoming)
+
+@router.get("/users/me/export")
+def export_my_account_data(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Return an authenticated, owner-scoped JSON export without credentials or file bytes."""
+    profile = db.get(UserProfile, user.id)
+    education_rows = db.scalars(
+        select(EducationRecord).where(EducationRecord.user_id == user.id)
+        .order_by(EducationRecord.start_year.desc().nullslast(), EducationRecord.created_at.desc())
+    ).all()
+    documents = db.scalars(
+        select(ApplicationDocument).where(ApplicationDocument.user_id == user.id)
+        .order_by(ApplicationDocument.created_at.desc())
+    ).all()
+    saved_rows = db.execute(
+        select(SavedOpportunity, Opportunity)
+        .join(Opportunity, SavedOpportunity.opportunity_id == Opportunity.id)
+        .where(SavedOpportunity.user_id == user.id)
+        .order_by(SavedOpportunity.saved_at.desc())
+    ).all()
+    application_rows = db.execute(
+        select(Application, Opportunity)
+        .join(Opportunity, Application.opportunity_id == Opportunity.id)
+        .where(Application.user_id == user.id)
+        .order_by(Application.updated_at.desc())
+    ).all()
+    reminders = db.scalars(
+        select(ApplicationReminder).where(ApplicationReminder.user_id == user.id)
+        .order_by(ApplicationReminder.remind_at.asc())
+    ).all()
+    alerts = db.scalars(
+        select(SearchAlert).where(SearchAlert.user_id == user.id)
+        .order_by(SearchAlert.created_at.desc())
+    ).all()
+
+    profile_data = {
+        key: value for key, value in (profile.__dict__.items() if profile else [])
+        if not key.startswith("_")
+    }
+    return jsonable_encoder({
+        "export_version": 1,
+        "exported_at": datetime.now(timezone.utc),
+        "account": {
+            "id": user.id,
+            "full_name": user.full_name,
+            "email": user.email,
+            "country_code": user.country_code,
+            "preferred_language": user.preferred_language,
+            "account_status": user.account_status,
+        },
+        "profile": profile_data,
+        "education": [_education_payload(row, db) for row in education_rows],
+        "documents": [{
+            "id": row.id,
+            "filename": row.original_filename,
+            "mime_type": row.mime_type,
+            "size_bytes": row.file_size_bytes,
+            "document_type": row.document_type,
+            "application_id": row.application_id,
+            "education_record_id": row.education_record_id,
+            "upload_status": row.upload_status,
+            "scan_status": row.scan_status,
+            "uploaded_at": row.created_at,
+            "scanned_at": row.scanned_at,
+        } for row in documents],
+        "saved_opportunities": [{
+            "saved_at": saved.saved_at,
+            "opportunity": PublicOpportunity.model_validate(opportunity).model_dump(mode="json"),
+        } for saved, opportunity in saved_rows],
+        "applications": [
+            _application_response(record, opportunity).model_dump(mode="json")
+            for record, opportunity in application_rows
+        ],
+        "reminders": [{
+            "id": row.id,
+            "application_id": row.application_id,
+            "remind_at": row.remind_at,
+            "message": row.message,
+            "sent_at": row.sent_at,
+        } for row in reminders],
+        "search_alerts": [{
+            "id": row.id,
+            "query_payload": row.query_payload,
+            "frequency": row.frequency,
+            "is_active": row.is_active,
+            "created_at": row.created_at,
+        } for row in alerts],
+        "note": "This export contains account data and document metadata, not the private file contents.",
+    })
+
+@router.get("/applications/{application_id}/history")
+def list_application_status_history(application_id: UUID,user: User=Depends(get_current_user),db: Session=Depends(get_db)):
+    record=db.scalar(select(Application).where(Application.id==application_id,Application.user_id==user.id))
+    if record is None:
+        raise HTTPException(status_code=404,detail="Application record not found.")
+    rows=db.scalars(
+        select(AuditLog).where(
+            AuditLog.actor_type=="user",
+            AuditLog.actor_id==user.id,
+            AuditLog.action=="application.status_changed",
+            AuditLog.resource_type=="application",
+            AuditLog.resource_id==record.id,
+        ).order_by(AuditLog.created_at.asc())
+    ).all()
+    return {"items":[{
+        "from_status":(row.metadata_json or {}).get("from_status"),
+        "to_status":(row.metadata_json or {}).get("to_status"),
+        "changed_at":row.created_at.isoformat(),
+    } for row in rows]}

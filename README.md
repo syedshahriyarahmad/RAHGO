@@ -38,6 +38,8 @@ Run npm install, then npm run dev. Open http://localhost:3000.
 
 The web client reads NEXT_PUBLIC_RAHGO_API_URL. Set it to the HTTPS URL of the running FastAPI service in the local .env.local file. Without it, API-backed account, dashboard and listing operations deliberately report that the API is not connected.
 
+For Vercel production, the browser API base is the website origin and Next.js rewrites `/api/v1/*` to the server-only `RAHGO_API_UPSTREAM_URL`. Keep the upstream URL out of `NEXT_PUBLIC_*` variables. This keeps browser session cookies same-site (`SameSite=Lax`) while the API remains separately hosted. Preview branches must use their matching isolated API and staging database.
+
 ### Backend and dependencies
 
 1. Copy backend/.env.example to backend/.env.
@@ -62,20 +64,20 @@ A successful CI run checks the source tree. It does not provision production inf
 
 ## Production status and required connections
 
-Checked 24 December 2026:
+Last direct production check: 30 December 2026. This section distinguishes application code from services that are actually running.
 
-- GitHub repository: private, branch `main`.
-- Backend: Vercel Hobby deployment is READY and the live health endpoint has confirmed database connectivity and a complete schema. The latest production deployment still uses the current `main` commit; repair-branch changes are not in production.
-- Database: Supabase Free project `rahgo` in Mumbai is active. It contains 17 catalogue records: 9 approved and verified for public discovery, and 8 pending review/unverified.
-- Frontend: the production and preview environments have a FastAPI base URL configured. The production frontend has not been re-verified as part of the current backend repair.
-- Accounts: the database currently has 0 registered users and 0 administrator accounts. The one-time Super Admin bootstrap has not been completed.
-- Private documents: the private Supabase bucket and server-side S3 credentials are configured. A code repair is in progress for Supabase S3 compatibility; production upload/readback is not yet verified. Malware scanning is not configured, so documents must remain unavailable until ClamAV is operational.
-- Email: SMTP is not configured, so real registration verification, password-reset and newsletter delivery are not yet operational.
-- Background services: Redis, Celery worker/beat and Meilisearch are not running as persistent production services. Scheduled collection, reminders, document scanning and search indexing are therefore not operational.
-- AI execution and TinyFish remain disabled/not configured to preserve the free-only budget and human approval requirement. Payments remain disabled.
+- **Core API:** production PostgreSQL connectivity, application schema and administrator security were healthy in the last live check. The public health endpoint is being reduced to a non-sensitive `healthy` / `degraded` status.
+- **Email:** SMTP configuration is present and the API reported email delivery configured. Registration, OTP verification and password-reset delivery still require an end-to-end inbox test before being described as fully verified.
+- **Private document storage:** the private Supabase S3-compatible bucket is configured. Uploads remain disabled because a reachable ClamAV scanner and background processing are not available. Do not enable uploads by changing a flag alone.
+- **Background processing:** no production Redis broker, Celery worker or scheduler is running. Scheduled collection, reminders and malware scanning are therefore not operational.
+- **Search:** the public catalogue can use PostgreSQL-backed search. Meilisearch is optional and is not currently configured; do not treat its absence as a catalogue outage.
+- **AI discovery:** OpenAI execution and TinyFish remain disabled/not configured to preserve the free-only budget. Source collection is not a continuously running production agent. AI suggestions must remain private until an authorized administrator reviews and approves them.
+- **Payments:** checkout and payment processing remain disabled.
+- **Staging:** the current repair branch has a separate preview deployment, but its staging database connection/schema has not been provisioned and verified. Never point preview at the production database.
+- **Release state:** changes on `fix/student-workspace-audit-alignment` are not production releases until the pull request is reviewed, CI passes, staging checks pass and the production deployment is verified.
 
-A successful build or READY deployment is not proof that the complete platform is connected. Do not publish RAHGO as fully production-ready until the missing integrations and real end-to-end checks are completed.
-
+A Vercel deployment marked READY proves only that the selected source built and deployed. It does not prove email delivery, document scanning, background processing, AI collection, payment processing or full end-to-end behavior.
+ 
 ## Product rules
 
 - Public opportunity discovery and official application links remain free.

@@ -24,6 +24,7 @@ export function AuthForms({ mode, redirectTo = "/dashboard" }: { mode: AuthMode;
   const [terms,setTerms]=useState(false);
   const [privacy,setPrivacy]=useState(false);
   const [verificationCode,setVerificationCode]=useState("");
+  const [returnTo,setReturnTo]=useState(redirectTo);
   const [verificationRequested,setVerificationRequested]=useState(false);
   const [loading,setLoading]=useState(false);
   const [message,setMessage]=useState("");
@@ -33,6 +34,8 @@ export function AuthForms({ mode, redirectTo = "/dashboard" }: { mode: AuthMode;
     const params=new URLSearchParams(window.location.search);
     const address=params.get("email");
     if(address) setEmail(address);
+    const next=params.get("next");
+    if(next && next.startsWith("/") && !next.startsWith("//") && !next.includes("\\")) setReturnTo(next);
     if(params.get("verified")==="1") setMessage("Your email is verified. Sign in with your email and password.");
   },[]);
 
@@ -79,7 +82,7 @@ export function AuthForms({ mode, redirectTo = "/dashboard" }: { mode: AuthMode;
       const success=typeof data.message==="string"?data.message:"Request completed.";
       setMessage(success);
       if(mode==="login") {
-        router.push(redirectTo);
+        router.push(returnTo);
         router.refresh();
       } else if(mode==="register" && !verificationRequested) {
         setVerificationRequested(true);
@@ -88,7 +91,7 @@ export function AuthForms({ mode, redirectTo = "/dashboard" }: { mode: AuthMode;
         setVerificationCode("");
         setMessage("A six-digit verification code has been sent to your email. Enter it below to activate your account.");
       } else if(mode==="verify-email" || (mode==="register" && verificationRequested)) {
-        router.push(`/login?verified=1&email=${encodeURIComponent(email)}`);
+        router.push(`/login?verified=1&email=${encodeURIComponent(email)}&next=${encodeURIComponent(returnTo)}`);
       } else if(mode==="reset-password") {
         setTimeout(()=>router.push("/login"),900);
       }

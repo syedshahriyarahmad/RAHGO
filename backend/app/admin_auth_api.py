@@ -43,8 +43,9 @@ def _client_ip(request: Request) -> str:
     # Vercel overwrites x-forwarded-for at its trusted edge. Use it only in
     # the Vercel runtime; never trust caller-supplied forwarding headers locally.
     if os.getenv("VERCEL") == "1":
-        forwarded = request.headers.get("x-forwarded-for", "")
-        candidate = forwarded.split(",", 1)[0].strip()
+        # Vercel overwrites x-real-ip with the visitor IP. Do not trust a
+        # caller-supplied left-most x-forwarded-for value for rate limiting.
+        candidate = request.headers.get("x-real-ip", "").strip()
         if candidate:
             try:
                 return str(ipaddress.ip_address(candidate))
@@ -115,14 +116,16 @@ def _digest(value: str) -> str:
 def _check_rate(db: Session, ip: str, email: str) -> tuple[str, str]:
     ip_hash, email_hash = _digest(ip or "unknown"), _digest(email.strip().lower())
     cutoff = _now() - RATE_WINDOW
-    count = db.scalar(select(func.count()).select_from(AdminAuthAttempt).where(
-        AdminAuthAttempt.ip_hash == ip_hash, AdminAuthAttempt.created_at >= cutoff,
+    # Count failed attempts for this exact IP/email pair only. Successful
+    # logins do not consume the budget, and another IP cannot lock this email.
+    failed_count = db.scalar(select(func.count()).select_from(AdminAuthAttempt).where(
+        AdminAuthAttempt.ip_hash == ip_hash,
+        AdminAuthAttempt.email_hash == email_hash,
+        AdminAuthAttempt.succeeded.is_(False),
+        AdminAuthAttempt.created_at >= cutoff,
     )) or 0
-    email_count = db.scalar(select(func.count()).select_from(AdminAuthAttempt).where(
-        AdminAuthAttempt.email_hash == email_hash, AdminAuthAttempt.created_at >= cutoff,
-    )) or 0
-    if count >= RATE_LIMIT or email_count >= RATE_LIMIT:
-        raise HTTPException(status_code=429, detail="Too many administrator login attempts. Try again later.")
+    if failed_count >= RATE_LIMIT:
+        raise HTTPException(status_code=429, detail="Too many failed administrator sign-in attempts from this network. Try again later.")
     return ip_hash, email_hash
 
 

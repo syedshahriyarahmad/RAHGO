@@ -7,28 +7,91 @@ from __future__ import annotations
 import os
 import sys
 
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, inspect, text
 
 from app.models import Base
 
 
+PUBLIC_COLUMN_GRANTS = {
+    "sources": {"id", "approval_status", "permission_status"},
+    "opportunities": {
+        "id",
+        "slug",
+        "title",
+        "kind",
+        "provider_name",
+        "country_code",
+        "location_text",
+        "deadline",
+        "deadline_timezone",
+        "official_url",
+        "original_source_url",
+        "discovered_at",
+        "last_checked_at",
+        "verification_status",
+        "publication_status",
+        "archived_at",
+        "source_id",
+    },
+}
+
+
+def _normalise_database_url(value: str) -> str:
+    if value.startswith("postgres://"):
+        return value.replace("postgres://", "postgresql+psycopg://", 1)
+    if value.startswith("postgresql://"):
+        return value.replace("postgresql://", "postgresql+psycopg://", 1)
+    return value
+
+
+def _check_column_grants(connection, table_name: str, allowed_columns: set[str]) -> list[str]:
+    table = Base.metadata.tables[table_name]
+    problems: list[str] = []
+    privilege_query = text(
+        """
+        SELECT has_column_privilege(
+            :role_name,
+            :qualified_table,
+            :column_name,
+            :privilege_name
+        )
+        """
+    )
+    for role_name in ("anon", "authenticated"):
+        for column in table.columns:
+            for privilege_name in ("SELECT", "INSERT", "UPDATE", "REFERENCES"):
+                has_privilege = connection.execute(
+                    privilege_query,
+                    {
+                        "role_name": role_name,
+                        "qualified_table": f"public.{table_name}",
+                        "column_name": column.name,
+                        "privilege_name": privilege_name,
+                    },
+                ).scalar_one()
+                should_have_privilege = privilege_name == "SELECT" and column.name in allowed_columns
+                if bool(has_privilege) != should_have_privilege:
+                    state = "missing" if should_have_privilege else "unexpected"
+                    problems.append(
+                        f"{role_name}: {state} {privilege_name} privilege on {table_name}.{column.name}"
+                    )
+    return problems
+
+
 def main() -> int:
-    database_url = os.getenv("DATABASE_URL", "").strip()
-    if not database_url:
+    raw_database_url = os.getenv("DATABASE_URL", "").strip()
+    if not raw_database_url:
         print("ERROR: DATABASE_URL is not configured.")
         return 2
 
-    if database_url.startswith("postgres://"):
-        database_url = database_url.replace("postgres://", "postgresql+psycopg://", 1)
-    elif database_url.startswith("postgresql://"):
-        database_url = database_url.replace("postgresql://", "postgresql+psycopg://", 1)
-
-    engine = create_engine(database_url, pool_pre_ping=True)
+    engine = create_engine(_normalise_database_url(raw_database_url), pool_pre_ping=True)
     try:
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))
             inspector = inspect(connection)
-            actual = set(inspector.get_table_names())
+            actual = set(inspector.get_table_names(schema="public"))
             expected = set(Base.metadata.tables)
             missing = sorted(expected - actual)
             if missing:
@@ -41,13 +104,26 @@ def main() -> int:
                 print("ERROR: alembic_version table is missing; migration state cannot be verified.")
                 return 1
 
-            revisions = connection.execute(text("SELECT version_num FROM alembic_version")).scalars().all()
+            revisions = set(
+                connection.execute(text("SELECT version_num FROM public.alembic_version")).scalars().all()
+            )
             if not revisions:
                 print("ERROR: no Alembic revision is recorded.")
                 return 1
 
-            # The Alembic version table is outside SQLAlchemy Base.metadata,
-            # but it is still in the exposed public schema and must be private.
+            config = Config("alembic.ini")
+            expected_heads = set(ScriptDirectory.from_config(config).get_heads())
+            if revisions != expected_heads:
+                print(
+                    "ERROR: database migration revision does not match repository head. "
+                    f"Database: {', '.join(sorted(revisions))}; "
+                    f"repository head: {', '.join(sorted(expected_heads))}."
+                )
+                return 1
+
+            # Application tables, including Alembic metadata, must not have
+            # table-level API privileges. The two public catalogue dependencies
+            # receive only narrowly scoped column-level SELECT grants below.
             protected_tables = expected | {"alembic_version"}
             insecure_tables: list[str] = []
             access_check = text(
@@ -61,6 +137,12 @@ def main() -> int:
                            OR has_table_privilege('authenticated', format('%I.%I', 'public', CAST(:table_name AS text)), 'INSERT')
                            OR has_table_privilege('authenticated', format('%I.%I', 'public', CAST(:table_name AS text)), 'UPDATE')
                            OR has_table_privilege('authenticated', format('%I.%I', 'public', CAST(:table_name AS text)), 'DELETE')
+                           OR has_table_privilege('anon', format('%I.%I', 'public', CAST(:table_name AS text)), 'TRUNCATE')
+                           OR has_table_privilege('authenticated', format('%I.%I', 'public', CAST(:table_name AS text)), 'TRUNCATE')
+                           OR has_table_privilege('anon', format('%I.%I', 'public', CAST(:table_name AS text)), 'REFERENCES')
+                           OR has_table_privilege('authenticated', format('%I.%I', 'public', CAST(:table_name AS text)), 'REFERENCES')
+                           OR has_table_privilege('anon', format('%I.%I', 'public', CAST(:table_name AS text)), 'TRIGGER')
+                           OR has_table_privilege('authenticated', format('%I.%I', 'public', CAST(:table_name AS text)), 'TRIGGER')
                            AS exposed_to_api_roles
                 FROM pg_class AS c
                 JOIN pg_namespace AS n ON n.oid = c.relnamespace
@@ -68,70 +150,110 @@ def main() -> int:
                 """
             )
             for table_name in sorted(protected_tables):
-                row = connection.execute(access_check, {"table_name": table_name}).mappings().one()
-                if not row["rls_enabled"] or row["exposed_to_api_roles"]:
+                row = connection.execute(access_check, {"table_name": table_name}).mappings().one_or_none()
+                if row is None or not row["rls_enabled"] or row["exposed_to_api_roles"]:
                     insecure_tables.append(table_name)
 
             if insecure_tables:
-                print("ERROR: protected tables are missing RLS or have grants to anon/authenticated:")
+                print("ERROR: protected tables are missing RLS or have table-level grants to anon/authenticated:")
                 for table in insecure_tables:
                     print(f"- {table}")
                 return 1
 
-            # The opportunity RLS policy checks catalog_sources in an EXISTS
-            # subquery. The public roles need SELECT on that table, but its own
-            # RLS policy must continue to expose approved + allowed sources only.
-            catalog_source_access = connection.execute(
-                text(
-                    """
-                    SELECT c.relrowsecurity AS rls_enabled,
-                           has_table_privilege('anon', 'public.catalog_sources', 'SELECT') AS anon_select,
-                           has_table_privilege('authenticated', 'public.catalog_sources', 'SELECT') AS authenticated_select
-                    FROM pg_class AS c
-                    JOIN pg_namespace AS n ON n.oid = c.relnamespace
-                    WHERE n.nspname = 'public' AND c.relname = 'catalog_sources'
-                    """
+            column_grant_problems: list[str] = []
+            for table_name, allowed_columns in PUBLIC_COLUMN_GRANTS.items():
+                column_grant_problems.extend(
+                    _check_column_grants(connection, table_name, allowed_columns)
                 )
-            ).mappings().one_or_none()
-            if catalog_source_access is None:
-                print("ERROR: public.catalog_sources is missing.")
-                return 1
-            if not catalog_source_access["rls_enabled"] or not catalog_source_access["anon_select"] or not catalog_source_access["authenticated_select"]:
-                print("ERROR: catalog_sources must keep RLS enabled and grant SELECT to anon/authenticated for the opportunity source policy.")
+            if column_grant_problems:
+                print("ERROR: public catalogue column grants do not match the reviewed allowlist:")
+                for problem in column_grant_problems:
+                    print(f"- {problem}")
                 return 1
 
-            # Security-invoker views preserve the underlying RLS policies.
+            # Public discovery must be a security-invoker view so its queries
+            # continue to enforce the underlying table RLS policies.
             view_security = connection.execute(
                 text(
                     """
-                    SELECT c.relname, COALESCE(c.reloptions @> ARRAY['security_invoker=true'], false) AS security_invoker
+                    SELECT c.relname,
+                           COALESCE(c.reloptions @> ARRAY['security_invoker=true'], false) AS security_invoker
                     FROM pg_class AS c
                     JOIN pg_namespace AS n ON n.oid = c.relnamespace
                     WHERE n.nspname = 'public'
                       AND c.relkind = 'v'
-                      AND c.relname IN ('catalog_public_counts', 'catalog_public_discovery')
+                      AND c.relname IN ('catalog_public_discovery', 'catalog_public_counts')
                     """
                 )
             ).mappings().all()
-            secure_views = {row["relname"] for row in view_security if row["security_invoker"]}
-            if secure_views != {"catalog_public_counts", "catalog_public_discovery"}:
-                print("ERROR: public catalog views must exist with security_invoker=true.")
+            secured_views = {
+                row["relname"] for row in view_security if row["security_invoker"]
+            }
+            required_views = {"catalog_public_discovery", "catalog_public_counts"}
+            if secured_views != required_views:
+                missing_views = sorted(required_views - secured_views)
+                print(
+                    "ERROR: public catalogue views must exist with security_invoker=true: "
+                    + ", ".join(missing_views)
+                )
                 return 1
 
-            # Exercise the real public role, not just the database owner. This
-            # catches missing grants or policy subquery permission errors.
-            try:
-                connection.execute(text("SET LOCAL ROLE anon"))
-                connection.execute(text("SELECT COUNT(*) FROM public.catalog_public_counts")).scalar_one()
-                connection.execute(text("SELECT COUNT(*) FROM public.catalog_public_discovery")).scalar_one()
-                connection.execute(text("RESET ROLE"))
-            except Exception as exc:
-                print(f"ERROR: public anon role cannot read the restricted catalog views: {type(exc).__name__}.")
+            # The trusted database role must receive accurate aggregate
+            # review totals, while API roles remain restricted by opportunity RLS.
+            pending_count_from_view = connection.execute(
+                text("SELECT COALESCE(SUM(pending_review_count), 0) FROM public.catalog_public_counts")
+            ).scalar_one()
+            pending_count_in_table = connection.execute(
+                text("SELECT COUNT(*) FROM public.opportunities WHERE publication_status = 'pending_review'")
+            ).scalar_one()
+            if pending_count_from_view != pending_count_in_table:
+                print(
+                    "ERROR: admin pending-review aggregate does not match the canonical opportunities table."
+                )
                 return 1
+
+            public_detail_leaks = connection.execute(
+                text(
+                    """
+                    SELECT COUNT(*)
+                    FROM public.catalog_public_discovery
+                    WHERE description IS NOT NULL
+                       OR eligibility_summary IS NOT NULL
+                       OR benefits IS NOT NULL
+                       OR required_documents IS NOT NULL
+                       OR application_url IS NOT NULL
+                       OR last_verified_at IS NOT NULL
+                    """
+                )
+            ).scalar_one()
+            if public_detail_leaks:
+                print("ERROR: the public catalogue exposes full opportunity detail fields.")
+                return 1
+
+            # Exercise both public and signed-in API roles against both live
+            # views, not just the database owner. Pending review records remain
+            # hidden by the underlying opportunity RLS policy.
+            for role_name in ("anon", "authenticated"):
+                try:
+                    connection.execute(text(f"SET LOCAL ROLE {role_name}"))
+                    connection.execute(
+                        text("SELECT COUNT(*) FROM public.catalog_public_discovery")
+                    ).scalar_one()
+                    connection.execute(
+                        text("SELECT COUNT(*) FROM public.catalog_public_counts")
+                    ).scalar_one()
+                    connection.execute(text("RESET ROLE"))
+                except Exception as exc:
+                    print(
+                        f"ERROR: {role_name} role cannot read the restricted public catalogue views: "
+                        f"{type(exc).__name__}."
+                    )
+                    return 1
 
             print(
-                f"OK: PostgreSQL is reachable; all {len(expected)} application tables and the Alembic version table exist, "
-                "RLS is enabled, application tables are private, and the public catalog views pass an anon-role read test."
+                f"OK: PostgreSQL is reachable; all {len(expected)} application tables and the Alembic version table "
+                "exist at repository head, RLS is enabled, application tables have no table-level API grants, "
+                "public column grants match the allowlist, and anon/authenticated can read the security-invoker catalogue view."
             )
             print("Alembic revision(s): " + ", ".join(sorted(revisions)))
             return 0

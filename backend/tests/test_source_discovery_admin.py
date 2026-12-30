@@ -122,7 +122,8 @@ def test_admin_converts_candidate_to_private_unverified_opportunity_draft():
         assert candidate.status=="draft_created"
         assert candidate.created_opportunity_id==opportunity.id
         public=client.get("/api/v1/opportunities/"+opportunity.slug)
-        assert public.status_code==404
+        # Anonymous callers cannot access full details, including private drafts.
+        assert public.status_code==401
     finally:
         teardown(client,db)
 

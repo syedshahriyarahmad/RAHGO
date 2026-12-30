@@ -87,7 +87,7 @@ class EducationRecordUpdate(BaseModel):
                 cleaned.append(subject)
         return cleaned
 
-ApplicationStatus = Literal["interested","planning_to_apply","preparing_documents","applied","under_review","interview","accepted","rejected","withdrawn"]
+ApplicationStatus = Literal["interested","planning_to_apply","preparing_documents","ready_to_apply","applied","under_review","interview","accepted","rejected","withdrawn"]
 
 class UserProfileUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=180)
@@ -147,10 +147,14 @@ class SearchAlertCreate(BaseModel):
     query_payload: dict[str, Any]
     frequency: Literal["instant","daily","weekly"] = "daily"
 
+class SearchAlertUpdate(BaseModel):
+    is_active: bool
+
 class ApplicationResponse(BaseModel):
     id: UUID
     opportunity_id: UUID
     status: str
+    status_source: Literal["student_reported"] = "student_reported"
     personal_deadline: datetime | None = None
     applied_at: datetime | None = None
     notes: str | None = None

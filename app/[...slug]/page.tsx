@@ -467,7 +467,7 @@ export default async function RoutedPage({
                 <>
                   <div className="route-section-head">
                     <h2>Find the right opportunity</h2>
-                    <p>Use the filters to describe what you are looking for. These choices are kept in the page URL so they can be connected to the live search service without changing the visitor journey.</p>
+                    <p>Browse verified opportunity previews by keyword and country. Create a free account to open full eligibility, required documents and application details.</p>
                   </div>
                   <form className="filter-panel" action={"/" + path} method="get">
                     <div className="filter-fields">
