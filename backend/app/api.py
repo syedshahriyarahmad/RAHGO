@@ -1,4 +1,5 @@
 from __future__ import annotations
+from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID
@@ -125,7 +126,7 @@ def _public_catalogue_opportunity(row: Any) -> PublicOpportunity:
         "official_url", "original_source_url", "source_url",
         "last_checked_at", "verification_status",
     )
-    data = row._mapping if hasattr(row, "_mapping") else {
+    data = row._mapping if hasattr(row, "_mapping") else row if isinstance(row, Mapping) else {
         name: getattr(row, name, None) for name in names
     }
     description = data.get("description")
