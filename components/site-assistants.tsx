@@ -18,16 +18,11 @@ export function SiteAssistants() {
 
   useEffect(() => {
     let active = true;
-    const api = (process.env.NEXT_PUBLIC_RAHGO_API_URL || "").replace(/\/$/, "");
-    if (!api) {
-      setAssistantStatus("unavailable");
-      return () => { active = false; };
-    }
-    fetch(api + "/api/v1/health", { headers: { Accept: "application/json" } })
-      .then(response => response.ok ? response.json() : Promise.reject(new Error("Health check failed")))
+    fetch("/api/v1/ai/public-assistant/status", { headers: { Accept: "application/json" }, cache: "no-store" })
+      .then(response => response.ok ? response.json() : Promise.reject(new Error("Assistant status check failed")))
       .then(data => {
         if (!active) return;
-        setAssistantStatus(data?.feature_readiness?.public_ai_assistant_enabled === true ? "available" : "unavailable");
+        setAssistantStatus(data?.enabled === true ? "available" : "unavailable");
       })
       .catch(() => { if (active) setAssistantStatus("unavailable"); });
     return () => { active = false; };
@@ -41,9 +36,7 @@ export function SiteAssistants() {
     setMessage("");
     setSending(true);
     try {
-      const api = (process.env.NEXT_PUBLIC_RAHGO_API_URL || "").replace(/\/$/, "");
-      if (!api) throw new Error("The RAHGO assistant service is not connected yet.");
-      const response = await fetch(api + "/api/v1/ai/public-assistant", {
+      const response = await fetch("/api/v1/ai/public-assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ message: clean })
