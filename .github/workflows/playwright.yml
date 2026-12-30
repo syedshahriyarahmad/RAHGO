@@ -20,8 +20,11 @@ concurrency:
 
 jobs:
   browser-tests:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Playwright 1.57 does not publish Chromium binaries for Ubuntu 26.04.
+    # Use the supported Ubuntu 24.04 runner until the pinned Playwright
+    # version explicitly supports newer GitHub-hosted runner images.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -30,9 +33,9 @@ jobs:
         with:
           node-version: "22"
       - name: Install dependencies
-        run: npm install
-      - name: Install Playwright Chromium
-        run: npx playwright install chromium
+        run: npm ci
+      - name: Install Playwright Chromium and system dependencies
+        run: npx playwright install --with-deps chromium
       - name: Run browser tests
         env:
           CI: "true"
