@@ -5,10 +5,33 @@ from uuid import uuid4
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
+
+from app.auth_api import get_current_user
+from app.database import get_db
+from app.models import Base
 
 from app.api import _catalogue_public_query, _public_catalogue_opportunity
 from app.main import app
 from app.schemas import SearchFilters
+
+
+def _unauthenticated_client():
+    engine = create_engine(
+        "sqlite+pysqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    db = Session(engine)
+
+    def override_db():
+        yield db
+
+    app.dependency_overrides[get_db] = override_db
+    return TestClient(app), db, engine
 
 
 def test_public_opportunity_preview_does_not_expose_full_details():
@@ -53,24 +76,42 @@ def test_public_opportunity_preview_does_not_expose_full_details():
 
 
 def test_full_opportunity_detail_endpoint_requires_an_active_session():
-    response = TestClient(app).get("/api/v1/opportunities/verified-internship")
-
-    assert response.status_code == 401
-    assert response.json()["detail"] == "Authentication required."
+    client, db, engine = _unauthenticated_client()
+    try:
+        response = client.get("/api/v1/opportunities/verified-internship")
+        assert response.status_code == 401
+        assert response.json()["detail"] == "Authentication required."
+    finally:
+        client.close()
+        db.close()
+        engine.dispose()
+        app.dependency_overrides.clear()
 
 
 def test_admission_programme_details_require_an_active_session():
-    response = TestClient(app).get("/api/v1/programmes")
-
-    assert response.status_code == 401
-    assert response.json()["detail"] == "Authentication required."
+    client, db, engine = _unauthenticated_client()
+    try:
+        response = client.get("/api/v1/programmes")
+        assert response.status_code == 401
+        assert response.json()["detail"] == "Authentication required."
+    finally:
+        client.close()
+        db.close()
+        engine.dispose()
+        app.dependency_overrides.clear()
 
 
 def test_university_admission_details_require_an_active_session():
-    response = TestClient(app).get("/api/v1/universities/verified-university")
-
-    assert response.status_code == 401
-    assert response.json()["detail"] == "Authentication required."
+    client, db, engine = _unauthenticated_client()
+    try:
+        response = client.get("/api/v1/universities/verified-university")
+        assert response.status_code == 401
+        assert response.json()["detail"] == "Authentication required."
+    finally:
+        client.close()
+        db.close()
+        engine.dispose()
+        app.dependency_overrides.clear()
 
 
 def test_public_catalogue_query_requires_official_and_source_urls():
