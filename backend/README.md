@@ -26,17 +26,17 @@ FastAPI backend for RAHGO web and mobile clients.
 6. Bootstrap the first Super Admin once from a backend shell: `python -m scripts.bootstrap_super_admin`. Enter the configured one-time secret at the prompt, then remove bootstrap secret/confirmation/initial password from the environment. Sign in and enroll MFA.
 7. Open `http://localhost:8000/docs` for the API contract.
 
-## Production status — checked 24 December 2026
+## Production status — checked 30 December 2026
 
-- The FastAPI backend is deployed on Vercel Hobby. Its latest production deployment is READY; the live health endpoint previously confirmed PostgreSQL connectivity and a complete application schema. The production deployment still runs the pre-repair commit until this repair branch is reviewed and merged.
-- The Supabase Free project is active. The database contains 17 catalogue records: 9 are approved and verified for public discovery, and 8 remain pending review and unverified. The public API must read only the restricted `catalog_public_discovery` view.
-- The database currently contains 0 registered users and 0 administrator accounts. First-admin bootstrap has not been completed.
-- The frontend has a configured public FastAPI base URL. A production frontend release has not been re-verified as part of this backend repair.
-- The private Supabase Storage bucket and server-side S3 credentials are configured. The S3 adapter has been corrected in the repair branch to avoid unsupported AWS SSE request headers. A real upload/readback test against production has not yet been completed.
-- SMTP environment variables are not configured. Registration, email verification, password-reset delivery and newsletter delivery therefore cannot be treated as operational.
-- ClamAV is not configured in the Vercel runtime. The backend correctly fails closed: documents remain unavailable until malware scanning is completed.
-- The Celery worker/beat, Redis broker and Meilisearch are not deployed as persistent production services. Their code exists in the repository but scheduled collection, reminders, scanning and search indexing are not running in production.
-- AI execution remains disabled; TinyFish is not configured. Payments and checkout remain disabled. No AI-discovered opportunity is automatically published.
-- Supabase project encryption at rest and private-bucket access controls do not replace application-level owner checks, malware scanning, retention policies or backup/recovery testing.
+The production API's last direct health check reported the core database, application schema and administrator security as healthy. Detailed readiness fields are intentionally not a public diagnostic contract; use protected operational checks for service-level diagnosis.
 
-A deployment marked READY proves that Vercel built and deployed the selected source revision. It does not prove that every external integration or workflow is operational. Do not announce RAHGO as fully production-ready until the remaining checks above have passed.
+- PostgreSQL and the application schema are connected in production.
+- SMTP settings are present and the API reported email delivery configured. Real OTP/password-reset inbox delivery still needs an end-to-end test.
+- The private Supabase S3-compatible document bucket is configured. Document uploads remain disabled because ClamAV is not reachable and the Redis/Celery worker/scheduler pipeline is not running.
+- PostgreSQL-backed catalogue search is available. Meilisearch is an optional accelerator and is not required for the current search fallback.
+- Redis, Celery worker and Celery Beat are not running as production services. Scheduled source collection, reminders and malware scanning are not operational.
+- OpenAI execution and TinyFish remain disabled/not configured to preserve the free-only budget. Discovery must not publish records automatically; all new candidates remain subject to human administrator review.
+- Payments and checkout remain disabled.
+- The current branch preview has no verified staging database connection/schema. Never run a preview migration against the production database.
+
+The repair branch is not a production release until CI and staging verification pass and the resulting production deployment is checked. A READY deployment alone does not prove that external integrations or background processes are operational.
