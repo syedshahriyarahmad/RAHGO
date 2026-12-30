@@ -38,6 +38,8 @@ Run npm install, then npm run dev. Open http://localhost:3000.
 
 The web client reads NEXT_PUBLIC_RAHGO_API_URL. Set it to the HTTPS URL of the running FastAPI service in the local .env.local file. Without it, API-backed account, dashboard and listing operations deliberately report that the API is not connected.
 
+For Vercel production, the browser API base is the website origin and Next.js rewrites `/api/v1/*` to the server-only `RAHGO_API_UPSTREAM_URL`. Keep the upstream URL out of `NEXT_PUBLIC_*` variables. This keeps browser session cookies same-site (`SameSite=Lax`) while the API remains separately hosted. Preview branches must use their matching isolated API and staging database.
+
 ### Backend and dependencies
 
 1. Copy backend/.env.example to backend/.env.
