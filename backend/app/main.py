@@ -50,6 +50,40 @@ app.add_middleware(
 )
 
 @app.middleware("http")
+async def enforce_browser_request_origin(request: Request, call_next):
+    """Reject cross-origin state changes before route handlers run.
+
+    Native clients without cookies may use bearer authentication without an
+    Origin header. Browser cookie-authenticated mutations must carry an
+    explicitly allowed Origin; CORS alone is not a CSRF defence.
+    """
+    if request.method.upper() not in {"GET", "HEAD", "OPTIONS", "TRACE"}:
+        origin = request.headers.get("origin")
+        allowed = {
+            value.strip().rstrip("/")
+            for value in os.getenv(
+                "RAHGO_CORS_ORIGINS",
+                "https://rahgo.vercel.app,https://rahgo-syedshahriyarahmad.vercel.app",
+            ).split(",")
+            if value.strip()
+        }
+        public_url = os.getenv("RAHGO_PUBLIC_APP_URL", "").strip().rstrip("/")
+        if public_url:
+            allowed.add(public_url)
+        has_browser_session = bool(
+            request.cookies.get("rahgo_session")
+            or request.cookies.get("rahgo_admin_session")
+        )
+        if origin and origin.rstrip("/") not in allowed:
+            from fastapi.responses import JSONResponse
+            return JSONResponse({"detail": "Request origin is not allowed."}, status_code=403)
+        if not origin and has_browser_session:
+            from fastapi.responses import JSONResponse
+            return JSONResponse({"detail": "Origin header is required for browser session requests."}, status_code=403)
+    return await call_next(request)
+
+
+@app.middleware("http")
 async def add_security_response_headers(request: Request, call_next):
     """Add baseline browser security headers to every API response."""
     response = await call_next(request)
@@ -135,37 +169,9 @@ def health() -> dict[str, object]:
     else:
         reason = "Database connection, application schema, and administrator security configuration are ready."
 
+    # Public health must not reveal schema names, bootstrap state, or which
+    # server-side integration secrets are configured.
     return {
         "application": "RAHGO API",
         "status": "healthy" if schema_ready and admin_security_configured else "degraded",
-        "database_configured": database_configured,
-        "database_connected": database_connected,
-        "schema_ready": schema_ready,
-        "missing_table_count": len(missing_tables),
-        "missing_tables": missing_tables[:20],
-        "admin_security_configured": admin_security_configured,
-        "admin_auth_configured": admin_security_configured,
-        "admin_totp_encryption_key_valid": totp_encryption_key_valid,
-        "admin_bootstrap_configured": bootstrap_configured,
-        "feature_readiness": {
-            "email_delivery_configured": email_delivery_configured,
-            "document_storage_configured": document_readiness["document_storage_configured"],
-            "document_scanning_configured": document_readiness["document_scanning_configured"],
-            "redis_broker_configured": document_readiness["redis_broker_configured"],
-            "background_worker_connected": document_readiness["background_worker_connected"],
-            "background_scheduler_connected": document_readiness["background_scheduler_connected"],
-            "background_processing_configured": document_readiness["background_processing_configured"],
-            "document_uploads_enabled": document_readiness["document_uploads_enabled"],
-            "search_index_configured": search_index_configured,
-            "openai_api_configured": openai_api_configured,
-            "openai_assistant_enabled": openai_assistant_enabled,
-            "public_ai_assistant_enabled": public_ai_assistant_enabled,
-        },
-        "openai_api_configured": openai_api_configured,
-        "openai_assistant_enabled": openai_assistant_enabled,
-        "public_ai_assistant_enabled": public_ai_assistant_enabled,
-        "tinyfish_configured": bool(os.getenv("TINYFISH_API_KEY")),
-        "ai_execution_enabled": os.getenv("RAHGO_AI_EXECUTION_ENABLED", "false").lower() == "true",
-        "public_opportunities_api": True,
-        "reason": reason,
     }
