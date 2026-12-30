@@ -14,6 +14,8 @@ on:
       - ".github/workflows/rahgo-ci.yml"
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  workflow_dispatch:
 
 permissions:
   contents: read
