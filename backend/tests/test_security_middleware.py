@@ -24,7 +24,7 @@ def test_cookie_authenticated_mutation_rejects_untrusted_origin():
     assert response.json()["detail"] == "Request origin is not allowed."
 
 
-def test_mobile_logout_without_browser_cookie_does_not_require_origin():
+def test_non_cookie_mutation_without_origin_reaches_route_validation():
     with TestClient(app) as client:
-        response = client.post("/api/v1/auth/mobile/logout")
-    assert response.status_code == 200
+        response = client.post("/api/v1/health")
+    assert response.status_code == 405
