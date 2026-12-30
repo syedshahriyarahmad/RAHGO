@@ -22,7 +22,6 @@ from .device_api import router as device_router
 from .platform_api import router as platform_router
 from .database import get_engine
 from .models import Base
-from .integrations.document_readiness import document_pipeline_readiness
 
 app = FastAPI(
     title="RAHGO API",
@@ -109,23 +108,23 @@ app.include_router(platform_router)
 
 
 @app.get("/api/v1/health", tags=["health"])
-def health() -> dict[str, object]:
+def health() -> dict[str, str]:
+    """Return a deliberately minimal public liveness/readiness status."""
     database_configured = bool(os.getenv("DATABASE_URL", "").strip())
     database_connected = False
-    missing_tables = sorted(Base.metadata.tables.keys())
-    connection_error = False
+    schema_ready = False
 
     if database_configured:
         try:
             with get_engine().connect() as connection:
                 connection.execute(text("SELECT 1"))
                 existing_tables = set(inspect(connection).get_table_names())
-                missing_tables = sorted(set(Base.metadata.tables.keys()) - existing_tables)
+                schema_ready = set(Base.metadata.tables.keys()).issubset(existing_tables)
                 database_connected = True
         except Exception:
-            connection_error = True
+            database_connected = False
+            schema_ready = False
 
-    schema_ready = database_connected and not missing_tables
     admin_jwt_secret_valid = len(os.getenv("RAHGO_ADMIN_JWT_SECRET", "").strip()) >= 32
     rate_limit_secret_valid = len(os.getenv("RAHGO_RATE_LIMIT_SECRET", "").strip()) >= 32
     try:
@@ -133,45 +132,12 @@ def health() -> dict[str, object]:
         totp_encryption_key_valid = True
     except (TypeError, ValueError):
         totp_encryption_key_valid = False
+
     admin_security_configured = (
         admin_jwt_secret_valid and rate_limit_secret_valid and totp_encryption_key_valid
     )
-    bootstrap_configured = len(os.getenv("RAHGO_ADMIN_BOOTSTRAP_TOKEN", "").strip()) >= 32
-
-    email_delivery_configured = bool(
-        os.getenv("SMTP_HOST", "").strip()
-        and os.getenv("SMTP_FROM", "").strip()
-        and os.getenv("SMTP_USERNAME", "").strip()
-        and os.getenv("SMTP_PASSWORD", "")
-        and os.getenv("RAHGO_PUBLIC_APP_URL", "").strip().startswith("https://")
-    )
-    document_readiness = document_pipeline_readiness()
-    search_index_configured = bool(
-        os.getenv("MEILI_HOST", "").strip() and os.getenv("MEILI_MASTER_KEY", "").strip()
-    )
-    openai_api_configured = bool(os.getenv("OPENAI_API_KEY", "").strip())
-    openai_assistant_enabled = (
-        openai_api_configured and os.getenv("RAHGO_AI_EXECUTION_ENABLED", "false").lower() == "true"
-    )
-    public_ai_assistant_enabled = (
-        openai_assistant_enabled
-        and os.getenv("RAHGO_PUBLIC_AI_ENABLED", "false").lower() == "true"
-    )
-
-    if not database_configured:
-        reason = "DATABASE_URL is not configured."
-    elif connection_error:
-        reason = "PostgreSQL could not be reached. Check the server-only DATABASE_URL and database availability."
-    elif missing_tables:
-        reason = f"Database is connected, but the application schema is incomplete ({len(missing_tables)} tables missing). Run the reviewed Alembic migrations."
-    elif not admin_security_configured:
-        reason = "Database and schema are ready, but an administrator security secret is missing, too short, or the TOTP encryption key is not a valid Fernet key."
-    else:
-        reason = "Database connection, application schema, and administrator security configuration are ready."
-
-    # Public health must not reveal schema names, bootstrap state, or which
-    # server-side integration secrets are configured.
+    ready = database_connected and schema_ready and admin_security_configured
     return {
         "application": "RAHGO API",
-        "status": "healthy" if schema_ready and admin_security_configured else "degraded",
+        "status": "healthy" if ready else "degraded",
     }
