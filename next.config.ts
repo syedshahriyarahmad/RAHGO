@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
     // Keep browser API calls on the website origin so HttpOnly session
     // cookies work with SameSite=Lax in Safari and other strict browsers.
     // The upstream is server-only and differs between production and staging.
-    const apiUpstream = process.env.RAHGO_API_UPSTREAM_URL?.replace(/\\/+$/, "");
+    const apiUpstream = process.env.RAHGO_API_UPSTREAM_URL?.replace(/\/+$/, "");
     if (!apiUpstream) return [];
     return [
       {
