@@ -1,4 +1,4 @@
-"""Cookie settings for the cross-origin RAHGO web/API deployment."""
+"""Cookie settings for RAHGO browser and native clients."""
 from __future__ import annotations
 
 import os
@@ -12,7 +12,7 @@ def cookie_security_settings() -> tuple[bool, str]:
     SameSite=Lax and RAHGO_COOKIE_SECURE=false.
     """
     secure = os.getenv("RAHGO_COOKIE_SECURE", "true").strip().lower() != "false"
-    same_site = os.getenv("RAHGO_COOKIE_SAMESITE", "none").strip().lower()
+    same_site = os.getenv("RAHGO_COOKIE_SAMESITE", "lax").strip().lower()
     if same_site not in {"lax", "strict", "none"}:
         same_site = "none"
     if same_site == "none":
