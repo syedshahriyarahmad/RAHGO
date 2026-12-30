@@ -50,6 +50,7 @@ def test_upload_url_creates_owner_scoped_pending_document(monkeypatch):
         monkeypatch.setenv("RAHGO_DOCUMENT_UPLOADS_ENABLED", "true")
         monkeypatch.setenv("CLAMD_HOST", "clamd")
         monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
+        monkeypatch.setattr("app.document_api.document_pipeline_readiness", lambda: {"document_uploads_enabled": True})
         monkeypatch.setattr("app.document_api.presign_upload",lambda *args,**kwargs:{
             "url":"https://storage.example.test/upload","headers":{"Content-Type":"application/pdf"},"expires_in_seconds":300
         })
