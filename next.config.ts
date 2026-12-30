@@ -3,6 +3,19 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  async rewrites() {
+    // Keep browser API calls on the website origin so HttpOnly session
+    // cookies work with SameSite=Lax in Safari and other strict browsers.
+    // The upstream is server-only and differs between production and staging.
+    const apiUpstream = process.env.RAHGO_API_UPSTREAM_URL?.replace(/\\/+$/, "");
+    if (!apiUpstream) return [];
+    return [
+      {
+        source: "/api/v1/:path*",
+        destination: `${apiUpstream}/api/v1/:path*`,
+      },
+    ];
+  },
   async redirects() {
     return [
       { source: "/database-architecture", destination: "/platform-architecture", permanent: true },
