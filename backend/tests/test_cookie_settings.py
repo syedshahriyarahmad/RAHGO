@@ -1,10 +1,10 @@
 from app.cookie_settings import cookie_security_settings
 
 
-def test_cross_origin_cookie_defaults_are_secure_and_none(monkeypatch):
+def test_same_origin_cookie_defaults_are_secure_and_lax(monkeypatch):
     monkeypatch.delenv("RAHGO_COOKIE_SECURE", raising=False)
     monkeypatch.delenv("RAHGO_COOKIE_SAMESITE", raising=False)
-    assert cookie_security_settings() == (True, "none")
+    assert cookie_security_settings() == (True, "lax")
 
 
 def test_local_development_can_explicitly_use_lax_cookie(monkeypatch):
