@@ -66,7 +66,7 @@ export function SiteAssistants() {
           <button type="submit" disabled={sending || !message.trim() || assistantStatus !== "available"} aria-label="Send message"><Send size={16}/></button>
         </form>
       </section>}
-      <button type="button" className="rahgo-ai-float" onClick={() => setOpen(value => !value)} aria-expanded={open}><Bot size={18}/> Ask RAHGO AI</button>
+      <button type="button" className="rahgo-site-ai-float" onClick={() => setOpen(value => !value)} aria-expanded={open}><Bot size={18}/> Ask RAHGO AI</button>
       <a className="rahgo-whatsapp-float" href={"https://wa.me/" + whatsappNumber + "?text=Hello%20RAHGO%20Support"} target="_blank" rel="noopener noreferrer"><MessageCircle size={18}/> WhatsApp help</a>
     </div>
   );
