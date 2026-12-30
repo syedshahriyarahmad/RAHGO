@@ -2509,8 +2509,8 @@ html[data-rahgo-reduced-motion="true"] *,html[data-rahgo-reduced-motion="true"] 
 
 /* Global help controls and clearer student identity/contact fields. */
 .rahgo-site-assistants{position:fixed;right:22px;bottom:22px;z-index:1200;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
-.rahgo-whatsapp-float,.rahgo-ai-float{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:0 16px;border:0;border-radius:999px;color:#fff;text-decoration:none;font-size:12px;font-weight:850;box-shadow:0 9px 24px rgba(8,28,57,.22);cursor:pointer}
-.rahgo-whatsapp-float{background:#168b55}.rahgo-ai-float{background:#1459a7}
+.rahgo-whatsapp-float,.rahgo-site-ai-float{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:0 16px;border:0;border-radius:999px;color:#fff;text-decoration:none;font-size:12px;font-weight:850;box-shadow:0 9px 24px rgba(8,28,57,.22);cursor:pointer}
+.rahgo-whatsapp-float{background:#168b55}.rahgo-site-ai-float{background:#1459a7}
 .rahgo-assistant-panel{width:min(360px,calc(100vw - 32px));max-height:min(520px,calc(100dvh - 110px));display:flex;flex-direction:column;overflow:hidden;border:1px solid #d6e3f1;border-radius:18px;background:#fff;box-shadow:0 18px 55px rgba(8,28,57,.25)}
 .rahgo-assistant-panel header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:#123c76;color:#fff}
 .rahgo-assistant-panel header strong{display:flex;align-items:center;gap:8px;font-size:13px}.rahgo-assistant-panel header button{border:0;background:transparent;color:#fff;cursor:pointer}
@@ -2529,7 +2529,7 @@ html[data-rahgo-reduced-motion="true"] *,html[data-rahgo-reduced-motion="true"] 
 .rahgo-home-live-heading h2{margin:5px 0;color:#102d63;font-size:clamp(21px,2vw,28px);font-weight:900;letter-spacing:-.03em}
 .rahgo-home-live-heading p{margin:0;color:#657c97;font-size:12px;line-height:1.5}
 .rahgo-home-live-heading>a{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;color:#1765b4;font-size:11px;font-weight:850}
-@media(max-width:760px){.rahgo-site-assistants{right:12px;bottom:12px;gap:8px}.rahgo-whatsapp-float,.rahgo-ai-float{min-height:44px;padding:0 13px;font-size:11px}.rahgo-assistant-panel{max-height:calc(100dvh - 90px)}.rahgo-home-live-opportunities{width:min(100% - 30px,620px)}.rahgo-home-live-heading{align-items:flex-start;flex-direction:column}}
+@media(max-width:760px){.rahgo-site-assistants{right:12px;bottom:12px;gap:8px}.rahgo-whatsapp-float,.rahgo-site-ai-float{min-height:44px;padding:0 13px;font-size:11px}.rahgo-assistant-panel{max-height:calc(100dvh - 90px)}.rahgo-home-live-opportunities{width:min(100% - 30px,620px)}.rahgo-home-live-heading{align-items:flex-start;flex-direction:column}}
 
 
 /* Pricing page — explicit component styles (no Tailwind build dependency). */
@@ -2916,4 +2916,19 @@ html[data-rahgo-reduced-motion="true"] *,html[data-rahgo-reduced-motion="true"] 
 @media(max-width:620px){
   .pricing-page .pricing-hero{padding:58px 16px 52px}
   .rahgo-detail-account-gate{grid-template-columns:1fr;padding:21px;gap:13px}
+}
+
+
+/* Keep the fixed support controls independent from the homepage hero's .rahgo-ai-float. */
+.rahgo-site-assistants {
+  isolation: isolate;
+}
+.rahgo-site-assistants > .rahgo-site-ai-float,
+.rahgo-site-assistants > .rahgo-whatsapp-float {
+  position: relative;
+  inset: auto;
+  float: none;
+  flex: 0 0 auto;
+  transform: none;
+  white-space: nowrap;
 }
