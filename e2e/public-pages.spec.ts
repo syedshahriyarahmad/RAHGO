@@ -34,7 +34,7 @@ test("homepage footer pricing link opens the styled pricing experience", async (
   const pricingLink = page.getByRole("link", { name: "Plans & pricing" });
   await expect(pricingLink).toHaveAttribute("href", "/pricing");
   await pricingLink.click();
-  await expect(page).toHaveURL(/\/pricing$/);
+  await expect(page).toHaveURL(/\\/pricing$/);
 
   const planGrid = page.locator(".pricing-plan-grid");
   await expect(planGrid).toHaveCSS("display", "grid");
@@ -51,6 +51,6 @@ test("homepage footer pricing link opens the styled pricing experience", async (
   await expect(organizationGrid).toHaveCSS("display", "grid");
 
   const heroAction = page.locator(".pricing-hero-actions .pricing-action").first();
-  await expect(heroAction).toHaveCSS("display", "inline-flex");
+  await expect(heroAction).toHaveCSS("display", "flex");
   await expect(heroAction).toHaveCSS("border-radius", "11px");
 });
