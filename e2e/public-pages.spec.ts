@@ -54,3 +54,24 @@ test("homepage footer pricing link opens the styled pricing experience", async (
   await expect(heroAction).toHaveCSS("display", "flex");
   await expect(heroAction).toHaveCSS("border-radius", "11px");
 });
+
+
+test("public assistant uses the same-origin readiness endpoint and keeps disabled chat safe", async ({ page }) => {
+  let statusRequestUrl = "";
+  await page.route("**/api/v1/ai/public-assistant/status", async (route) => {
+    statusRequestUrl = route.request().url();
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ enabled: false }),
+    });
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: /Ask RAHGO AI/ }).click();
+
+  await expect(page.getByText(/The AI service is not connected or enabled yet/)).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Message the RAHGO assistant" })).toBeDisabled();
+  await expect(page.getByRole("link", { name: /WhatsApp help/ })).toHaveAttribute("href", /wa\.me\//);
+  expect(statusRequestUrl).toBe(new URL("/", page.url()).origin + "/api/v1/ai/public-assistant/status");
+});
