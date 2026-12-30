@@ -32,8 +32,9 @@ def _client_ip(request: Request) -> str:
     # Vercel overwrites x-forwarded-for at its trusted edge. Use it only in
     # the Vercel runtime; never trust caller-supplied forwarding headers locally.
     if os.getenv("VERCEL") == "1":
-        forwarded = request.headers.get("x-forwarded-for", "")
-        candidate = forwarded.split(",", 1)[0].strip()
+        # Vercel overwrites x-real-ip with the visitor IP. Do not trust a
+        # caller-supplied left-most x-forwarded-for value for rate limiting.
+        candidate = request.headers.get("x-real-ip", "").strip()
         if candidate:
             try:
                 return str(ipaddress.ip_address(candidate))
