@@ -75,6 +75,7 @@ def test_upload_rejects_mime_extension_mismatch(monkeypatch):
         monkeypatch.setenv("RAHGO_DOCUMENT_UPLOADS_ENABLED", "true")
         monkeypatch.setenv("CLAMD_HOST", "clamd")
         monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
+        monkeypatch.setattr("app.document_api.document_pipeline_readiness", lambda: {"document_uploads_enabled": True})
         response=client.post("/api/v1/documents/upload-url",json={
             "filename":"fake.pdf","mime_type":"image/png","file_size_bytes":128,"document_type":"cv"
         })
