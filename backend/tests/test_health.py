@@ -157,3 +157,36 @@ def test_openapi_schema_is_generated_and_includes_student_assistant():
     schema = response.json()
     assert schema["openapi"].startswith("3.")
     assert "/api/v1/ai/assistant" in schema["paths"]
+
+
+def test_public_assistant_status_is_false_by_default(monkeypatch):
+    monkeypatch.delenv("RAHGO_PUBLIC_AI_ENABLED", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setenv("RAHGO_AI_EXECUTION_ENABLED", "false")
+
+    response = TestClient(app).get("/api/v1/ai/public-assistant/status")
+
+    assert response.status_code == 200
+    assert response.json() == {"enabled": False}
+
+
+def test_public_assistant_status_requires_both_admin_flags_and_server_key(monkeypatch):
+    monkeypatch.setenv("RAHGO_PUBLIC_AI_ENABLED", "true")
+    monkeypatch.setenv("RAHGO_AI_EXECUTION_ENABLED", "true")
+    monkeypatch.setenv("OPENAI_API_KEY", "server-side-test-key")
+
+    response = TestClient(app).get("/api/v1/ai/public-assistant/status")
+
+    assert response.status_code == 200
+    assert response.json() == {"enabled": True}
+
+
+def test_public_assistant_status_never_exposes_key_or_execution_details(monkeypatch):
+    monkeypatch.setenv("RAHGO_PUBLIC_AI_ENABLED", "true")
+    monkeypatch.setenv("RAHGO_AI_EXECUTION_ENABLED", "true")
+    monkeypatch.setenv("OPENAI_API_KEY", "must-not-be-returned")
+
+    body = TestClient(app).get("/api/v1/ai/public-assistant/status").json()
+
+    assert set(body) == {"enabled"}
+    assert "must-not-be-returned" not in str(body)
