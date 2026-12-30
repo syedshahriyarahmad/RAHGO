@@ -58,6 +58,17 @@ async def student_assistant(
     return {"answer": answer, "stored_by_rahgo": False}
 
 
+@router.get("/public-assistant/status")
+def public_assistant_status():
+    """Expose only whether public chat is usable; never expose credential state."""
+    import os
+    enabled = (
+        os.getenv("RAHGO_PUBLIC_AI_ENABLED", "false").lower() == "true"
+        and openai_enabled()
+    )
+    return {"enabled": enabled}
+
+
 @router.post("/public-assistant")
 async def public_assistant(payload: AssistantRequest, request: Request, db: Session = Depends(get_db)):
     """Public help chat; disabled by default and rate-limited by client IP."""
